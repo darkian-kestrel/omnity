@@ -273,7 +273,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mediaPlaybackRequiresUserGesture = false
-                        setSupportZoom(true)
+                        settings.setSupportZoom(true)
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
                         runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) }
