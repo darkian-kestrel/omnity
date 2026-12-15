@@ -121,6 +121,7 @@ private enum class Tab(val route: String, val label: String, val iconRes: Int, v
     EXPLORE("explore", "Explore", AppIcons.ExploreOutline, AppIcons.Explore),
     PODCASTS("podcasts", "Podcasts", AppIcons.Podcasts, AppIcons.Podcasts),
     ARTICLES("articles", "Articles", AppIcons.Article, AppIcons.Article),
+    BROWSER("browser", "Browser", AppIcons.Public, AppIcons.Public),
     LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
 }
 
@@ -156,7 +157,7 @@ fun AppRoot(vm: PlayerViewModel) {
     // grows out of it (see CoverMorph). Whether this page did is settled as it
     // opens, before its transition is picked.
     com.darkian.omnity.ui.components.FollowCoverPages(nav, com.darkian.omnity.ui.components.CoverMorph.allowed(chromeUi), COVER_ROUTES)
-    // One dock in every layout: Home, Podcasts, Articles and Library, with Search beside it.
+    // One dock in every layout: Home, Podcasts, Articles, Browser and Library, with Search beside it.
     // Explore has no tab: it fills the Search page until a search starts. Podcasts can be
     // turned off in Settings › Appearance, to keep the dock short (issue 65).
     val podcastsTab = chromeUi.podcasts
@@ -265,6 +266,8 @@ fun AppRoot(vm: PlayerViewModel) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // A page handed to the browser tab (an article link): loaded there once, then cleared.
+    var browserUrl by remember { mutableStateOf<String?>(null) }
     // Explore had a tab once: a tab kept from then is Home's now, and Explore is on the Search page.
     LaunchedEffect(Unit) {
         if (tab == Tab.EXPLORE) {
@@ -850,6 +853,17 @@ fun AppRoot(vm: PlayerViewModel) {
                                 e.arguments?.getString("id").orEmpty(),
                                 content,
                                 onBack = { nav.popBackStack() },
+                                onOpenInBrowser = { link ->
+                                    browserUrl = link
+                                    pages.open(Tab.BROWSER.route)
+                                },
+                            )
+                        }
+                        page(Tab.BROWSER.route) {
+                            com.darkian.omnity.ui.browser.BrowserScreen(
+                                content,
+                                url = browserUrl,
+                                onUrlConsumed = { browserUrl = null },
                             )
                         }
                         page(Tab.LIBRARY.route) {

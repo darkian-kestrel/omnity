@@ -56,12 +56,14 @@ import java.util.Locale
 
 /** Reads one article, using the same page chrome and type as the rest of Omnity. */
 @Composable
-fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () -> Unit) {
+fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () -> Unit, onOpenInBrowser: ((String) -> Unit)? = null) {
     val articles by ArticleStore.articles.collectAsState()
     val article = remember(articles, id) { articles.firstOrNull { it.id == id } }
     var body by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    // Links open in Omnity's own browser when the shell gives one, else the system browser.
+    val openExternal: (String) -> Unit = onOpenInBrowser ?: uriHandler::openUri
 
     LaunchedEffect(id) {
         val current = article ?: return@LaunchedEffect
@@ -106,7 +108,7 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
                         )
                     }
                     if (article.url != null) {
-                        IconButton(onClick = { runCatching { uriHandler.openUri(article.url!!) } }) {
+                        IconButton(onClick = { runCatching { openExternal(article.url!!) } }) {
                             Icon(ImageVector.vectorResource(AppIcons.OpenInNew), "Open in browser")
                         }
                     }
@@ -152,7 +154,7 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
             }
         }
         items(blocks.size, key = { index -> "block:$index" }) { index ->
-            ArticleBlockView(blocks[index], uriHandler::openUri)
+            ArticleBlockView(blocks[index], openExternal)
         }
         item(key = "end") { Spacer(Modifier.height(32.dp)) }
     }
