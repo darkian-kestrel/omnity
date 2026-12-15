@@ -50,7 +50,7 @@ object RssParser {
     }
 
     /** Reads a feed document. Returns null when the document is not an RSS or Atom feed. */
-    fun parse(xml: String, feedUrl: String): RawFeed? {
+    internal fun parse(xml: String, feedUrl: String): RawFeed? {
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
         parser.setInput(StringReader(xml))
@@ -180,7 +180,7 @@ object RssParser {
         var depth = 0
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             when (parser.eventType) {
-                XmlPullParser.TEXT, XmlPullParser.CDSSECT -> if (out.length < MAX_TEXT) out.append(parser.text)
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (out.length < MAX_TEXT) out.append(parser.text)
                 XmlPullParser.START_TAG -> depth++
                 XmlPullParser.END_TAG -> if (depth == 0) return out.toString().trim() else depth--
             }
@@ -220,12 +220,12 @@ object RssParser {
         if (html.isNullOrBlank()) return null
         return runCatching {
             val doc = Jsoup.parseBodyFragment(html, baseUrl)
-            doc.selectFirst("img[src]")?.attr("abs:src")?.takeIf { it.startsWith("http") }
+            doc.select("img[src]").firstOrNull()?.attr("abs:src")?.takeIf { it.startsWith("http") }
         }.getOrNull()
     }
 
     /** JSON Feed v1 (https://jsonfeed.org/version/1), mapped to the same intermediate model. */
-    fun parseJsonFeed(json: String, feedUrl: String): RawFeed? {
+    internal fun parseJsonFeed(json: String, feedUrl: String): RawFeed? {
         val feed = runCatching { kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<JsonFeedDto>(json) }.getOrNull() ?: return null
         if (feed.items.isEmpty() && feed.title.isNullOrBlank()) return null
         val articles = feed.items.map { item ->

@@ -63,7 +63,7 @@ object ArticleContent {
         document.select(REMOVE).remove()
         val base = document.baseUri()
         val best = CANDIDATES.asSequence()
-            .mapNotNull { document.selectFirst(it) }
+            .mapNotNull { document.select(it).firstOrNull() }
             .maxByOrNull { it.text().length }
             ?.takeIf { it.text().length >= 200 }
             ?: document.body()
@@ -107,9 +107,9 @@ object ArticleContent {
                 if (url != null) blocks.add(ArticleBlock.Image(url, element.attr("alt").take(160)))
             }
             tag == "figure" -> {
-                val image = element.selectFirst("img")
+                val image = element.select("img").firstOrNull()
                 val url = image?.attr("abs:src")?.takeIf { it.startsWith("http") }
-                if (url != null) blocks.add(ArticleBlock.Image(url, element.selectFirst("figcaption")?.text().orEmpty().take(160)))
+                if (url != null) blocks.add(ArticleBlock.Image(url, element.select("figcaption").firstOrNull()?.text().orEmpty().take(160)))
             }
             tag == "pre" -> blocks.add(ArticleBlock.Paragraph(listOf(ArticleRun(element.text(), code = true))))
             tag == "div" || tag == "section" || tag == "article" || tag == "main" -> {
