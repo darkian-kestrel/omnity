@@ -1,5 +1,5 @@
-import { publicHttps } from '@opentune/shared/addons';
-import type { HttpRequest, HttpResponse } from '@opentune/shared/bridge';
+import { publicHttps } from '@omnity/shared/addons';
+import type { HttpRequest, HttpResponse } from '@omnity/shared/bridge';
 import { isReservedHost } from './hostPolicy';
 import { fetchWithDeadline, MB, readBounded } from './http';
 import { openExtensionPage } from './pages';

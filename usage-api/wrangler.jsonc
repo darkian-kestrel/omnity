@@ -1,5 +1,5 @@
 {
-  "name": "opentune-usage",
+  "name": "omnity-usage",
   "main": "worker.mjs",
   "compatibility_date": "2026-10-09",
   "workers_dev": true,
@@ -11,7 +11,7 @@
   "vars": { "ALLOWED_ORIGINS": "https://justshivv.github.io" },
   "d1_databases": [{
     "binding": "DB",
-    "database_name": "opentune-usage",
+    "database_name": "omnity-usage",
     "database_id": "0f977bd8-a4ec-46f9-985f-c1bc8bccac78"
   }]
 }

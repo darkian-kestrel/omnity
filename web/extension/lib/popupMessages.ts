@@ -1,6 +1,6 @@
 /**
  * Messages between the popup and the background that aren't part of the
- * page bridge (@opentune/shared/bridge): only the extension's own pages may
+ * page bridge (@omnity/shared/bridge): only the extension's own pages may
  * send them, and the page never sees them.
  */
 

@@ -1,5 +1,5 @@
-import type { Bridge } from '@opentune/shared/bridge';
-import { SHARE_KIND, shareLink, sharePacketOf, shareTag } from '@opentune/shared/share';
+import type { Bridge } from '@omnity/shared/bridge';
+import { SHARE_KIND, shareLink, sharePacketOf, shareTag } from '@omnity/shared/share';
 import { newPrivateKey } from '@/together/crypto';
 import { RelayPool, signedEvent, type NostrEvent } from '@/together/nostr';
 import { RELAYS, type TransportFactory } from '@/together/session';

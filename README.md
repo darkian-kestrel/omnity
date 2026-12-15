@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/banner.webp" alt="NepTune" width="100%">
+  <img src="docs/banner.webp" alt="Omnity" width="100%">
 </p>
 
 <h3 align="center">All of YouTube Music. None of the noise.</h3>
 
 <p align="center">
-  NepTune is a free, open-source player built for one thing: the music. No ads. No account. No subscription.
+  Omnity is a free, open-source player built for one thing: the music. No ads. No account. No subscription.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=opentune&icon=https%3A%2F%2Fjustshivv.github.io%2FOpentune%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
+  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=omnity&icon=https%3A%2F%2Fjustshivv.github.io%2FOpentune%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
 </p>
 
 <p align="center">
@@ -75,10 +75,10 @@
 | **Listen Together** | Share one room code, and everyone hears the same song at the same second, wherever they are |
 | **Live radio** | More than 50,000 stations from every corner of the world, with your local ones first |
 | **Podcasts & audiobooks** | Long listens that remember exactly where you stopped and pick up right there |
-| **Song recognition** | Hear a song you love? One tap and NepTune names it |
+| **Song recognition** | Hear a song you love? One tap and Omnity names it |
 | **Seven player layouts** | Full-screen artwork, vinyl, cassette, a glowing halo and more — seven looks, all in smooth Liquid Glass |
 | **Your library, imported** | Bring your Spotify and YouTube playlists with you, scrobble to Last.fm and ListenBrainz, and connect your own Subsonic server |
-| **Phone as TV remote** | Your phone becomes the remote for NepTune on your TV |
+| **Phone as TV remote** | Your phone becomes the remote for Omnity on your TV |
 
 Everything else — offline downloads, local files, casting, Android Auto and more — is in the [full feature list](docs/features.md).
 
@@ -100,9 +100,9 @@ Every release publishes SHA-256 checksums. The app checks for updates daily and 
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/extension-dark.svg"><img src="docs/icons/extension-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Addons
 
-NepTune is extensible: connect an addon to add audio sources, including lossless, on your terms. [How addons work](docs/audio-addons.md)
+Omnity is extensible: connect an addon to add audio sources, including lossless, on your terms. [How addons work](docs/audio-addons.md)
 
-<a href="https://aertune.vercel.app" target="_blank" rel="noopener noreferrer"><b>AerTune</b></a> is the official addon — lossless audio for NepTune, free, with no account.
+<a href="https://aertune.vercel.app" target="_blank" rel="noopener noreferrer"><b>AerTune</b></a> is the official addon — lossless audio for Omnity, free, with no account.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/code-dark.svg"><img src="docs/icons/code-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Build it yourself
 
@@ -129,20 +129,20 @@ Support, requests and discussion are on [Discord](https://discord.gg/aqGA9ekG2H)
 
 - **Report a bug** — open an [issue](https://github.com/justshivv/Opentune/issues) with your device, app version and what happened.
 - **Write code** — fork, branch, run `./gradlew testDebugUnitTest`, and open a pull request. Start with [docs/building.md](docs/building.md).
-- **Translate** — NepTune ships in 36 languages; add yours via [docs/languages.md](docs/languages.md).
+- **Translate** — Omnity ships in 36 languages; add yours via [docs/languages.md](docs/languages.md).
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/gavel-dark.svg"><img src="docs/icons/gavel-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Disclaimer & Legal Notice
 
-NepTune is built by an independent community of contributors. It is not a Google or YouTube product, and it is not endorsed by or affiliated with Google LLC, YouTube or YouTube Music.
+Omnity is built by an independent community of contributors. It is not a Google or YouTube product, and it is not endorsed by or affiliated with Google LLC, YouTube or YouTube Music.
 
-- **Everything streams from its source.** NepTune keeps no music library of its own — nothing is hosted or stored by the project. Tracks play directly from their original sources, or from files you keep on your own device.
-- **Your account, your responsibility.** Using third-party services through NepTune must follow those services' terms and the copyright law where you live.
+- **Everything streams from its source.** Omnity keeps no music library of its own — nothing is hosted or stored by the project. Tracks play directly from their original sources, or from files you keep on your own device.
+- **Your account, your responsibility.** Using third-party services through Omnity must follow those services' terms and the copyright law where you live.
 - **Features can change.** Third-party platforms change over time, and no feature that depends on one is guaranteed to work forever.
-- **Free as in freedom.** NepTune is GPLv3 software: anyone may study, modify and share it, as long as shared copies stay under the same license and come with their source.
+- **Free as in freedom.** Omnity is GPLv3 software: anyone may study, modify and share it, as long as shared copies stay under the same license and come with their source.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/license-dark.svg"><img src="docs/icons/license-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> License
 
-NepTune is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
+Omnity is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
 
 <p align="center">
   <img src="docs/wave-loop.webp" alt="" width="100%">

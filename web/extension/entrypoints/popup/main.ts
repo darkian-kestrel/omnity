@@ -10,7 +10,7 @@ import {
   type DiscordState,
   type SpotifyAuthState,
   type YtAuthState,
-} from '@opentune/shared/bridge';
+} from '@omnity/shared/bridge';
 import { sortGrants } from '../../lib/grants';
 import { LYRIC_ORIGINS, patternOf } from '../../lib/lyricHosts';
 import { POPUP_CHANNEL, type PlayersRequest } from '../../lib/popupMessages';
@@ -189,7 +189,7 @@ function youtubeRows(state: YtAuthState | null): HTMLLIElement[] {
     return [
       row(
         avatarOf(null, 'YouTube Music'),
-        who('YouTube Music', 'Not used by NepTune'),
+        who('YouTube Music', 'Not used by Omnity'),
         button('Connect', () => call('yt.setConnected', { connected: true }).then(setYoutube)),
       ),
     ];
@@ -213,7 +213,7 @@ function youtubeRows(state: YtAuthState | null): HTMLLIElement[] {
       who(state.active.name, `YouTube Music · ${detail}`),
       button('Disconnect', () => call('yt.setConnected', { connected: false }).then(setYoutube), {
         quiet: true,
-        title: 'Stop using this account in NepTune. You stay signed in to YouTube.',
+        title: 'Stop using this account in Omnity. You stay signed in to YouTube.',
       }),
     ),
   ];
@@ -228,7 +228,7 @@ function spotifyRow(state: SpotifyAuthState | null): HTMLLIElement {
   if (!state.connected) {
     return row(
       avatarOf(null, 'Spotify'),
-      who('Spotify', 'Not used by NepTune'),
+      who('Spotify', 'Not used by Omnity'),
       button('Connect', () => call('spotify.setConnected', { connected: true }).then(setSpotify)),
     );
   }
@@ -244,7 +244,7 @@ function spotifyRow(state: SpotifyAuthState | null): HTMLLIElement {
     who(state.user?.name ?? 'Spotify', 'Spotify'),
     button('Disconnect', () => call('spotify.setConnected', { connected: false }).then(setSpotify), {
       quiet: true,
-      title: 'Stop using this account in NepTune. You stay signed in to Spotify.',
+      title: 'Stop using this account in Omnity. You stay signed in to Spotify.',
     }),
   );
 }
@@ -318,7 +318,7 @@ function hostRow(origin: string, onRemoved: () => void): HTMLLIElement {
         if (!removed) throw new Error('The browser kept this permission.');
         onRemoved();
       },
-      { quiet: true, title: `Stop NepTune reaching ${new URL(origin).host}. The player asks again if it needs it.` },
+      { quiet: true, title: `Stop Omnity reaching ${new URL(origin).host}. The player asks again if it needs it.` },
     ),
   );
   return item;
@@ -348,7 +348,7 @@ async function renderAccess(): Promise<void> {
   const notice = el('div', 'notice');
   const text = el('p', '');
   text.append(
-    el('strong', '', 'NepTune can’t reach every site it needs'),
+    el('strong', '', 'Omnity can’t reach every site it needs'),
     'Without it, YouTube Music, sign-in or the player connection may not work.',
   );
   notice.append(

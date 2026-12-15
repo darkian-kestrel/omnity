@@ -21,7 +21,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenTune"
+rootProject.name = "Omnity"
 include(":app")
 include(":shared")
 include(":core")

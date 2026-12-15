@@ -34,11 +34,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Prepare signed test build
         env:
-          KEYSTORE_BASE64: ${{ secrets.OPENTUNE_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.OMNITY_KEYSTORE_BASE64 }}
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "Release signing key is required for an installable update."; exit 1; }
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/preview.keystore"
-          echo "OPENTUNE_KEYSTORE=$RUNNER_TEMP/preview.keystore" >> "$GITHUB_ENV"
+          echo "OMNITY_KEYSTORE=$RUNNER_TEMP/preview.keystore" >> "$GITHUB_ENV"
           # The current version with "-preview", so it's clear in Settings › About which build this is.
           sed -i 's/versionName = "\([^"]*\)"/versionName = "\1-preview"/' app/build.gradle.kts
           grep -m1 versionName app/build.gradle.kts
@@ -47,13 +47,13 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
           DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID || secrets.DISCORD_APP_ID }}
-          OPENTUNE_KEYSTORE_PASSWORD: ${{ secrets.OPENTUNE_KEYSTORE_PASSWORD }}
-          OPENTUNE_KEY_ALIAS: ${{ secrets.OPENTUNE_KEY_ALIAS }}
-          OPENTUNE_KEY_PASSWORD: ${{ secrets.OPENTUNE_KEY_PASSWORD }}
+          OMNITY_KEYSTORE_PASSWORD: ${{ secrets.OMNITY_KEYSTORE_PASSWORD }}
+          OMNITY_KEY_ALIAS: ${{ secrets.OMNITY_KEY_ALIAS }}
+          OMNITY_KEY_PASSWORD: ${{ secrets.OMNITY_KEY_PASSWORD }}
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenTune-preview-signed
+          name: Omnity-preview-signed
           path: |
             app/build/outputs/apk/release/*.apk
             tv/build/outputs/apk/release/*.apk

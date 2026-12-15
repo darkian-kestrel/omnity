@@ -5,7 +5,7 @@ plugins {
 }
 
 /*
- * OpenTune on the watch: a player of its own, on the watch's Wi-Fi or LTE
+ * Omnity on the watch: a player of its own, on the watch's Wi-Fi or LTE
  * and Bluetooth headphones, built on the same :core as the phone app. Its
  * version is the phone app's, read from app/build.gradle.kts.
  */
@@ -21,13 +21,13 @@ android {
         disable += "Instantiatable"
     }
     // The code's package; the app's id below is the phone's.
-    namespace = "com.opentune.wear"
+    namespace = "com.darkian.omnity.wear"
     compileSdk = 37
 
     defaultConfig {
         // The phone app's id, as Wear OS's data layer needs: it only links a phone and a watch app
         // that share their package name and signing key (both are signed with the same key).
-        applicationId = "com.opentune"
+        applicationId = "com.darkian.omnity"
         // Wear OS 3 and later.
         minSdk = 30
         targetSdk = 36
@@ -37,14 +37,14 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
-    val releaseKeystore = System.getenv("OPENTUNE_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    val releaseKeystore = System.getenv("OMNITY_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = releaseKeystore
-                storePassword = System.getenv("OPENTUNE_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("OPENTUNE_KEY_ALIAS")
-                keyPassword = System.getenv("OPENTUNE_KEY_PASSWORD")
+                storePassword = System.getenv("OMNITY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OMNITY_KEY_ALIAS")
+                keyPassword = System.getenv("OMNITY_KEY_PASSWORD")
             }
         }
     }

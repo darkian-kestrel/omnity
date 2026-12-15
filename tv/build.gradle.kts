@@ -5,7 +5,7 @@ plugins {
 }
 
 /*
- * OpenTune for Android TV and Google TV: an app of its own, made for a remote
+ * Omnity for Android TV and Google TV: an app of its own, made for a remote
  * and a screen across the room, on the same :core as the phone, watch and
  * desktop apps. Its version is the phone app's, read from app/build.gradle.kts.
  */
@@ -20,11 +20,11 @@ android {
         // Android Gradle plugin is moved up; the compiler checks the same thing.
         disable += "Instantiatable"
     }
-    namespace = "com.opentune.tv"
+    namespace = "com.darkian.omnity.tv"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.opentune.tv"
+        applicationId = "com.darkian.omnity.tv"
         // Android 8.0, the same floor as :core.
         minSdk = 26
         targetSdk = 36
@@ -34,14 +34,14 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
-    val releaseKeystore = System.getenv("OPENTUNE_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    val releaseKeystore = System.getenv("OMNITY_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = releaseKeystore
-                storePassword = System.getenv("OPENTUNE_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("OPENTUNE_KEY_ALIAS")
-                keyPassword = System.getenv("OPENTUNE_KEY_PASSWORD")
+                storePassword = System.getenv("OMNITY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OMNITY_KEY_ALIAS")
+                keyPassword = System.getenv("OMNITY_KEY_PASSWORD")
             }
         }
     }

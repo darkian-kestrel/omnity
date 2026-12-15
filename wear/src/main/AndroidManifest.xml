@@ -10,7 +10,7 @@
 
     <application
         android:name=".WearApp"
-        android:label="NepTune"
+        android:label="Omnity"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:supportsRtl="true"
@@ -34,7 +34,7 @@
 
         <!-- The same player service as the phone app. -->
         <service
-            android:name="com.opentune.playback.PlaybackService"
+            android:name="com.darkian.omnity.playback.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true">
             <intent-filter>
@@ -48,7 +48,7 @@
         <service
             android:name=".NowPlayingTile"
             android:exported="true"
-            android:label="NepTune"
+            android:label="Omnity"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
@@ -77,7 +77,7 @@
         </service>
 
         <provider
-            android:name="com.opentune.playback.ArtworkProvider"
+            android:name="com.darkian.omnity.playback.ArtworkProvider"
             android:authorities="${applicationId}.artwork"
             android:exported="false"
             android:grantUriPermissions="true" />

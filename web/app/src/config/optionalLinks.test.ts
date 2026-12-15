@@ -6,17 +6,17 @@ describe('optional links from the dashboard', () => {
     const data = defaults().data;
     const links = {
       ...data.links,
-      website: 'https://opentune.example.org/',
-      x: 'https://x.com/opentune',
-      instagram: 'https://www.instagram.com/opentune/',
+      website: 'https://omnity.example.org/',
+      x: 'https://x.com/darkian/omnity',
+      instagram: 'https://www.instagram.com/darkian/omnity/',
       telegram: 'https://t.me.evil.example/',
-      youtube: 'http://youtube.com/@opentune',
+      youtube: 'http://youtube.com/@omnity',
       reddit: '',
     };
     const clean = validateData(JSON.parse(JSON.stringify({ ...data, links })));
-    expect(clean.links.website).toBe('https://opentune.example.org/');
-    expect(clean.links.x).toBe('https://x.com/opentune');
-    expect(clean.links.instagram).toBe('https://www.instagram.com/opentune/');
+    expect(clean.links.website).toBe('https://omnity.example.org/');
+    expect(clean.links.x).toBe('https://x.com/darkian/omnity');
+    expect(clean.links.instagram).toBe('https://www.instagram.com/darkian/omnity/');
     expect(clean.links.telegram).toBeUndefined();
     expect(clean.links.youtube).toBeUndefined();
     expect(clean.links.reddit).toBeUndefined();

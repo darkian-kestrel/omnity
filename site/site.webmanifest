@@ -1,6 +1,6 @@
 {
-  "name": "NepTune",
-  "short_name": "NepTune",
+  "name": "Omnity",
+  "short_name": "Omnity",
   "description": "A free, open-source music player for Android.",
   "start_url": "./",
   "scope": "./",

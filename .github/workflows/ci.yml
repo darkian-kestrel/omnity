@@ -57,7 +57,7 @@ jobs:
           --tests '*PodcastParserTest'
           --tests '*PodcastsTest'
           --tests '*SongCommentsTest'
-          --tests 'com.opentune.data.telegram.*'
+          --tests 'com.darkian.omnity.data.telegram.*'
           --tests '*TelegramDataSourceTest'
       - name: Player and sign-in regression tests
         run: >-
@@ -179,10 +179,10 @@ jobs:
       - name: Package Hostinger backend
         run: |
           bash services/lossless-addon/vps/pack.sh hostinger-package
-          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/opentune-hostinger.zip
+          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/omnity-hostinger.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: opentune-hostinger
+          name: omnity-hostinger
           path: hostinger-package/
 
       - uses: actions/setup-java@v4
@@ -315,22 +315,22 @@ jobs:
         run: |
           ./gradlew --no-daemon :desktop:createDistributable
           app=desktop/build/compose/binaries/main/app
-          if [ -d "$app/NepTune Classic.app" ]; then "$app/NepTune Classic.app/Contents/MacOS/NepTune Classic" --self-check
+          if [ -d "$app/Omnity Classic.app" ]; then "$app/Omnity Classic.app/Contents/MacOS/Omnity Classic" --self-check
           # On Linux inside a session bus, so MPRIS connects for real.
-          elif command -v dbus-run-session > /dev/null; then dbus-run-session -- "$app/NepTune Classic/bin/NepTune Classic" --self-check
-          else "$app/NepTune Classic/bin/NepTune Classic" --self-check; fi
+          elif command -v dbus-run-session > /dev/null; then dbus-run-session -- "$app/Omnity Classic/bin/Omnity Classic" --self-check
+          else "$app/Omnity Classic/bin/Omnity Classic" --self-check; fi
       # One file that runs on any Linux after chmod +x, wrapped around the app image just checked.
       - name: AppImage
         if: runner.os == 'Linux'
-        run: desktop/packaging/appimage.sh "desktop/build/compose/binaries/main/app/NepTune Classic" desktop/build/compose/binaries/main/appimage/NepTune-Classic-x86_64.AppImage
-      # Unzip anywhere and run NepTune Classic.exe: the app image, zipped.
+        run: desktop/packaging/appimage.sh "desktop/build/compose/binaries/main/app/Omnity Classic" desktop/build/compose/binaries/main/appimage/Omnity-Classic-x86_64.AppImage
+      # Unzip anywhere and run Omnity Classic.exe: the app image, zipped.
       - name: Portable zip
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           ./gradlew --no-daemon :desktop:createDistributable
           New-Item -ItemType Directory -Force desktop/build/compose/binaries/main/portable | Out-Null
-          Compress-Archive -Path 'desktop/build/compose/binaries/main/app/NepTune Classic' -DestinationPath desktop/build/compose/binaries/main/portable/NepTune-Classic-windows-x64-portable.zip
+          Compress-Archive -Path 'desktop/build/compose/binaries/main/app/Omnity Classic' -DestinationPath desktop/build/compose/binaries/main/portable/Omnity-Classic-windows-x64-portable.zip
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}

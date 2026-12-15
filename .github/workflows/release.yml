@@ -2,10 +2,10 @@
 # hand from the Actions tab; pushes only run tests.
 #
 # Publishing requires the official signing secrets:
-#   OPENTUNE_KEYSTORE_BASE64   the keystore file, base64-encoded
-#   OPENTUNE_KEYSTORE_PASSWORD
-#   OPENTUNE_KEY_ALIAS
-#   OPENTUNE_KEY_PASSWORD
+#   OMNITY_KEYSTORE_BASE64   the keystore file, base64-encoded
+#   OMNITY_KEYSTORE_PASSWORD
+#   OMNITY_KEY_ALIAS
+#   OMNITY_KEY_PASSWORD
 # Missing signing material stops the release; debug-signed APKs are never published.
 name: Release
 
@@ -71,12 +71,12 @@ jobs:
       - name: Keystore
         if: steps.version.outputs.skip != 'true'
         env:
-          KEYSTORE_BASE64: ${{ secrets.OPENTUNE_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.OMNITY_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           test -n "$KEYSTORE_BASE64" || { echo '::error::Official release signing key is required.'; exit 1; }
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          echo "OPENTUNE_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "OMNITY_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
       - name: Build
         if: steps.version.outputs.skip != 'true'
@@ -84,9 +84,9 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
           DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID || secrets.DISCORD_APP_ID }}
-          OPENTUNE_KEYSTORE_PASSWORD: ${{ secrets.OPENTUNE_KEYSTORE_PASSWORD }}
-          OPENTUNE_KEY_ALIAS: ${{ secrets.OPENTUNE_KEY_ALIAS }}
-          OPENTUNE_KEY_PASSWORD: ${{ secrets.OPENTUNE_KEY_PASSWORD }}
+          OMNITY_KEYSTORE_PASSWORD: ${{ secrets.OMNITY_KEYSTORE_PASSWORD }}
+          OMNITY_KEY_ALIAS: ${{ secrets.OMNITY_KEY_ALIAS }}
+          OMNITY_KEY_PASSWORD: ${{ secrets.OMNITY_KEY_PASSWORD }}
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" testDebugUnitTest assembleRelease
 
       - name: Verify official APK signing identity and version
@@ -110,12 +110,12 @@ jobs:
           mkdir dist
           for f in app/build/outputs/apk/release/*.apk; do
             abi=$(basename "$f" .apk | sed -e 's/^app-//' -e 's/-release$//')
-            cp "$f" "dist/NepTune-${TAG}-${abi}.apk"
+            cp "$f" "dist/Omnity-${TAG}-${abi}.apk"
           done
           # The TV app is its own APK, for Android TV and Google TV.
-          cp tv/build/outputs/apk/release/tv-release.apk "dist/NepTune-TV-${TAG}.apk"
+          cp tv/build/outputs/apk/release/tv-release.apk "dist/Omnity-TV-${TAG}.apk"
           # The watch app, for Wear OS 3 and newer.
-          cp wear/build/outputs/apk/release/wear-release.apk "dist/NepTune-Wear-${TAG}.apk"
+          cp wear/build/outputs/apk/release/wear-release.apk "dist/Omnity-Wear-${TAG}.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
       - name: GitHub release
@@ -126,9 +126,9 @@ jobs:
         # From main this also creates the tag, on the commit that was built.
         run: |
           if [ -f "docs/releases/${TAG#v}.md" ]; then
-            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "NepTune $TAG" --notes-file "docs/releases/${TAG#v}.md"
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Omnity $TAG" --notes-file "docs/releases/${TAG#v}.md"
           else
-            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "NepTune $TAG" --generate-notes
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Omnity $TAG" --generate-notes
           fi
 
       - name: Remove signing material

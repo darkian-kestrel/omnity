@@ -3,20 +3,20 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DiscordNowPlaying, DiscordPresenceOptions } from '@opentune/shared/bridge';
+import type { DiscordNowPlaying, DiscordPresenceOptions } from '@omnity/shared/bridge';
 import { activityOf, cover, line, LOGO_URL } from './discord.ts';
 import { DESKTOP_LYRIC_ORIGINS, extraLyricHeaders, isDesktopLyricOrigin, NO_GRANTS, withGranted, withRevoked } from './grants.ts';
 import { ruleFor } from './netRules.ts';
 import { resolveInside, serve } from './serve.ts';
 import { parseCookie } from './youtube.ts';
 
-test('network rules: InnerTube, media and scripts as YouTube; NepTune services; the rest untouched', () => {
+test('network rules: InnerTube, media and scripts as YouTube; Omnity services; the rest untouched', () => {
   assert.deepEqual(ruleFor('https://music.youtube.com/youtubei/v1/browse'), { origin: 'https://music.youtube.com', xOrigin: true });
   assert.deepEqual(ruleFor('https://www.youtube.com/youtubei/v1/player'), { origin: 'https://www.youtube.com', xOrigin: true });
   assert.equal(ruleFor('https://www.youtube.com/s/player/abc/base.js'), 'cors-only');
   assert.deepEqual(ruleFor('https://rr1---sn-x.googlevideo.com/videoplayback?c=WEB_REMIX'), { origin: 'https://www.youtube.com', xOrigin: false });
   assert.deepEqual(ruleFor('https://rr1---sn-x.googlevideo.com/videoplayback?c=VISIONOS&x=1'), { origin: null, xOrigin: false });
-  assert.equal(ruleFor('https://addon-opentune.rethinknow.in/manifest.json'), 'own-service');
+  assert.equal(ruleFor('https://addon-omnity.rethinknow.in/manifest.json'), 'own-service');
   assert.equal(ruleFor('https://www.youtube.com/api/jnn/v1/Create'), null);
   assert.equal(ruleFor('http://music.youtube.com/youtubei/v1/browse'), null);
   assert.equal(ruleFor('https://evil.example/youtubei/'), null);
@@ -121,11 +121,11 @@ test('discord: the activity, its timestamps and buttons', () => {
   assert.equal(a.type, 2);
   assert.equal(a.details, 'Song');
   assert.deepEqual(a.timestamps, { start: now - 30_000, end: now - 30_000 + 200_000 });
-  assert.equal(a.name, 'NepTune');
+  assert.equal(a.name, 'Omnity');
   assert.equal(a.assets.large_image, 'https://lh3.googleusercontent.com/abc=w512-h512');
   // The app's mark on the cover's corner, and alone when there's no cover.
   assert.equal(a.assets.small_image, LOGO_URL);
-  assert.equal(a.assets.small_text, 'NepTune');
+  assert.equal(a.assets.small_text, 'Omnity');
   const bare = activityOf({ ...TRACK, artworkUrl: null }, OPTIONS, true, now) as Record<string, any>;
   assert.equal(bare.assets.large_image, LOGO_URL);
   assert.equal(bare.assets.small_image, undefined);
@@ -140,7 +140,7 @@ test('discord: the activity, its timestamps and buttons', () => {
   assert.equal(custom.details, 'Song [2.00x]');
   assert.equal(custom.timestamps.start, now - 15_000);
   assert.equal(custom.buttons[0].label, 'Hear Song');
-  assert.deepEqual(custom.buttons[1], { label: 'Visit NepTune', url: 'https://example.com/me' });
+  assert.deepEqual(custom.buttons[1], { label: 'Visit Omnity', url: 'https://example.com/me' });
 });
 
 test('discord: lines fit Discord’s limits, covers stay https', () => {

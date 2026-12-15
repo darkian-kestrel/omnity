@@ -1,5 +1,5 @@
-import type { DiscordState } from '@opentune/shared/bridge';
-import { fromBase64Url, SHARE_TTL_MS, shareKey, shareOpen, shareSeal, toBase64Url } from '@opentune/shared/share';
+import type { DiscordState } from '@omnity/shared/bridge';
+import { fromBase64Url, SHARE_TTL_MS, shareKey, shareOpen, shareSeal, toBase64Url } from '@omnity/shared/share';
 import { AVAILABLE, DISCORD_ORIGINS, discordState, keepToken } from './discord';
 
 /**

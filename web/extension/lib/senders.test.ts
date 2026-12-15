@@ -17,7 +17,7 @@ describe('site', () => {
     assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/#/home', SITES), true);
     assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/', SITES), false);
     assert.equal(isPlayerUrl('https://justshivv.github.io/OtherProject/player/', SITES), false);
-    assert.equal(isPlayerUrl('https://justshivv.github.io/opentune/player/', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/omnity/player/', SITES), false);
     // A dot segment is resolved before the path is compared.
     assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/../../evil/', SITES), false);
     assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/%2e%2e/%2e%2e/evil/', SITES), false);

@@ -12,19 +12,19 @@ import { APP_ORIGIN } from './serve.ts';
  * - googlevideo media, which serves only YouTube's origin; VISIONOS URLs go with no Origin at all.
  * - BotGuard (www.youtube.com/api/jnn/) is left alone: it allows any origin and refuses a rewritten one.
  *
- * NepTune's own services (the remote config, the add-on catalogue and the lossless add-on)
+ * Omnity's own services (the remote config, the add-on catalogue and the lossless add-on)
  * answer only the web player's origin. The window runs the web player itself, so requests to
  * those hosts carry its origin, and their answers are let through to the app's page.
  */
 
-/** The web player's origin, which NepTune's own services allow. */
+/** The web player's origin, which Omnity's own services allow. */
 export const WEB_PLAYER_ORIGIN = 'https://justshivv.github.io';
 
-/** NepTune's own services (web/app/src/config/remote.ts, addons/catalog.ts). */
+/** Omnity's own services (web/app/src/config/remote.ts, addons/catalog.ts). */
 export const OWN_SERVICE_HOSTS = [
-  'addon-opentune.rethinknow.in',
-  'opentune-usage.create-a-new-site-with-sites.workers.dev',
-  'opentune-lossless-addon.create-a-new-site-with-sites.workers.dev',
+  'addon-omnity.rethinknow.in',
+  'omnity-usage.create-a-new-site-with-sites.workers.dev',
+  'omnity-lossless-addon.create-a-new-site-with-sites.workers.dev',
 ];
 
 interface Impersonation {
@@ -99,7 +99,7 @@ export function installNetRules(session: Session): void {
         allowed = true;
         continue;
       }
-      // NepTune's services say what they expose themselves; YouTube's answers get everything, below.
+      // Omnity's services say what they expose themselves; YouTube's answers get everything, below.
       if (!own && (lower === 'access-control-expose-headers' || lower === 'access-control-allow-credentials')) continue;
       headers[key] = value;
     }

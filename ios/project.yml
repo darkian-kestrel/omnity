@@ -1,14 +1,14 @@
 # The iOS app's Xcode project, generated with XcodeGen (`xcodegen generate`
 # in this folder) so no .xcodeproj is kept in git. CI does the same.
-name: OpenTune
+name: Omnity
 options:
-  bundleIdPrefix: com.opentune
+  bundleIdPrefix: com.darkian.omnity
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
 packages:
-  OpenTuneCore:
-    path: OpenTuneCore
+  OmnityCore:
+    path: OmnityCore
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
@@ -16,19 +16,19 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
 targets:
-  OpenTune:
+  Omnity:
     type: application
     platform: iOS
     sources:
-      - path: OpenTune
+      - path: Omnity
     dependencies:
-      - package: OpenTuneCore
+      - package: OmnityCore
     scheme:
-      testTargets: [OpenTuneUITests]
+      testTargets: [OmnityUITests]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.opentune.ios
-        PRODUCT_NAME: OpenTune
+        PRODUCT_BUNDLE_IDENTIFIER: com.darkian.omnity.ios
+        PRODUCT_NAME: Omnity
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -37,9 +37,9 @@ targets:
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
     info:
-      path: OpenTune/Info.plist
+      path: Omnity/Info.plist
       properties:
-        CFBundleDisplayName: NepTune
+        CFBundleDisplayName: Omnity
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -48,18 +48,18 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
   # Screenshots of the main screens in the simulator (CI keeps them as an
   # artifact), for checking a design change without a phone.
-  OpenTuneUITests:
+  OmnityUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: OpenTuneUITests
+      - path: OmnityUITests
     dependencies:
-      - target: OpenTune
+      - target: Omnity
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.opentune.ios.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.darkian.omnity.ios.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: OpenTune
+        TEST_TARGET_NAME: Omnity
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
