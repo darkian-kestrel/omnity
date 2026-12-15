@@ -120,8 +120,8 @@ private enum class Tab(val route: String, val label: String, val iconRes: Int, v
     HOME("home", "Home", AppIcons.HomeOutline, AppIcons.Home),
     EXPLORE("explore", "Explore", AppIcons.ExploreOutline, AppIcons.Explore),
     PODCASTS("podcasts", "Podcasts", AppIcons.Podcasts, AppIcons.Podcasts),
-    LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
     ARTICLES("articles", "Articles", AppIcons.Article, AppIcons.Article),
+    LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
 }
 
 private const val SEARCH_ROUTE = "search"
@@ -156,7 +156,7 @@ fun AppRoot(vm: PlayerViewModel) {
     // grows out of it (see CoverMorph). Whether this page did is settled as it
     // opens, before its transition is picked.
     com.darkian.omnity.ui.components.FollowCoverPages(nav, com.darkian.omnity.ui.components.CoverMorph.allowed(chromeUi), COVER_ROUTES)
-    // One dock in every layout: Home, Podcasts, Library and Articles, with Search beside it.
+    // One dock in every layout: Home, Podcasts, Articles and Library, with Search beside it.
     // Explore has no tab: it fills the Search page until a search starts. Podcasts can be
     // turned off in Settings › Appearance, to keep the dock short (issue 65).
     val podcastsTab = chromeUi.podcasts
