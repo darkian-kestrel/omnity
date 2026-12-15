@@ -33,7 +33,10 @@ class TelegramSessionTest {
     private val sealer = FakeSealer()
     private val keys get() = TelegramKeys(prefs, sealer)
     private lateinit var root: File
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Unconfined, not the shared Default pool: the fake client never really suspends, so each
+    // step runs to its next state on the calling thread and the waits below cannot starve
+    // behind other test classes sharing the pool (they timed out at 5s, then at 30s, in CI).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val clients = mutableListOf<FakeTelegramClient>()
     @Volatile private var readyCount = 0
     @Volatile private var signedOutCount = 0
