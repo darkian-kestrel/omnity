@@ -123,6 +123,7 @@ private enum class Tab(val route: String, val label: String, val iconRes: Int, v
     RADIO(com.opentune.ui.radio.RADIO_ROUTE, "Radio", AppIcons.RadioOutline, AppIcons.Radio),
     PODCASTS("podcasts", "Podcasts", AppIcons.Podcasts, AppIcons.Podcasts),
     LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
+    ARTICLES("articles", "Articles", AppIcons.Article, AppIcons.Article),
 }
 
 private const val SEARCH_ROUTE = "search"
@@ -856,6 +857,19 @@ fun AppRoot(vm: PlayerViewModel) {
                                 actions,
                                 onBack = { nav.popBackStack() },
                                 onOpenShow = { id -> pages.open("podcast/${Uri.encode(id)}") },
+                            )
+                        }
+                        page(Tab.ARTICLES.route) {
+                            com.opentune.ui.articles.ArticlesScreen(
+                                content,
+                                onOpenArticle = { id -> pages.open("article/${Uri.encode(id)}") },
+                            )
+                        }
+                        page("article/{id}", listOf(navArgument("id") { type = NavType.StringType })) { e ->
+                            com.opentune.ui.articles.ArticleReaderScreen(
+                                e.arguments?.getString("id").orEmpty(),
+                                content,
+                                onBack = { nav.popBackStack() },
                             )
                         }
                         page(Tab.LIBRARY.route) {

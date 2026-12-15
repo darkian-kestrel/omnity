@@ -71,6 +71,7 @@ object Core {
         com.opentune.data.radio.Radio.init(app)
         if (phone) {
             com.opentune.data.addons.AddonRefreshWorker.schedule(app)
+            com.opentune.data.articles.ArticleRefreshWorker.schedule(app)
             com.opentune.data.releases.NewReleases.init(app)
             com.opentune.data.UpdateCheck.init(app)
             com.opentune.data.UpdateLock.init(app)
@@ -82,6 +83,7 @@ object Core {
         // The waveform seek bar is gone; drop the waveforms an earlier version saved.
         java.io.File(app.filesDir, "waveforms").takeIf { it.exists() }?.let { dir -> Thread { dir.deleteRecursively() }.start() }
         com.opentune.data.podcasts.Podcasts.init(app)
+        com.opentune.data.articles.ArticleStore.init(app)
         com.opentune.data.library.ResumePoints.init(app)
         com.opentune.data.innertube.VideoAvailability.init(app)
         AlbumCovers.init(app)
@@ -117,6 +119,7 @@ object Core {
     fun flush() {
         LibraryStore.flush()
         History.flush()
+        com.opentune.data.articles.ArticleStore.flush()
         com.opentune.data.history.ListenedCollections.flush()
         Downloads.flush()
         com.opentune.data.telegram.Telegram.flush()

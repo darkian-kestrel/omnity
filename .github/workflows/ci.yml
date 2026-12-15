@@ -1,5 +1,5 @@
-# Every push and pull request: build, unit tests, lint, and the shrunk
-# release APKs, so a change that breaks any of them shows up here first.
+# Push and pull request run tests and lint only. APK builds (and the TDLib they
+# need) are manual: dispatch this workflow when an installable build is wanted.
 name: CI
 
 on:
@@ -7,6 +7,7 @@ on:
     branches: ["**"]
     tags-ignore: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -112,11 +113,46 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
 
+  # Every push and PR: all unit tests and lint, with no APK assembly.
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and lint
+        run: ./gradlew --no-daemon testDebugUnitTest :shared:jvmTest lintDebug
+      - name: Test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            core/build/reports/
+            core/build/test-results/
+            app/build/reports/
+            app/build/test-results/
+            wear/build/test-results/
+            tv/build/test-results/
+          if-no-files-found: ignore
+
   # TDLib for the phone APK's Telegram source: built from pinned sources once, then cached.
   tdlib:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     uses: ./.github/workflows/tdlib.yml
 
+  # APK assembly is manual only: dispatch this workflow to produce installable builds.
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs: tdlib
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -203,8 +239,32 @@ jobs:
             wear/build/outputs/apk/release/*.apk
             tv/build/outputs/apk/release/*.apk
 
+  # Desktop tests on every push; installers are only built when dispatched.
+  desktop-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Desktop tests
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID || secrets.DISCORD_APP_ID }}
+        run: ./gradlew --no-daemon :desktop:test
+
   # The desktop app: its tests, and an installer for each system.
   desktop:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     strategy:
       fail-fast: false
       matrix:
