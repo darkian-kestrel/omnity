@@ -9,8 +9,8 @@ import { infoOf, SONG_PREFIX, type TgTrack } from './store.ts';
  * track order; an artist is everyone credited as album artist or artist.
  */
 
-/** The cover a song is shown with, served by the app's own neptune-tg: scheme (stream.ts). */
-export const artUrlOf = (t: TgTrack): string | null => (t.thumbArt ? `neptune-tg://art/${encodeURIComponent(t.uniqueId)}` : null);
+/** The cover a song is shown with, served by the app's own omnity-tg: scheme (stream.ts). */
+export const artUrlOf = (t: TgTrack): string | null => (t.thumbArt ? `omnity-tg://art/${encodeURIComponent(t.uniqueId)}` : null);
 
 export function songOf(t: TgTrack): TelegramSong {
   const info = infoOf(t);

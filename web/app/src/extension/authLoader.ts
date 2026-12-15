@@ -76,7 +76,7 @@ export function createAuthLoader({ read, onResult, delays = AUTH_RETRY_DELAYS_MS
 
 // ---- Last known account -----------------------------------------------------------
 
-const LAST_KEY = 'neptune:yt-account';
+const LAST_KEY = 'omnity:yt-account';
 
 /** What the sidebar shows while the account loads: a name and a picture, nothing else. */
 export interface LastKnownAccount {

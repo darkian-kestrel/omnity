@@ -213,8 +213,8 @@ class RemoteLinkTest {
         assertEquals(ScannedCode.SIGN_IN, ScannedCode.of("https://2kDarki.github.io/Omnity/pair/#abc"))
         assertEquals(ScannedCode.WEB_SIGN_IN, ScannedCode.of("omnity://pair/web#abc"))
         assertEquals(ScannedCode.REMOTE, ScannedCode.of(host.createInvite().link))
-        assertEquals(ScannedCode.OTHER_NEPTUNE, ScannedCode.of("omnity://together/ABCD"))
-        assertEquals(ScannedCode.NOT_NEPTUNE, ScannedCode.of("https://example.com"))
+        assertEquals(ScannedCode.OTHER_OMNITY, ScannedCode.of("omnity://together/ABCD"))
+        assertEquals(ScannedCode.NOT_OMNITY, ScannedCode.of("https://example.com"))
         // The sign-in code isn't a pairing code for the remote, and the other way round.
         assertEquals(RemoteInvite.Read.NotAnInvite, RemoteInvite.read(signIn.link))
         assertTrue(runCatching { com.darkian.omnity.data.account.PairingOffer.parse(host.createInvite().link.substringAfter('#')) }.isFailure)

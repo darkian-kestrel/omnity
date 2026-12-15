@@ -107,9 +107,9 @@ fun LinkDeviceScreen(
                 onRemote()
             }
             // A watch's or TV's devices code asks to add it; any other Omnity link opens.
-            com.darkian.omnity.data.remote.ScannedCode.OTHER_NEPTUNE ->
+            com.darkian.omnity.data.remote.ScannedCode.OTHER_OMNITY ->
                 if (!com.darkian.omnity.ui.account.PairingLinks.receive(view)) com.darkian.omnity.ui.Links.receive(view)
-            com.darkian.omnity.data.remote.ScannedCode.NOT_NEPTUNE ->
+            com.darkian.omnity.data.remote.ScannedCode.NOT_OMNITY ->
                 if (com.darkian.omnity.ui.Links.parse(text) != null) com.darkian.omnity.ui.Links.receive(view)
                 else Pills.error("That isn't a Omnity code. On the TV, open Settings, then Account, and choose Sign in to show one.", context)
         }

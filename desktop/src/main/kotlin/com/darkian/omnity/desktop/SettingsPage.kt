@@ -971,9 +971,9 @@ private fun DiscordCardRows() {
         "Listen button text", card.listenLabel, { v -> DiscordPresence.setCard { it.copy(listenLabel = v.take(32)) } },
         placeholder = "Listen on YouTube Music", inset = ICON_INSET,
     )
-    ToggleRow("Omnity button", "A button under the card that opens Omnity's page", card.openTuneButton, { on -> DiscordPresence.setCard { it.copy(openTuneButton = on) } }, nested)
-    if (card.openTuneButton) FieldRow(
-        "Omnity button text", card.openTuneLabel, { v -> DiscordPresence.setCard { it.copy(openTuneLabel = v.take(32)) } },
+    ToggleRow("Omnity button", "A button under the card that opens Omnity's page", card.omnityButton, { on -> DiscordPresence.setCard { it.copy(omnityButton = on) } }, nested)
+    if (card.omnityButton) FieldRow(
+        "Omnity button text", card.omnityLabel, { v -> DiscordPresence.setCard { it.copy(omnityLabel = v.take(32)) } },
         placeholder = "Visit Omnity", inset = ICON_INSET,
     )
 }

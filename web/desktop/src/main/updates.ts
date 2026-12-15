@@ -307,7 +307,7 @@ export class Updater {
     this.set({ step: 'downloading', received: 0, note: undefined });
     let dir: string | null = null;
     try {
-      dir = join(this.deps.downloadDir, `neptune-${ready.version}-${Math.random().toString(36).slice(2, 10)}`);
+      dir = join(this.deps.downloadDir, `omnity-${ready.version}-${Math.random().toString(36).slice(2, 10)}`);
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       const part = join(dir, `${ready.asset.name}.part`);
       const digest = await this.save(ready.asset, part);

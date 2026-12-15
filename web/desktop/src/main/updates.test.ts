@@ -47,7 +47,7 @@ test('picks this system’s installer, and nothing it can’t install itself', (
   assert.equal(at({ platform: 'win32' })?.kind, 'run');
   assert.deepEqual(at({ platform: 'darwin', arch: 'arm64' }), { asset: assets[4], kind: 'open' });
   assert.deepEqual(at({ appImage: '/home/me/Omnity.AppImage' }), { asset: assets[6], kind: 'replace-appimage' });
-  assert.deepEqual(at({ execPath: '/opt/Omnity/neptune' }), { asset: assets[7], kind: 'open' });
+  assert.deepEqual(at({ execPath: '/opt/Omnity/omnity' }), { asset: assets[7], kind: 'open' });
   // Run from an unpacked folder: no installer fits.
   assert.equal(at({}), null);
   assert.equal(at({ platform: 'freebsd' }), null);
@@ -111,7 +111,7 @@ function setUp(f: Fixture = {}) {
   const installs: { file: string; kind: InstallKind; content: string }[] = [];
   const states: DesktopUpdateState[] = [];
   let auto = true;
-  const downloadDir = mkdtempSync(join(tmpdir(), 'neptune-update-test-'));
+  const downloadDir = mkdtempSync(join(tmpdir(), 'omnity-update-test-'));
   const updater = new Updater({
     version: f.version ?? '1.2.0',
     host: { platform: 'win32', arch: 'x64', execPath: 'C:\\Omnity\\Omnity.exe' },

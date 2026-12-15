@@ -274,7 +274,7 @@ export interface NativeBridgeHost {
 }
 
 /** The global the desktop app's preload sets. */
-export const NATIVE_BRIDGE_GLOBAL = 'neptuneDesktop';
+export const NATIVE_BRIDGE_GLOBAL = 'omnityDesktop';
 
 export function nativeBridgeHost(): NativeBridgeHost | null {
   const host = (globalThis as Record<string, unknown>)[NATIVE_BRIDGE_GLOBAL] as Partial<NativeBridgeHost> | undefined;

@@ -118,7 +118,7 @@ export function pingOver(chromiumExtensionId: string | undefined): Ping {
 
 // ---- "Seen before" ---------------------------------------------------------------
 
-const SEEN_KEY = 'neptune:extension-seen';
+const SEEN_KEY = 'omnity:extension-seen';
 /** Set by the setup popup when it was finished (before this key existed): that visitor had the extension too. */
 const LEGACY_DONE_KEY = 'omnity:allow-gate-done';
 

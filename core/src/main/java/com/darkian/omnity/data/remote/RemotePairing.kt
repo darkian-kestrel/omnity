@@ -193,9 +193,9 @@ enum class ScannedCode {
     /** A TV's code for pairing this phone as its remote: omnity://remote/… */
     REMOTE,
     /** Some other Omnity link. */
-    OTHER_NEPTUNE,
+    OTHER_OMNITY,
     /** Not a Omnity code. */
-    NOT_NEPTUNE;
+    NOT_OMNITY;
 
     companion object {
         fun of(text: String): ScannedCode {
@@ -205,8 +205,8 @@ enum class ScannedCode {
                 t.startsWith("omnity://pair", ignoreCase = true) -> SIGN_IN
                 t.startsWith("https://2kDarki.github.io/Omnity/pair/", ignoreCase = true) -> SIGN_IN
                 t.startsWith("omnity://remote", ignoreCase = true) -> REMOTE
-                t.startsWith("omnity://", ignoreCase = true) -> OTHER_NEPTUNE
-                else -> NOT_NEPTUNE
+                t.startsWith("omnity://", ignoreCase = true) -> OTHER_OMNITY
+                else -> NOT_OMNITY
             }
         }
     }

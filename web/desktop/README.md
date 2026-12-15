@@ -24,9 +24,9 @@ listener's own key and secret.
 
 ## How it is put together
 
-- `src/main/index.ts` opens the window and the tray. The page loads from `app://neptune/`,
+- `src/main/index.ts` opens the window and the tray. The page loads from `app://omnity/`,
   served from `dist/renderer` with a strict Content Security Policy (`serve.ts`).
-- `src/preload/index.ts` exposes `window.neptuneDesktop`: the bridge's requests and events,
+- `src/preload/index.ts` exposes `window.omnityDesktop`: the bridge's requests and events,
   and the tray's play/pause, next and previous. Nothing of Node or Electron reaches the page.
 - `src/main/bridge.ts` answers the bridge's methods: YouTube Music requests, audio add-ons,
   lyrics, Spotify, Last.fm, Discord, phone sign-in, and where sign-ins are kept.

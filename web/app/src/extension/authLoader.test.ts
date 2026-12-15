@@ -119,5 +119,5 @@ it('keeps the last account’s name and picture through a failed read, and forge
   expect(readLastKnown()).toBeNull();
   // Nothing but the name and picture is kept.
   noteLastKnown(signedIn);
-  expect(Object.keys(JSON.parse(localStorage.getItem('neptune:yt-account')!))).toEqual(['name', 'avatarUrl']);
+  expect(Object.keys(JSON.parse(localStorage.getItem('omnity:yt-account')!))).toEqual(['name', 'avatarUrl']);
 });

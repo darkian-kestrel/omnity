@@ -25,7 +25,7 @@ test('network rules: InnerTube, media and scripts as YouTube; Omnity services; t
 });
 
 test('serving: paths stay inside the app folder', () => {
-  const root = join(tmpdir(), 'neptune-root');
+  const root = join(tmpdir(), 'omnity-root');
   assert.equal(resolveInside(root, '/assets/app.js'), join(root, 'assets', 'app.js'));
   assert.equal(resolveInside(root, '/'), join(root, 'index.html'));
   // Above the root of an absolute path is the root itself: still inside.
@@ -39,20 +39,20 @@ test('serving: paths stay inside the app folder', () => {
 });
 
 test('serving: files with their type and the CSP, and the page for an app route', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'neptune-serve-'));
+  const root = await mkdtemp(join(tmpdir(), 'omnity-serve-'));
   try {
     await mkdir(join(root, 'assets'));
     await writeFile(join(root, 'index.html'), '<!doctype html>');
     await writeFile(join(root, 'assets', 'app.js'), 'export {}');
-    const js = await serve(root, new Request('app://neptune/assets/app.js'));
+    const js = await serve(root, new Request('app://omnity/assets/app.js'));
     assert.equal(js.status, 200);
     assert.match(js.headers.get('content-type') ?? '', /javascript/);
     assert.equal(js.headers.get('x-content-type-options'), 'nosniff');
-    const route = await serve(root, new Request('app://neptune/settings/discord'));
+    const route = await serve(root, new Request('app://omnity/settings/discord'));
     assert.equal(route.status, 200);
     assert.equal(await route.text(), '<!doctype html>');
     assert.ok(route.headers.get('content-security-policy'));
-    const missing = await serve(root, new Request('app://neptune/assets/missing.js'));
+    const missing = await serve(root, new Request('app://omnity/assets/missing.js'));
     assert.equal(missing.status, 404);
   } finally {
     await rm(root, { recursive: true, force: true });

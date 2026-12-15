@@ -80,16 +80,16 @@ object DiscordPresence {
         val leadWithSong: Boolean = true,
         val listenButton: Boolean = true,
         val listenLabel: String = "",
-        val openTuneButton: Boolean = false,
-        val openTuneLabel: String = "",
+        val omnityButton: Boolean = false,
+        val omnityLabel: String = "",
     )
 
     private fun cardOf(o: JSONObject) = Card(
         leadWithSong = o.optBoolean("leadWithSong", true),
         listenButton = o.optBoolean("listenButton", true),
         listenLabel = o.optString("listenLabel"),
-        openTuneButton = o.optBoolean("openTuneButton", false),
-        openTuneLabel = o.optString("openTuneLabel"),
+        omnityButton = o.optBoolean("omnityButton", false),
+        omnityLabel = o.optString("omnityLabel"),
     )
 
     private val _card = MutableStateFlow(cardOf(saved()))
@@ -112,7 +112,7 @@ object DiscordPresence {
             file.writeText(
                 JSONObject().put("enabled", _enabled.value).put("appId", _ownAppId.value)
                     .put("leadWithSong", c.leadWithSong).put("listenButton", c.listenButton).put("listenLabel", c.listenLabel)
-                    .put("openTuneButton", c.openTuneButton).put("openTuneLabel", c.openTuneLabel)
+                    .put("omnityButton", c.omnityButton).put("omnityLabel", c.omnityLabel)
                     .toString(),
             )
         }
@@ -217,8 +217,8 @@ object DiscordPresence {
             if (card.listenButton && isYouTubeId(song.videoId)) {
                 buttons.put(JSONObject().put("label", button(card.listenLabel, "Listen on YouTube Music")).put("url", "https://music.youtube.com/watch?v=${song.videoId}"))
             }
-            if (card.openTuneButton) {
-                buttons.put(JSONObject().put("label", button(card.openTuneLabel, "Visit Omnity")).put("url", com.darkian.omnity.data.config.RemoteConfig.current.tv))
+            if (card.omnityButton) {
+                buttons.put(JSONObject().put("label", button(card.omnityLabel, "Visit Omnity")).put("url", com.darkian.omnity.data.config.RemoteConfig.current.tv))
             }
             if (buttons.length() > 0) put("buttons", buttons)
         }

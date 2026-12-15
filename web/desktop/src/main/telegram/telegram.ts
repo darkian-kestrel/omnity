@@ -256,7 +256,7 @@ export class Telegram {
 
   // ---- Playback ----
 
-  /** The neptune-tg: scheme's answers (stream.ts); 503 while Telegram isn't signed in. */
+  /** The omnity-tg: scheme's answers (stream.ts); 503 while Telegram isn't signed in. */
   handle(request: Request): Promise<Response> {
     if (!this.streamer) return Promise.resolve(new Response('Telegram isn’t signed in', { status: 503, headers: { 'access-control-allow-origin': this.origin } }));
     return this.streamer.handle(request);

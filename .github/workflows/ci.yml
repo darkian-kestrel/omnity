@@ -26,13 +26,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Android SDK cache
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
-          restore-keys: |
-            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -132,13 +125,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Android SDK cache
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
-          restore-keys: |
-            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -187,13 +173,6 @@ jobs:
       # compileSdk 37 (InnerTubeX's AAR is built against it) and the build
       # tools. The packages are named because the action's default list
       # includes "tools", which the current SDK manager no longer has.
-      - name: Android SDK cache
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
-          restore-keys: |
-            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -252,13 +231,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Android SDK cache
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
-          restore-keys: |
-            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1

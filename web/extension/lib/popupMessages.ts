@@ -4,7 +4,7 @@
  * send them, and the page never sees them.
  */
 
-export const POPUP_CHANNEL = 'neptune-popup';
+export const POPUP_CHANNEL = 'omnity-popup';
 
 /** Which of these player tabs have reached the extension this session, and which hold a port now. */
 export interface PlayersRequest {

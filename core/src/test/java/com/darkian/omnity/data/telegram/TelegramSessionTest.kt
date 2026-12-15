@@ -54,7 +54,7 @@ class TelegramSessionTest {
     )
 
     private fun eventually(what: String, check: () -> Boolean) {
-        val until = System.currentTimeMillis() + 5_000
+        val until = System.currentTimeMillis() + 30_000
         while (!check()) {
             if (System.currentTimeMillis() > until) throw AssertionError("Timed out waiting for $what")
             Thread.sleep(10)

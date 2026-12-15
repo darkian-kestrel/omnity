@@ -32,7 +32,7 @@
     "vite": "^8.3.4"
   },
   "build": {
-    "appId": "com.darkian.omnity.neptune",
+    "appId": "com.darkian.omnity.desktop",
     "productName": "Omnity",
     "copyright": "Omnity contributors, GPL-3.0",
     "directories": {
@@ -94,7 +94,7 @@
         "deb"
       ],
       "synopsis": "Music from YouTube Music, with lyrics and lossless add-ons",
-      "executableName": "neptune",
+      "executableName": "omnity",
       "maintainer": "Omnity <220327298+2kDarki@users.noreply.github.com>"
     },
     "deb": {

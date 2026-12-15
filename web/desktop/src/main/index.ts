@@ -94,7 +94,7 @@ if (!app.requestSingleInstanceLock()) {
 
   async function start(): Promise<void> {
     const data = app.getPath('userData');
-    const session = sessions.fromPartition('persist:neptune');
+    const session = sessions.fromPartition('persist:omnity');
     session.protocol.handle(SCHEME, (request) => serve(RENDERER, request));
     installNetRules(session);
     lockDown(session);

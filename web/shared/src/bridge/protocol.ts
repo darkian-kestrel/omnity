@@ -366,7 +366,7 @@ export interface TelegramSong {
   artist: string;
   album: string | null;
   durationSec: number | null;
-  /** neptune-tg://art/… when Telegram has a cover for it. */
+  /** omnity-tg://art/… when Telegram has a cover for it. */
   artworkUrl: string | null;
   /** When the first copy was posted, in Unix seconds. */
   addedAt: number;
