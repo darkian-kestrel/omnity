@@ -53,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The shortcuts at the top of Library (Liked Music, Downloads, On this phone and the rest), at
- * phone, landscape and tablet sizes, dark and light, with Radio's tile shown and hidden, drawn
+ * phone, landscape and tablet sizes, dark and light, drawn
  * to build/screenshots/library-shortcuts/<size>. Invented songs and drawn covers only.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -85,7 +85,6 @@ abstract class LibraryShortcutsScreenshotTest(private val size: String) {
 
     @After fun tearDown() {
         downloads(emptyList())
-        AppSettings.updateUi { it.copy(radioTab = true) }
     }
 
     /** Puts [list] in Downloads as if they had finished (test fixture only). */
@@ -130,11 +129,10 @@ abstract class LibraryShortcutsScreenshotTest(private val size: String) {
     @Test fun light() = shoot("light", dark = false)
 
     /**
-     * With the Radio tab off, Radio's tile joins the others; every shortcut's name and line
+     * Radio's tile joins the others (there is no Radio tab); every shortcut's name and line
      * shows whole at this size, and one download reads "1 song".
      */
     @Test fun withRadioNothingCutShort() {
-        AppSettings.updateUi { it.copy(radioTab = false) }
         shoot("with-radio")
         val texts = compose.onAllNodes(hasAnyAncestor(hasTestTag(LIBRARY_SHORTCUTS_TAG)), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }

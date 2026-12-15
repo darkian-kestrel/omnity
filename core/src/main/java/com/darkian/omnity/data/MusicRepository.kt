@@ -99,7 +99,7 @@ object MusicRepository {
 
     private val _homeMore = MutableStateFlow<List<HomeShelf>>(emptyList())
 
-    /** The last "Mixed for you" read, and when, so the Radio tab opens on it at once. */
+    /** The last "Mixed for you" read, and when, so the mixes open on it at once. */
     @Volatile private var mixesCache: Fetched? = null
 
     /**

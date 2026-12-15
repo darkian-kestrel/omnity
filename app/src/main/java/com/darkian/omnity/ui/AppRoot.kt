@@ -119,8 +119,6 @@ object TabEvents {
 private enum class Tab(val route: String, val label: String, val iconRes: Int, val selectedIconRes: Int) {
     HOME("home", "Home", AppIcons.HomeOutline, AppIcons.Home),
     EXPLORE("explore", "Explore", AppIcons.ExploreOutline, AppIcons.Explore),
-    /** YouTube Music's mixes for the account and live stations (see RadioMixesScreen); can be turned off. */
-    RADIO(com.darkian.omnity.ui.radio.RADIO_ROUTE, "Radio", AppIcons.RadioOutline, AppIcons.Radio),
     PODCASTS("podcasts", "Podcasts", AppIcons.Podcasts, AppIcons.Podcasts),
     LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
     ARTICLES("articles", "Articles", AppIcons.Article, AppIcons.Article),
@@ -158,13 +156,12 @@ fun AppRoot(vm: PlayerViewModel) {
     // grows out of it (see CoverMorph). Whether this page did is settled as it
     // opens, before its transition is picked.
     com.darkian.omnity.ui.components.FollowCoverPages(nav, com.darkian.omnity.ui.components.CoverMorph.allowed(chromeUi), COVER_ROUTES)
-    // One dock in every layout: Home, Radio, Podcasts and Library, with Search beside it. Explore
-    // has no tab: it fills the Search page until a search starts. Radio and Podcasts can each be
-    // turned off in Settings › Appearance, to keep the dock short (Podcasts: issue 65).
-    val radioTab = chromeUi.radioTab
+    // One dock in every layout: Home, Podcasts, Library and Articles, with Search beside it.
+    // Explore has no tab: it fills the Search page until a search starts. Podcasts can be
+    // turned off in Settings › Appearance, to keep the dock short (issue 65).
     val podcastsTab = chromeUi.podcasts
-    val dockTabs = remember(radioTab, podcastsTab) {
-        Tab.entries.filter { it != Tab.EXPLORE && (it != Tab.RADIO || radioTab) && (it != Tab.PODCASTS || podcastsTab) }
+    val dockTabs = remember(podcastsTab) {
+        Tab.entries.filter { it != Tab.EXPLORE && (it != Tab.PODCASTS || podcastsTab) }
     }
     val chromeTabs = dockTabs.map { ChromeTab(it.label, ImageVector.vectorResource(it.iconRes), ImageVector.vectorResource(it.selectedIconRes)) }
     // A page opened from inside the player (the artist, from a tap on their
@@ -273,13 +270,6 @@ fun AppRoot(vm: PlayerViewModel) {
         if (tab == Tab.EXPLORE) {
             tab = Tab.HOME
             if (route == Tab.EXPLORE.route) nav.popBackStack(Tab.HOME.route, inclusive = false)
-        }
-    }
-    // Radio turned off while on its tab: back to Home.
-    LaunchedEffect(radioTab) {
-        if (!radioTab && tab == Tab.RADIO) {
-            tab = Tab.HOME
-            if (route == Tab.RADIO.route) nav.popBackStack(Tab.HOME.route, inclusive = false)
         }
     }
     // Podcasts turned off while on their tab: back to Home.
@@ -826,16 +816,6 @@ fun AppRoot(vm: PlayerViewModel) {
                         }
                         page(Tab.EXPLORE.route) {
                             ExploreScreen(content, onMoodClick = openMood, onItemClick = openItem, onOpenSettings = { pages.open("settings") })
-                        }
-                        page(Tab.RADIO.route) {
-                            com.darkian.omnity.ui.radio.RadioMixesScreen(
-                                content,
-                                onItemClick = openItem,
-                                onOpenLiked = { pages.open("liked") },
-                                onOpenStations = { pages.open("radio") },
-                                onSignIn = { pages.open("login") },
-                                onOpenSettings = { pages.open("settings") },
-                            )
                         }
                         page(Tab.PODCASTS.route) {
                             com.darkian.omnity.ui.podcasts.PodcastsScreen(content, actions, onOpenShow = { id -> pages.open("podcast/${Uri.encode(id)}") }, onOpenSettings = { pages.open("settings") },
