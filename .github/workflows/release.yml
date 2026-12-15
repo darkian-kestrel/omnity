@@ -60,6 +60,14 @@ jobs:
       # compileSdk 37 (InnerTubeX's AAR is built against it) and the build
       # tools. The packages are named because the action's default list
       # includes "tools", which the current SDK manager no longer has.
+      - name: Android SDK cache
+        if: steps.version.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk
+          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         if: steps.version.outputs.skip != 'true'
         with:

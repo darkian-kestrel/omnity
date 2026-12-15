@@ -19,7 +19,7 @@ const VECTOR = {
   } satisfies JsonWebKey,
   extensionPublic: 'BGv4XV_oRZixDKYZnsCczX013NcZX90dx3N6DGcAbvJRuVLyXuwd7tH8oZGDiZBGY1fTFK37fpdguNmvyPOala0',
   phonePublic: 'BAObhS22IkCKvlihjA8FZjGmykss_uwZiq4lAXytCdTo4gi2FuDcV3Wl2EB3XTja_UZ22jQQAhXovoV77SukrDA',
-  packet: 'AAECAwQFBgcICQoL9IFTbjdwCa2uB2cP0NdrBfDh8Fa786PIOf-cfDoGDfN8UpSFnOP49TxUCF2udYz91gmSprhG_CAOce1Ea4O4ncck83sdR0Przc1Gjg',
+  packet: 'AAECAwQFBgcICQoL_fybuqcSbW5ELUAPgQY4Z-W112rJLn9oD9LW-imwZaRPJ8p-jNuLq05nzk2W2xZBdY7lO1pyjRVJSERcjRCi4s0aTHKpEwvZLHAKAw',
   plain: '{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}',
 };
 

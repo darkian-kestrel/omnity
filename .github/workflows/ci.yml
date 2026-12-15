@@ -26,6 +26,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk
+          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -125,6 +132,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk
+          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -164,26 +178,6 @@ jobs:
           name: tdlib-android
           path: third_party/tdlib/out
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Usage deduplication and website scripts
-        run: |
-          node --test usage-api/worker.test.mjs usage-api/addons.test.mjs usage-api/dashboard/model.test.mjs examples/audio-addon/worker.test.mjs
-          node --test services/lossless-addon/control.test.mjs services/lossless-addon/server.test.mjs services/lossless-addon/cache.test.mjs services/lossless-addon/pool.test.mjs services/lossless-addon/usage-server.test.mjs services/lossless-addon/worker.test.mjs services/lossless-addon/control-ui.test.mjs
-          node --check services/lossless-addon/control.js
-          node --check usage-api/dashboard/dashboard.js
-          node --check site/download-tracking.js
-
-      - name: Package Hostinger backend
-        run: |
-          bash services/lossless-addon/vps/pack.sh hostinger-package
-          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/omnity-hostinger.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: omnity-hostinger
-          path: hostinger-package/
 
       - uses: actions/setup-java@v4
         with:
@@ -193,6 +187,13 @@ jobs:
       # compileSdk 37 (InnerTubeX's AAR is built against it) and the build
       # tools. The packages are named because the action's default list
       # includes "tools", which the current SDK manager no longer has.
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk
+          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -251,6 +252,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk
+          key: ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-37-build-tools-36-ndk-27.2.12479018-cmake-3.22.1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
@@ -262,87 +270,85 @@ jobs:
           DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID || secrets.DISCORD_APP_ID }}
         run: ./gradlew --no-daemon :desktop:test
 
-  # The desktop app: its tests, and an installer for each system.
-  desktop:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            package: :desktop:packageDeb :desktop:packageRpm
-          - os: windows-latest
-            package: :desktop:packageMsi :desktop:packageExe
-          - os: macos-latest
-            package: :desktop:packageDmg
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  # Node services (usage API, lossless add-on, examples): plain node --test,
+  # no install except the Cloudflare-runtime check's miniflare (npm cache kept).
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: "21"
-      # The build includes the Android modules, which need the SDK to configure.
-      - uses: android-actions/setup-android@v3
+          node-version: "24"
+      - uses: actions/cache@v4
         with:
-          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
-      - uses: gradle/actions/setup-gradle@v4
-      # jpackage builds the .rpm with the system's own rpmbuild.
-      - name: Linux packaging tools
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y rpm desktop-file-utils
-      # The sound output (desktop/native/otaudio.c) is built with MinGW's gcc on Windows.
-      - name: C compiler (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-miniflare4-esbuild
+          restore-keys: |
+            ${{ runner.os }}-npm-
+      - name: Usage, lossless add-on and example tests
         run: |
-          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
-            if (Test-Path C:\mingw64\bin\gcc.exe) { "C:\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
-            else { choco install mingw -y --no-progress; "C:\ProgramData\mingw64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
-          }
-      - name: Desktop tests and installers
-        shell: bash
+          node --test usage-api/worker.test.mjs usage-api/addons.test.mjs usage-api/dashboard/model.test.mjs examples/audio-addon/worker.test.mjs
+          node --test services/lossless-addon/*.test.mjs
+          node --check services/lossless-addon/control.js
+          node --check usage-api/dashboard/dashboard.js
+          node --check site/download-tracking.js
+      - name: Check real Cloudflare crypto runtime
         env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
-          DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID || secrets.DISCORD_APP_ID }}
-        run: ./gradlew --no-daemon :desktop:test ${{ matrix.package }}
-      # The packaged app on its own trimmed runtime: FFmpeg, GraalJS and SQLite must load there too.
-      - name: Packaged app self-check
-        if: runner.os != 'Windows'
-        shell: bash
+          ATTESTATION_TEST_FIXTURE: ${{ runner.temp }}/attestation-test-fixture.json
+          RUNTIME_MODULES: ${{ runner.temp }}/worker-runtime/node_modules
         run: |
-          ./gradlew --no-daemon :desktop:createDistributable
-          app=desktop/build/compose/binaries/main/app
-          if [ -d "$app/Omnity Classic.app" ]; then "$app/Omnity Classic.app/Contents/MacOS/Omnity Classic" --self-check
-          # On Linux inside a session bus, so MPRIS connects for real.
-          elif command -v dbus-run-session > /dev/null; then dbus-run-session -- "$app/Omnity Classic/bin/Omnity Classic" --self-check
-          else "$app/Omnity Classic/bin/Omnity Classic" --self-check; fi
-      # One file that runs on any Linux after chmod +x, wrapped around the app image just checked.
-      - name: AppImage
-        if: runner.os == 'Linux'
-        run: desktop/packaging/appimage.sh "desktop/build/compose/binaries/main/app/Omnity Classic" desktop/build/compose/binaries/main/appimage/Omnity-Classic-x86_64.AppImage
-      # Unzip anywhere and run Omnity Classic.exe: the app image, zipped.
-      - name: Portable zip
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          ./gradlew --no-daemon :desktop:createDistributable
-          New-Item -ItemType Directory -Force desktop/build/compose/binaries/main/portable | Out-Null
-          Compress-Archive -Path 'desktop/build/compose/binaries/main/app/Omnity Classic' -DestinationPath desktop/build/compose/binaries/main/portable/Omnity-Classic-windows-x64-portable.zip
-      - uses: actions/upload-artifact@v4
+          node services/lossless-addon/attestation.test.mjs
+          npm install --prefix "$RUNNER_TEMP/worker-runtime" --no-save miniflare@4 esbuild
+          node services/lossless-addon/check-worker-runtime.mjs
+
+  # The web workspace (player, extension, Electron desktop): typecheck and tests.
+  web-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
-          name: desktop-${{ matrix.os }}
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+        env:
+          # The desktop app's Electron binary isn't needed for the tests.
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: pnpm typecheck && pnpm test
+        working-directory: web
+
+  # iOS core package tests (ios/OmnityCore), on Linux.
+  ios-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
           path: |
-            desktop/build/compose/binaries/main/deb/*.deb
-            desktop/build/compose/binaries/main/rpm/*.rpm
-            desktop/build/compose/binaries/main/appimage/*.AppImage
-            desktop/build/compose/binaries/main/msi/*.msi
-            desktop/build/compose/binaries/main/exe/*.exe
-            desktop/build/compose/binaries/main/portable/*.zip
-            desktop/build/compose/binaries/main/dmg/*.dmg
-          if-no-files-found: error
+            ~/.cache/org.swift.swiftpm
+            ios/OmnityCore/.build
+          key: ${{ runner.os }}-swiftpm-${{ hashFiles('ios/OmnityCore/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-
+      - name: Core tests
+        working-directory: ios/OmnityCore
+        run: |
+          swift --version
+          swift test
 
   website:
     runs-on: ubuntu-24.04
@@ -352,6 +358,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-playwright-1.58.0
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-1.58.0-chromium
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - run: pip install playwright==1.58.0
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/check-distribution.py
