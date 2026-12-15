@@ -4,6 +4,7 @@ import android.util.Xml
 import java.io.StringReader
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.serialization.SerialName
 import org.jsoup.Jsoup
 import org.xmlpull.v1.XmlPullParser
 
@@ -93,7 +94,9 @@ object RssParser {
                 } else if (event == XmlPullParser.END_TAG) {
                     when (local(parser.name)) {
                         "item", "entry" -> {
-                            if (inArticle && (article.guid.isNotBlank() || article.title.isNotBlank())) {
+                            if (inArticle && (article.guid.isNotBlank() || article.title.isNotBlank() ||
+                                    article.link != null || article.description != null || article.content != null)
+                            ) {
                                 articles.add(article.toRaw(feedUrl))
                             }
                             inArticle = false
@@ -257,8 +260,8 @@ object RssParser {
     private data class JsonFeedDto(
         val title: String? = null,
         val description: String? = null,
-        val homePageUrl: String? = null,
-        val feedUrl: String? = null,
+        @SerialName("home_page_url") val homePageUrl: String? = null,
+        @SerialName("feed_url") val feedUrl: String? = null,
         val icon: String? = null,
         val items: List<JsonItemDto> = emptyList(),
     )
@@ -269,9 +272,9 @@ object RssParser {
         val url: String? = null,
         val title: String? = null,
         val summary: String? = null,
-        val contentHtml: String? = null,
-        val contentText: String? = null,
-        val datePublished: String? = null,
+        @SerialName("content_html") val contentHtml: String? = null,
+        @SerialName("content_text") val contentText: String? = null,
+        @SerialName("date_published") val datePublished: String? = null,
         val author: JsonAuthorDto? = null,
         val image: String? = null,
         val tags: List<String>? = null,

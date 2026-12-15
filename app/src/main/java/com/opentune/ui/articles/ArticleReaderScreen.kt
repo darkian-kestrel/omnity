@@ -80,7 +80,11 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
         LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
             item {
                 PageHeader(Tr.t("Article"), onBack = onBack)
-                MessageState(ImageVector.vectorResource(AppIcons.Article), Tr.t("Article not found"), Tr.t("It may have been removed from its feed."))
+                MessageState(
+                    ImageVector.vectorResource(AppIcons.Article),
+                    Tr.t("Article not found"),
+                    message = Tr.t("It may have been removed from its feed."),
+                )
             }
         }
         return

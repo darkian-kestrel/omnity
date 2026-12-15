@@ -21,10 +21,6 @@ name: Discord milestone release
 on:
   schedule:
     - cron: "17 * * * *"
-  # GitHub's scheduler can skip hours, so every push to main or the development branch
-  # looks too. Below the goal that's one request and a few seconds.
-  push:
-    branches: [main, fix/crossfade-automix]
   workflow_dispatch:
 
 permissions:

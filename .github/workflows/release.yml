@@ -1,7 +1,5 @@
-# Builds signed release APKs and attaches them to a GitHub release, either
-# when a tag like v0.2.0 is pushed, or when main has a versionName (in
-# app/build.gradle.kts) that has no release yet: bump the version, merge to
-# main, and the release follows.
+# Builds signed release APKs and attaches them to a GitHub release. Run by
+# hand from the Actions tab; pushes only run tests.
 #
 # Publishing requires the official signing secrets:
 #   OPENTUNE_KEYSTORE_BASE64   the keystore file, base64-encoded
@@ -12,10 +10,6 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
-    branches: [main]
-  # Run on main, it releases main's versionName (used by discord-milestone.yml).
   workflow_dispatch:
 
 permissions:
