@@ -9,7 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = 'https://2kDarki.github.io/Omnity/'
+BASE = 'https://2kdarki.github.io/Omnity/'
 
 class Page(HTMLParser):
     def __init__(self, text):

@@ -45,10 +45,10 @@ The first command validates listing lengths and exports metadata under `build/st
 
 ## Listing and website
 
-Canonical app page: https://2kDarki.github.io/Omnity/
+Canonical app page: https://2kdarki.github.io/Omnity/
 
-Privacy policy (available after the website changes are approved and deployed): https://2kDarki.github.io/Omnity/privacy/
+Privacy policy (available after the website changes are approved and deployed): https://2kdarki.github.io/Omnity/privacy/
 
 Metadata source: `fastlane/metadata/android/en-US`. Update the changelog matching `versionCode`, keep the app ID `com.darkian.omnity`, increment versionCode for releases and describe only shipped features. Review each store's privacy/data declarations against the actual code, including optional connected services.
 
-The website includes canonical URLs, app structured data, crawlable FAQs and `sitemap.xml`. Once published, submit `https://2kDarki.github.io/Omnity/sitemap.xml` in Google Search Console and Bing Webmaster Tools after verifying the site. Indexing/ranking is controlled by search engines. A project-level `/Omnity/robots.txt` would not govern this host: robots.txt belongs at `https://2kDarki.github.io/robots.txt`, so this project uses page-level robots metadata and omits private dashboard/invite URLs from the sitemap.
+The website includes canonical URLs, app structured data, crawlable FAQs and `sitemap.xml`. Once published, submit `https://2kdarki.github.io/Omnity/sitemap.xml` in Google Search Console and Bing Webmaster Tools after verifying the site. Indexing/ranking is controlled by search engines. A project-level `/Omnity/robots.txt` would not govern this host: robots.txt belongs at `https://2kdarki.github.io/robots.txt`, so this project uses page-level robots metadata and omits private dashboard/invite URLs from the sitemap.

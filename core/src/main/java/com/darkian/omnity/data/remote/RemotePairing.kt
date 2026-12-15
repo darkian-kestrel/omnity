@@ -203,7 +203,7 @@ enum class ScannedCode {
             return when {
                 t.startsWith("omnity://pair/web", ignoreCase = true) -> WEB_SIGN_IN
                 t.startsWith("omnity://pair", ignoreCase = true) -> SIGN_IN
-                t.startsWith("https://2kDarki.github.io/Omnity/pair/", ignoreCase = true) -> SIGN_IN
+                t.startsWith("https://2kdarki.github.io/Omnity/pair/", ignoreCase = true) -> SIGN_IN
                 t.startsWith("omnity://remote", ignoreCase = true) -> REMOTE
                 t.startsWith("omnity://", ignoreCase = true) -> OTHER_OMNITY
                 else -> NOT_OMNITY

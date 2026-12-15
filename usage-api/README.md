@@ -1,6 +1,6 @@
 # Private usage analytics with username and password
 
-Open https://2kDarki.github.io/Omnity/usage/ to sign in. Login, analytics and sign-out all stay at this URL.
+Open https://2kdarki.github.io/Omnity/usage/ to sign in. Login, analytics and sign-out all stay at this URL.
 Google sign-in and Cloudflare Access are no longer used. Both the dashboard and read APIs
 require an owner session; anonymous app reporting continues to work.
 

@@ -22,15 +22,15 @@
 </p>
 
 <p align="center">
-  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=omnity&icon=https%3A%2F%2F2kDarki.github.io%2FOmnity%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
+  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=omnity&icon=https%3A%2F%2F2kdarki.github.io%2FOmnity%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/2kDarki/Omnity/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp;
-  <a href="https://2kDarki.github.io/Omnity/">Website</a>
+  <a href="https://2kdarki.github.io/Omnity/">Website</a>
   &nbsp;·&nbsp;
-  <a href="https://2kDarki.github.io/Omnity/player/">Web player</a>
+  <a href="https://2kdarki.github.io/Omnity/player/">Web player</a>
   &nbsp;·&nbsp;
   <a href="docs/features.md">Features</a>
   &nbsp;·&nbsp;
@@ -93,7 +93,7 @@ Everything else — offline downloads, local files, casting, Android Auto and mo
 | **Android** | The APK from the [latest release](https://github.com/2kDarki/Omnity/releases/latest). Android 8.0+; `arm64-v8a` fits most phones, `universal` runs on anything. |
 | **Android TV** | The TV APK from the [releases](https://github.com/2kDarki/Omnity/releases), sign in by scanning a code with your phone. [Guide](docs/install.md#android-tv) |
 | **Windows · macOS · Linux** | Desktop builds, attached to the [latest release](https://github.com/2kDarki/Omnity/releases/latest). |
-| **Web** | The [web player](https://2kDarki.github.io/Omnity/player/), with a small companion extension. [Guide](docs/install.md#web-player-preview) |
+| **Web** | The [web player](https://2kdarki.github.io/Omnity/player/), with a small companion extension. [Guide](docs/install.md#web-player-preview) |
 | **iOS** (early build) | Through SideStore or AltStore, with your own Apple ID. [Steps](docs/install.md#iphone-and-ipad) |
 
 Every release publishes SHA-256 checksums. The app checks for updates daily and lets you know when a new version is ready.
@@ -115,7 +115,7 @@ Requires JDK 17+ and Android SDK platform 37. Signing, CI and the project layout
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/shield-dark.svg"><img src="docs/icons/shield-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Privacy
 
-No ads, no account, no tracking of what you play. Anonymous usage counting sends a random installation ID, the app version and daily play totals, and can be turned off in Settings › About. [What is counted](docs/usage-counts.md) · [Privacy policy](https://2kDarki.github.io/Omnity/privacy/)
+No ads, no account, no tracking of what you play. Anonymous usage counting sends a random installation ID, the app version and daily play totals, and can be turned off in Settings › About. [What is counted](docs/usage-counts.md) · [Privacy policy](https://2kdarki.github.io/Omnity/privacy/)
 
 <p align="center">
   <img src="docs/wave-loop.webp" alt="" width="100%">

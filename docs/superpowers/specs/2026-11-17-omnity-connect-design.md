@@ -48,7 +48,7 @@ Two alternatives were rejected:
 ### Pairing
 
 1. **QR code or link.** Settings → Devices → Add a device shows a QR code, the link and a short text form of the secret.
-   - Links: `omnity://connect/#<base64url secret>` and `https://2kDarki.github.io/Omnity/player/#/settings/devices?join=<…>`. The secret is only in the fragment, so it never reaches a server.
+   - Links: `omnity://connect/#<base64url secret>` and `https://2kdarki.github.io/Omnity/player/#/settings/devices?join=<…>`. The secret is only in the fragment, so it never reaches a server.
    - Opening the link on a device that already has a different group asks before replacing it.
 2. **Through the YouTube account** (opt-in switch "Sync through my YouTube account"):
    - **Turning it on:** Omnity looks in the account's playlists for a private playlist titled `Omnity Connect`. If one exists, it reads the secret from its description (`omnity-connect:v1:<base64url>`) and joins that group. If none exists, it creates the playlist (privacy `PRIVATE`, no songs) with the current secret.

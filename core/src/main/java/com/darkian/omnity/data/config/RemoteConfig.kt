@@ -27,7 +27,7 @@ data class AppConfig(
     val banners: List<RemoteBanner> = emptyList(), val playlists: List<RemotePlaylist> = emptyList(),
     val sources: List<RemoteSource>? = null,
     val github: String = "https://github.com/2kDarki/Omnity", val discord: String = "https://discord.gg/aqGA9ekG2H",
-    val web: String = "https://2kDarki.github.io/Omnity/player/", val tv: String = "https://2kDarki.github.io/Omnity/",
+    val web: String = "https://2kdarki.github.io/Omnity/player/", val tv: String = "https://2kdarki.github.io/Omnity/",
     val timeoutMs: Long = 8000, val retries: Int = 2, val communityPrompts: Boolean = true,
     /** The optional links the dashboard set (website, privacy, donate and social accounts), by key; unset ones are absent. */
     val extra: Map<String, String> = emptyMap(),

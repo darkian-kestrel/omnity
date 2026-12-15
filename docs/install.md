@@ -29,7 +29,7 @@ Omnity's native iOS build is an `.ipa`. It is not currently on the App Store or 
    **Sources → Add source (+)** and paste this exact URL:
 
    ```text
-   https://2kDarki.github.io/Omnity/ios/source.json
+   https://2kdarki.github.io/Omnity/ios/source.json
    ```
 
 3. Open the new Omnity source, choose **Omnity**, and tap **Install**. Let the
@@ -64,7 +64,7 @@ Omnity's native iOS build is an `.ipa`. It is not currently on the App Store or 
 - **Signing/device limit error**: free Apple accounts have signing and active-app limits.
   Follow your installer's guidance to deactivate another app or wait for a signing slot.
 
-Without sideloading, you can also open the [web player](https://2kDarki.github.io/Omnity/player/)
+Without sideloading, you can also open the [web player](https://2kdarki.github.io/Omnity/player/)
 from Safari and choose **Share → Add to Home Screen**. This installs the web app,
 not the native IPA. Safari on iOS cannot run our Chrome/Firefox session extension,
 so extension-dependent playback and account features are unavailable there.
@@ -112,7 +112,7 @@ load a preview package in developer mode. Your library stays in that
 browser.
 
 Open it at
-[2kDarki.github.io/Omnity/player](https://2kDarki.github.io/Omnity/player/).
+[2kdarki.github.io/Omnity/player](https://2kdarki.github.io/Omnity/player/).
 
 It's a preview, so not everything from the Android app is there. Audio
 add-ons work for direct FLAC over CORS-enabled media, and the audio stays

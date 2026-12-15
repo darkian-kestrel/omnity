@@ -61,7 +61,7 @@ object PairingLinks {
             return true
         }
         val own = uri.scheme == "omnity" && uri.host == "pair"
-        val site = uri.scheme == "https" && uri.host == "2kDarki.github.io" && uri.path == "/Omnity/pair/"
+        val site = uri.scheme == "https" && uri.host == "2kdarki.github.io" && uri.path == "/Omnity/pair/"
         if (!own && !site) return false
         // Opened again from Recents, Android hands back the link the app was first opened
         // with: a code already dealt with (or run out), not a new scan.

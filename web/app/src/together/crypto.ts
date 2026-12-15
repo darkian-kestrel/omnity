@@ -65,7 +65,7 @@ export class RoomCode {
   }
   /** The website's invite page, which opens the room in the app or here. */
   get link(): string {
-    return `https://2kDarki.github.io/Omnity/together/#code=${this.raw}`;
+    return `https://2kdarki.github.io/Omnity/together/#code=${this.raw}`;
   }
 
   seal(plain: string) {

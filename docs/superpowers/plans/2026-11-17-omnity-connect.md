@@ -22,7 +22,7 @@
 - **Key derivation:** `tag = hex(HKDF-SHA256(ikm=secret, salt=empty, info="omnity/connect/tag", L=16))` (32 hex chars). `key = HKDF-SHA256(ikm=secret, salt=empty, info="omnity/connect/key", L=32)`.
 - **Sealing:** AES-GCM, `base64(iv12 || ciphertext+tag16)`, the group tag as associated data. This is the same as the existing `gcmSeal` / `gcmOpen`.
 - **Secret encoding:** 32 bytes, base64url without padding.
-- **Links:** `omnity://connect/#<secret>` and `https://2kDarki.github.io/Omnity/player/#/settings/devices?join=<secret>`.
+- **Links:** `omnity://connect/#<secret>` and `https://2kdarki.github.io/Omnity/player/#/settings/devices?join=<secret>`.
 - **Timings:**
   - `presence` every 30 s; a device is gone after 75 s;
   - `state` every 5 s while playing, and on every change;
@@ -95,7 +95,7 @@ class ConnectGroup(val secret: ByteArray) {
     fun open(sealed: String): String? = gcmOpen(key, tag, sealed)
     val encoded: String get() = Base64.getUrlEncoder().withoutPadding().encodeToString(secret)
     val appLink: String get() = "omnity://connect/#$encoded"
-    val webLink: String get() = "https://2kDarki.github.io/Omnity/player/#/settings/devices?join=$encoded"
+    val webLink: String get() = "https://2kdarki.github.io/Omnity/player/#/settings/devices?join=$encoded"
     override fun equals(other: Any?) = other is ConnectGroup && other.secret.contentEquals(secret)
     override fun hashCode() = secret.contentHashCode()
 
@@ -107,7 +107,7 @@ class ConnectGroup(val secret: ByteArray) {
             val value = text?.trim() ?: return null
             val raw = when {
                 value.startsWith("omnity://connect/#") -> value.removePrefix("omnity://connect/#")
-                value.startsWith("https://2kDarki.github.io/Omnity/player/") -> value.substringAfter("#/settings/devices?join=", "").substringBefore('&')
+                value.startsWith("https://2kdarki.github.io/Omnity/player/") -> value.substringAfter("#/settings/devices?join=", "").substringBefore('&')
                 "://" in value -> return null
                 else -> value
             }

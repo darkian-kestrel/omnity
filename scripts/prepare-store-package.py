@@ -29,8 +29,8 @@ def prepare(commit, output):
     (output / 'release.json').write_text(json.dumps({
         'name': 'Omnity', 'packageName': 'com.darkian.omnity', 'versionName': version,
         'versionCode': code, 'sourceCommit': commit,
-        'website': 'https://2kDarki.github.io/Omnity/',
-        'privacyPolicy': 'https://2kDarki.github.io/Omnity/privacy/',
+        'website': 'https://2kdarki.github.io/Omnity/',
+        'privacyPolicy': 'https://2kdarki.github.io/Omnity/privacy/',
         'sourceCode': 'https://github.com/2kDarki/Omnity',
         'releasePage': 'https://github.com/2kDarki/Omnity/releases/latest',
         'fdroidStatus': 'Submission draft; source build and scanner review required',

@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-BASE = 'https://2kDarki.github.io/Omnity/'
+BASE = 'https://2kdarki.github.io/Omnity/'
 ROOT = Path(__file__).resolve().parents[1]
 
 class Metadata(HTMLParser):

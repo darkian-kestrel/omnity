@@ -205,7 +205,7 @@ internal object Updates {
  * no account, no hardware IDs, no play counts.
  */
 internal object DesktopUsage {
-    private const val CONFIG = "https://2kDarki.github.io/Omnity/usage-config.json"
+    private const val CONFIG = "https://2kdarki.github.io/Omnity/usage-config.json"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs by lazy { appContext.getSharedPreferences("usage_desktop", 0) }
     private val client by lazy { Http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }
