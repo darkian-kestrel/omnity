@@ -71,7 +71,7 @@ object DiscordRpc {
      * resolves https URLs in the image slots, while Rich Presence asset keys
      * are not resolved for a gateway presence and render as a broken badge.
      */
-    private const val LOGO_URL = "https://raw.githubusercontent.com/justshivv/Opentune/main/site/icon-512.png"
+    private const val LOGO_URL = "https://raw.githubusercontent.com/2kDarki/Omnity/main/site/icon-512.png"
     private const val LABEL_MAX = 32
     private const val TEXT_MAX = 128
     private const val MIN_RETRY_MS = 1_000L

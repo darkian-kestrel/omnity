@@ -24,8 +24,8 @@ import okhttp3.Request
  * updated. Two releases behind is still fine; the ordinary update prompt
  * offers those.
  *
- * The releases come from the list the website publishes (pages.yml writes
- * releases.json), which has no rate limit, with GitHub's API as the fallback.
+ * The releases come from the list the website publishes (releases.json),
+ * which has no rate limit, with GitHub's API as the fallback.
  * What a check found is kept, so the lock holds offline; a check that can't
  * reach either changes nothing, and a phone that has never checked is never
  * locked.
@@ -33,8 +33,8 @@ import okhttp3.Request
 object UpdateLock {
     /** How many releases the installed version may trail the newest one by. */
     const val MAX_BEHIND = 2
-    private const val SITE_LIST = "https://justshivv.github.io/Opentune/releases.json"
-    private const val API_LIST = "https://api.github.com/repos/justshivv/Opentune/releases?per_page=20"
+    private const val SITE_LIST = "https://2kDarki.github.io/Omnity/releases.json"
+    private const val API_LIST = "https://api.github.com/repos/2kDarki/Omnity/releases?per_page=20"
     private const val EVERY_MS = 60L * 60 * 1000
     private const val PREFS = "update-lock"
     private const val K_VERSIONS = "versions"

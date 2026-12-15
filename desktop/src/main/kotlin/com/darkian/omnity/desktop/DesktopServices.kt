@@ -48,8 +48,8 @@ internal object Logging {
  * the listener asks (UpdateInstaller).
  */
 internal object Updates {
-    const val LATEST_API = "https://api.github.com/repos/justshivv/Opentune/releases/latest"
-    const val LATEST_PAGE = "https://github.com/justshivv/Opentune/releases/latest"
+    const val LATEST_API = "https://api.github.com/repos/2kDarki/Omnity/releases/latest"
+    const val LATEST_PAGE = "https://github.com/2kDarki/Omnity/releases/latest"
     private const val EVERY_MS = 6L * 60 * 60 * 1000
     private val TAG = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")
 
@@ -115,7 +115,7 @@ internal object Updates {
 
     fun checkNow() { scope.launch { check() } }
 
-    private fun pageFor(tag: String) = "https://github.com/justshivv/Opentune/releases/tag/$tag"
+    private fun pageFor(tag: String) = "https://github.com/2kDarki/Omnity/releases/tag/$tag"
 
     private suspend fun check() = withContext(Dispatchers.IO) {
         if (_checking.value) return@withContext
@@ -205,7 +205,7 @@ internal object Updates {
  * no account, no hardware IDs, no play counts.
  */
 internal object DesktopUsage {
-    private const val CONFIG = "https://justshivv.github.io/Opentune/usage-config.json"
+    private const val CONFIG = "https://2kDarki.github.io/Omnity/usage-config.json"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs by lazy { appContext.getSharedPreferences("usage_desktop", 0) }
     private val client by lazy { Http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }

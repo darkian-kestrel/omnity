@@ -163,7 +163,7 @@ class ExportifyActivity : ComponentActivity() {
         setDownloadListener { url, _, disposition, mime, _ ->
             val name = URLUtil.guessFileName(url, disposition, mime)
             if (url.startsWith("blob:") || url.startsWith("data:")) {
-                evaluateJavascript("window.__openTuneRead && window.__openTuneRead(${quote(url)}, ${quote(name)})", null)
+                evaluateJavascript("window.__omnityRead && window.__omnityRead(${quote(url)}, ${quote(name)})", null)
             }
         }
     }
@@ -268,9 +268,9 @@ class ExportifyActivity : ComponentActivity() {
          */
         internal val CATCH_DOWNLOADS = """
 (function () {
-  if (window.__openTuneHooked) return;
-  window.__openTuneHooked = true;
-  window.__openTuneRead = function (href, name) {
+  if (window.__omnityHooked) return;
+  window.__omnityHooked = true;
+  window.__omnityRead = function (href, name) {
     fetch(href).then(function (r) { return r.blob(); }).then(function (blob) {
       var reader = new FileReader();
       reader.onload = function () { OmnityExport.receive(name || 'playlist.csv', reader.result); };
@@ -278,7 +278,7 @@ class ExportifyActivity : ComponentActivity() {
     });
   };
   function grab(a) {
-    if (a && a.download && /^(blob|data):/.test(a.href)) { window.__openTuneRead(a.href, a.download); return true; }
+    if (a && a.download && /^(blob|data):/.test(a.href)) { window.__omnityRead(a.href, a.download); return true; }
     return false;
   }
   var dispatch = HTMLAnchorElement.prototype.dispatchEvent;

@@ -48,8 +48,8 @@ What this protects against: other users on the computer, backups and copies of t
 
 ## Network
 
-- **Update check** (Settings → About → Check for updates, on by default): a `HEAD` request to `https://github.com/justshivv/Opentune/releases/latest` at most twice a day, to read the version from the redirect. Nothing is downloaded or installed; a banner links to the release page.
-- **Install count** (Settings → About → Count this install, off by default): once a day, a random UUID made on the computer, the version with `-desktop` added, and a play count of zero, to the `apiBase` from `https://justshivv.github.io/Opentune/usage-config.json`. That address must be HTTPS or nothing is sent. Turning it off stops reports. The ID is kept, so turning it back on doesn't count a second install.
+- **Update check** (Settings → About → Check for updates, on by default): a `HEAD` request to `https://github.com/2kDarki/Omnity/releases/latest` at most twice a day, to read the version from the redirect. Nothing is downloaded or installed; a banner links to the release page.
+- **Install count** (Settings → About → Count this install, off by default): once a day, a random UUID made on the computer, the version with `-desktop` added, and a play count of zero, to the `apiBase` from `https://2kDarki.github.io/Omnity/usage-config.json`. That address must be HTTPS or nothing is sent. Turning it off stops reports. The ID is kept, so turning it back on doesn't count a second install.
 - **Discord**: the local IPC socket of the Discord app, with Omnity's own application id. No token.
 - **Local servers**: the stream relay (`Relay.kt`) listens on the loopback address only.
 

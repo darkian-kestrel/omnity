@@ -420,7 +420,7 @@ compose.desktop {
                 iconFile.set(project.file("packaging/icons/AppIcon.png"))
                 // The deb and rpm keep the old package name, so they upgrade an Omnity install in place.
                 packageName = "omnity"
-                debMaintainer = "78946189+justshivv@users.noreply.github.com"
+                debMaintainer = "220327298+2kDarki@users.noreply.github.com"
                 rpmLicenseType = "GPL-3.0"
             }
         }

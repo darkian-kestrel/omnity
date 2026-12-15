@@ -23,8 +23,8 @@ export function builtInKey(): string {
   return typeof __UPDATE_PUBLIC_KEY__ === 'string' ? __UPDATE_PUBLIC_KEY__ : '';
 }
 
-export const LATEST_RELEASE = 'https://api.github.com/repos/justshivv/Opentune/releases/latest';
-export const RELEASES_PAGE = 'https://github.com/justshivv/Opentune/releases/latest';
+export const LATEST_RELEASE = 'https://api.github.com/repos/2kDarki/Omnity/releases/latest';
+export const RELEASES_PAGE = 'https://github.com/2kDarki/Omnity/releases/latest';
 
 const AUTO_FIRST_MS = 15_000;
 const AUTO_EVERY_MS = 6 * 60 * 60 * 1000;

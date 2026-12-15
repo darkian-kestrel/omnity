@@ -67,7 +67,7 @@ internal object CommunityLinks {
         false
     }
 
-    /** "github.com/justshivv/Opentune" from the link: what to type where nothing opens it. */
+    /** "github.com/2kDarki/Omnity" from the link: what to type where nothing opens it. */
     fun shown(url: String): String = url.substringAfter("://").removePrefix("www.").trimEnd('/')
 }
 

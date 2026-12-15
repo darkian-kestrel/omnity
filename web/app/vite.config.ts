@@ -15,7 +15,7 @@ function devExtensionId(): string {
 }
 
 export default defineConfig({
-  base: process.env.OMNITY_WEB_BASE || '/Opentune/player/',
+  base: process.env.OMNITY_WEB_BASE || '/Omnity/player/',
   plugins: [react(), tailwindcss()],
   define: {
     DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),

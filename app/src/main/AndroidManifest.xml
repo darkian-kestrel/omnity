@@ -125,7 +125,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Opentune/pair/" />
+                <data android:scheme="https" android:host="2kDarki.github.io" android:pathPrefix="/Omnity/pair/" />
             </intent-filter>
             <!-- A watch's pairing code: omnity://watch/#<one-use key>. -->
             <intent-filter>
@@ -163,7 +163,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Opentune/together/" />
+                <data android:scheme="https" android:host="2kDarki.github.io" android:pathPrefix="/Omnity/together/" />
             </intent-filter>
             <!-- "Play … on Omnity" from the Assistant. -->
             <intent-filter>

@@ -6,7 +6,7 @@ shows up in a TV's apps row. Both run on the same shared code (`core/`), so
 YouTube Music, lyrics, the library, history and the player service behave the same.
 
 Install `Omnity-TV-<version>.apk` from the
-[releases](https://github.com/justshivv/Opentune/releases) page, then open
+[releases](https://github.com/2kDarki/Omnity/releases) page, then open
 Omnity from the TV's apps row. The package is `com.darkian.omnity.tv`, so it installs
 beside the phone app on the same device without replacing it.
 

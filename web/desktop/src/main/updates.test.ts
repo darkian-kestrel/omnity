@@ -97,7 +97,7 @@ function setUp(f: Fixture = {}) {
   if (f.signWith !== null) files.set(`${sumsName}.sig`, bytes(signed(sums, f.signWith ?? keys.privateKey)));
   const release = {
     tag_name: tag,
-    html_url: `https://github.com/justshivv/Opentune/releases/tag/${tag}`,
+    html_url: `https://github.com/2kDarki/Omnity/releases/tag/${tag}`,
     assets: [...files].map(([n, b]) => ({ name: n, browser_download_url: `https://github.com/dl/${n}`, size: b.length })),
   };
   const fetched: string[] = [];

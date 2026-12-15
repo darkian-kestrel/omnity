@@ -9,28 +9,28 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/justshivv/Opentune/releases/latest"><img src="https://img.shields.io/github/v/release/justshivv/Opentune?label=latest%20release&color=8a7cff" alt="Latest release"></a>
-  <a href="https://github.com/justshivv/Opentune/releases"><img src="https://img.shields.io/github/downloads/justshivv/Opentune/total?label=downloads&color=8a7cff" alt="Downloads"></a>
+  <a href="https://github.com/2kDarki/Omnity/releases/latest"><img src="https://img.shields.io/github/v/release/2kDarki/Omnity?label=latest%20release&color=8a7cff" alt="Latest release"></a>
+  <a href="https://github.com/2kDarki/Omnity/releases"><img src="https://img.shields.io/github/downloads/2kDarki/Omnity/total?label=downloads&color=8a7cff" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/311235?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311235/daily?language=Kotlin" alt="justshivv%2FOpentune | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/311235?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311235/weekly?language=Kotlin" alt="justshivv%2FOpentune | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/311235?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/311235" alt="justshivv%2FOpentune | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/311235?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311235/daily?language=Kotlin" alt="2kDarki%2FOmnity | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/311235?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311235/weekly?language=Kotlin" alt="2kDarki%2FOmnity | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/311235?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-311235" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/311235" alt="2kDarki%2FOmnity | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
-  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=omnity&icon=https%3A%2F%2Fjustshivv.github.io%2FOpentune%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
+  <a href="https://rookieenough.github.io/Orion-Data/redirect.html?id=omnity&icon=https%3A%2F%2F2kDarki.github.io%2FOmnity%2Ficon-512.png"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="52"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/justshivv/Opentune/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/2kDarki/Omnity/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp;
-  <a href="https://justshivv.github.io/Opentune/">Website</a>
+  <a href="https://2kDarki.github.io/Omnity/">Website</a>
   &nbsp;·&nbsp;
-  <a href="https://justshivv.github.io/Opentune/player/">Web player</a>
+  <a href="https://2kDarki.github.io/Omnity/player/">Web player</a>
   &nbsp;·&nbsp;
   <a href="docs/features.md">Features</a>
   &nbsp;·&nbsp;
@@ -90,10 +90,10 @@ Everything else — offline downloads, local files, casting, Android Auto and mo
 
 | Platform | Get it |
 |---|---|
-| **Android** | The APK from the [latest release](https://github.com/justshivv/Opentune/releases/latest). Android 8.0+; `arm64-v8a` fits most phones, `universal` runs on anything. |
-| **Android TV** | The TV APK from the [releases](https://github.com/justshivv/Opentune/releases), sign in by scanning a code with your phone. [Guide](docs/install.md#android-tv) |
-| **Windows · macOS · Linux** | Desktop builds, attached to the [latest release](https://github.com/justshivv/Opentune/releases/latest). |
-| **Web** | The [web player](https://justshivv.github.io/Opentune/player/), with a small companion extension. [Guide](docs/install.md#web-player-preview) |
+| **Android** | The APK from the [latest release](https://github.com/2kDarki/Omnity/releases/latest). Android 8.0+; `arm64-v8a` fits most phones, `universal` runs on anything. |
+| **Android TV** | The TV APK from the [releases](https://github.com/2kDarki/Omnity/releases), sign in by scanning a code with your phone. [Guide](docs/install.md#android-tv) |
+| **Windows · macOS · Linux** | Desktop builds, attached to the [latest release](https://github.com/2kDarki/Omnity/releases/latest). |
+| **Web** | The [web player](https://2kDarki.github.io/Omnity/player/), with a small companion extension. [Guide](docs/install.md#web-player-preview) |
 | **iOS** (early build) | Through SideStore or AltStore, with your own Apple ID. [Steps](docs/install.md#iphone-and-ipad) |
 
 Every release publishes SHA-256 checksums. The app checks for updates daily and lets you know when a new version is ready.
@@ -115,7 +115,7 @@ Requires JDK 17+ and Android SDK platform 37. Signing, CI and the project layout
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/shield-dark.svg"><img src="docs/icons/shield-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Privacy
 
-No ads, no account, no tracking of what you play. Anonymous usage counting sends a random installation ID, the app version and daily play totals, and can be turned off in Settings › About. [What is counted](docs/usage-counts.md) · [Privacy policy](https://justshivv.github.io/Opentune/privacy/)
+No ads, no account, no tracking of what you play. Anonymous usage counting sends a random installation ID, the app version and daily play totals, and can be turned off in Settings › About. [What is counted](docs/usage-counts.md) · [Privacy policy](https://2kDarki.github.io/Omnity/privacy/)
 
 <p align="center">
   <img src="docs/wave-loop.webp" alt="" width="100%">
@@ -123,11 +123,11 @@ No ads, no account, no tracking of what you play. Anonymous usage counting sends
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/groups-dark.svg"><img src="docs/icons/groups-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Community
 
-Support, requests and discussion are on [Discord](https://discord.gg/aqGA9ekG2H). Bugs and ideas are tracked in [Issues](https://github.com/justshivv/Opentune/issues).
+Support, requests and discussion are on [Discord](https://discord.gg/aqGA9ekG2H). Bugs and ideas are tracked in [Issues](https://github.com/2kDarki/Omnity/issues).
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/handshake-dark.svg"><img src="docs/icons/handshake-light.svg" width="38" height="38" align="absmiddle" alt=""></picture> Contributing
 
-- **Report a bug** — open an [issue](https://github.com/justshivv/Opentune/issues) with your device, app version and what happened.
+- **Report a bug** — open an [issue](https://github.com/2kDarki/Omnity/issues) with your device, app version and what happened.
 - **Write code** — fork, branch, run `./gradlew testDebugUnitTest`, and open a pull request. Start with [docs/building.md](docs/building.md).
 - **Translate** — Omnity ships in 36 languages; add yours via [docs/languages.md](docs/languages.md).
 

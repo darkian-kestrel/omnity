@@ -2,9 +2,9 @@
 
 This extends an existing GPL-3.0 React player and WXT browser extension, named with its commit in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). It reuses that implementation rather than rebuilding the web app. Upstream design/research notes are preserved under `docs/` with their original attribution.
 
-Omnity changes include branding, GitHub/Discord community links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Opentune/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
+Omnity changes include branding, GitHub/Discord community links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Omnity/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
 
-Omnity was called Omnity. Names a person sees say Omnity; names that existing installs, links and the other apps depend on keep the old spelling: the `@omnity/*` package names, `omnity:*` storage keys, the `omnity://` links, the `/Opentune/player/` path and repository URLs, `OMNITY_*` variables, the extension's id and download file names, and the "Omnity Connect" playlist the phone app looks for.
+The web packages are `@omnity/*`, storage keys are `omnity:*`, links are `omnity://`, the player lives at `/Omnity/player/` on `2kDarki.github.io`, and the repository is `2kDarki/Omnity`; `OMNITY_*` variables, the extension's id and download file names, and the "Omnity Connect" playlist the phone app looks for follow the same spelling.
 
 ## Build
 
@@ -19,9 +19,9 @@ pnpm --filter @omnity/extension icons
 pnpm build:site
 ```
 
-The test command downloads checksum-verified JSON fixtures from the pinned upstream commit if absent. There are no production API calls during those tests. `app/dist/` contains the site and packaged extensions under `downloads/`. The preview workflow uploads it as an artifact. GitHub Pages builds and publishes it at https://justshivv.github.io/Opentune/player/ on updates to main.
+The test command downloads checksum-verified JSON fixtures from the pinned upstream commit if absent. There are no production API calls during those tests. `app/dist/` contains the site and packaged extensions under `downloads/`. This repository does not deploy to GitHub Pages; when a site is published it serves the player at https://2kDarki.github.io/Omnity/player/.
 
-For development run `pnpm dev` and `pnpm dev:ext`. The app uses a hash router so refreshing a nested route works on GitHub Pages. The production base is `/Opentune/player/`; set `OMNITY_WEB_BASE=/` for another root deployment and adjust extension allowed origins/paths deliberately.
+For development run `pnpm dev` and `pnpm dev:ext`. The app uses a hash router so refreshing a nested route works on GitHub Pages. The production base is `/Omnity/player/`; set `OMNITY_WEB_BASE=/` for another root deployment and adjust extension allowed origins/paths deliberately.
 
 ## Audio add-ons
 

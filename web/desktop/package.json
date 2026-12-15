@@ -8,7 +8,7 @@
   "main": "dist/main/index.cjs",
   "author": "Omnity",
   "license": "GPL-3.0-only",
-  "homepage": "https://github.com/justshivv/Opentune",
+  "homepage": "https://github.com/2kDarki/Omnity",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron .",
@@ -95,7 +95,7 @@
       ],
       "synopsis": "Music from YouTube Music, with lyrics and lossless add-ons",
       "executableName": "neptune",
-      "maintainer": "Omnity <78946189+justshivv@users.noreply.github.com>"
+      "maintainer": "Omnity <220327298+2kDarki@users.noreply.github.com>"
     },
     "deb": {
       "depends": [

@@ -35,7 +35,7 @@ class RoomCode private constructor(val raw: String) {
 
     /** A link that opens the room in Omnity. */
     val appLink: String get() = "omnity://together/$raw"
-    val link: String get() = "https://justshivv.github.io/Opentune/together/#code=$raw"
+    val link: String get() = "https://2kDarki.github.io/Omnity/together/#code=$raw"
 
     override fun equals(other: Any?) = other is RoomCode && other.raw == raw
     override fun hashCode() = raw.hashCode()
@@ -57,7 +57,7 @@ class RoomCode private constructor(val raw: String) {
             val uri = runCatching { java.net.URI(value) }.getOrNull()
             val candidate = when {
                 uri?.scheme.equals("omnity", ignoreCase = true) && uri?.host == "together" -> uri.path.trim('/')
-                uri?.scheme == "https" && uri.host == "justshivv.github.io" && uri.path.trimEnd('/') == "/Opentune/together" ->
+                uri?.scheme == "https" && uri.host == "2kDarki.github.io" && uri.path.trimEnd('/') == "/Omnity/together" ->
                     uri.fragment?.takeIf { it.startsWith("code=") }?.removePrefix("code=") ?: return null
                 uri?.scheme != null -> return null
                 else -> value

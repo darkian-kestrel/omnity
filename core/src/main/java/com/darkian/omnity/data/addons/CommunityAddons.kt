@@ -12,7 +12,7 @@ import org.json.JSONObject
  * off stops being asked within a day on every phone.
  */
 object CommunityAddons {
-    private const val CONFIG = "https://justshivv.github.io/Opentune/usage-config.json"
+    private const val CONFIG = "https://2kDarki.github.io/Omnity/usage-config.json"
     /** The owner's server, and the Cloudflare Worker it took over from. */
     private val CATALOG_HOSTS = setOf("addon-omnity.rethinknow.in", "omnity-usage.create-a-new-site-with-sites.workers.dev")
     private val mutex = Mutex()

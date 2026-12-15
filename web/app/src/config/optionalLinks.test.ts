@@ -24,7 +24,7 @@ describe('optional links from the dashboard', () => {
 
   it('reads a configuration from before these links', () => {
     const clean = validateData(JSON.parse(JSON.stringify(defaults().data)));
-    expect(clean.links.github).toBe('https://github.com/justshivv/Opentune');
+    expect(clean.links.github).toBe('https://github.com/2kDarki/Omnity');
     expect(clean.links.website).toBeUndefined();
   });
 });
