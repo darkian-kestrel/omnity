@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
@@ -40,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -65,6 +66,15 @@ import com.darkian.omnity.ui.theme.Icon
 import com.darkian.omnity.ui.theme.Text
 
 /**
+ * The browser's WebView, held by the shell across tab switches: leaving the Browser
+ * tab and coming back reattaches the same view (page, scroll and history intact)
+ * instead of destroying it and starting again from a blank white page.
+ */
+class BrowserWebViewHolder {
+    var view: WebView? = null
+}
+
+/**
  * A small browser for following links (articles) and the odd page the app
  * links to, without leaving it. It is the system WebView: Brave's engine
  * cannot be embedded in another app, so Brave is used where it can be — its
@@ -75,7 +85,7 @@ import com.darkian.omnity.ui.theme.Text
  * once and given back through [onUrlConsumed].
  */
 @Composable
-fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsumed: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
+fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsumed: () -> Unit = {}, onOpenSettings: () -> Unit = {}, holder: BrowserWebViewHolder) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -92,6 +102,9 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
     val braveInstalled = remember {
         runCatching { context.packageManager.getLaunchIntentForPackage(BRAVE_PACKAGE) }.getOrNull() != null
     }
+    // What a not-yet-painted page shows behind it: the theme's own background, not
+    // the WebView's default white flash between documents.
+    val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
     val pill = com.darkian.omnity.ui.components.rememberTabPill()
 
     fun load(target: String) {
@@ -108,21 +121,20 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
         }
     }
 
-    // Held by identity, not as the effect's key: keying on the view state fired the previous
-    // onDispose the moment the factory assigned it, destroying the live WebView (blank page).
-    val webViewHolder = remember { object { var view: WebView? = null } }
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewHolder.view?.apply {
-                runCatching {
-                    stopLoading()
-                    webChromeClient = null
-                    webViewClient = WebViewClient()
-                    destroy()
-                }
-            }
-        }
-    }
+    // No onDispose destroying the view: the shell's [holder] keeps it across tab
+    // switches, and the factory below reattaches it (with clients rewired to this
+    // composition's state) instead of starting from a blank page.
+
+    /** Wires a (possibly reused) WebView's clients to this composition's state. */
+    fun WebView.wireClients() = installBrowserClients(
+        setUrl = { currentUrl = it },
+        displayUrl = BrowserUrl::display,
+        isEditing = { editing },
+        setField = { field = it },
+        setError = { loadError = it },
+        setBackForward = { back, forward -> canBack = back; canForward = forward },
+        setProgress = { progress = it },
+    )
 
     BackHandler(enabled = canBack) { webView?.goBack() }
 
@@ -232,11 +244,15 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
             }
             com.darkian.omnity.ui.components.TabPillSlot(pill, onOpenSettings, buttons = 0)
         }
-        if (progress in 1..99) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier.fillMaxWidth().height(3.dp),
-            )
+        // The strip's room is always kept: appearing and vanishing with a load resized
+        // the WebView by its height twice around every navigation, and the page jumped.
+        Box(Modifier.fillMaxWidth().height(3.dp)) {
+            if (progress in 1..99) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         if (loadError != null) {
             Row(
@@ -266,6 +282,16 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
             AndroidView(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { ctx ->
+                    holder.view?.let { reused ->
+                        (reused.parent as? ViewGroup)?.removeView(reused)
+                        reused.wireClients()
+                        webView = reused
+                        currentUrl = reused.url ?: BrowserUrl.SEARCH_HOME
+                        if (!editing) field = BrowserUrl.display(currentUrl)
+                        canBack = reused.canGoBack()
+                        canForward = reused.canGoForward()
+                        return@AndroidView reused
+                    }
                     val view = runCatching {
                         CookieManager.getInstance().setAcceptCookie(true)
                         WebView(ctx)
@@ -273,6 +299,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                         unavailable = true
                     }.getOrNull() ?: return@AndroidView android.view.View(ctx)
                     view.apply {
+                        setBackgroundColor(backgroundArgb)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -282,42 +309,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
                         runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) }
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                val scheme = request.url.scheme
-                                if (scheme == "http" || scheme == "https") return false
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
-                                return true
-                            }
-
-                            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                                super.onPageStarted(view, url, favicon)
-                                if (url != null) {
-                                    currentUrl = url
-                                    if (!editing) field = BrowserUrl.display(url)
-                                }
-                                loadError = null
-                            }
-
-                            override fun onPageFinished(view: WebView, url: String?) {
-                                super.onPageFinished(view, url)
-                                canBack = view.canGoBack()
-                                canForward = view.canGoForward()
-                                if (url != null && !editing) field = BrowserUrl.display(url)
-                            }
-
-                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                if (request.isForMainFrame) {
-                                    loadError = error.description?.toString()?.takeIf { it.isNotBlank() }
-                                        ?: Tr.t("This page couldn't be loaded")
-                                }
-                            }
-                        }
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                                progress = newProgress
-                            }
-                        }
+                        wireClients()
                         setDownloadListener(object : DownloadListener {
                             override fun onDownloadStart(url: String?, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
                                 if (url.isNullOrBlank()) return
@@ -337,11 +329,65 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                             }
                         })
                         webView = this
-                        webViewHolder.view = this
+                        holder.view = this
                         loadUrl(BrowserUrl.normalize(url.orEmpty()))
                     }
                 },
             )
+        }
+    }
+}
+
+/**
+ * The browser's page and progress clients, reporting to [BrowserScreen]'s state
+ * through the given setters. Installed when the WebView is created and again when
+ * the shell's holder hands it to a fresh composition, so a reattached view never
+ * keeps reporting to the state of the composition that created it.
+ */
+private fun WebView.installBrowserClients(
+    setUrl: (String) -> Unit,
+    displayUrl: (String) -> String,
+    isEditing: () -> Boolean,
+    setField: (String) -> Unit,
+    setError: (String?) -> Unit,
+    setBackForward: (Boolean, Boolean) -> Unit,
+    setProgress: (Int) -> Unit,
+) {
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val scheme = request.url.scheme
+            if (scheme == "http" || scheme == "https") return false
+            runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+            return true
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            if (url != null) {
+                setUrl(url)
+                if (!isEditing()) setField(displayUrl(url))
+            }
+            setError(null)
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            super.onPageFinished(view, url)
+            setBackForward(view.canGoBack(), view.canGoForward())
+            if (url != null && !isEditing()) setField(displayUrl(url))
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) {
+                setError(
+                    error.description?.toString()?.takeIf { it.isNotBlank() }
+                        ?: Tr.t("This page couldn't be loaded"),
+                )
+            }
+        }
+    }
+    webChromeClient = object : WebChromeClient() {
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            setProgress(newProgress)
         }
     }
 }

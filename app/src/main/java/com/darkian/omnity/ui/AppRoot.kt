@@ -268,6 +268,9 @@ fun AppRoot(vm: PlayerViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     // A page handed to the browser tab (an article link): loaded there once, then cleared.
     var browserUrl by remember { mutableStateOf<String?>(null) }
+    // The browser's WebView, kept here across tab switches so coming back to the
+    // Browser tab reattaches it instead of starting from a blank page.
+    val browserWebViewHolder = remember { com.darkian.omnity.ui.browser.BrowserWebViewHolder() }
     // Explore had a tab once: a tab kept from then is Home's now, and Explore is on the Search page.
     LaunchedEffect(Unit) {
         if (tab == Tab.EXPLORE) {
@@ -568,6 +571,10 @@ fun AppRoot(vm: PlayerViewModel) {
         when {
             layout.nav != NavChrome.DOCK -> navInset + 16.dp + if (layout.nowPlaying == NowPlaying.BAR) CHROME_MINI_HEIGHT + 12.dp else 0.dp
             dockAway -> navInset + 24.dp + if (song != null) CHROME_MINI_HEIGHT + 8.dp else 0.dp
+            // The Browser tab's chrome stays folded to its one row (see the inline
+            // forcing below), so its bottom room is that row's alone, not the
+            // mini player's stack above it.
+            route == Tab.BROWSER.route -> navInset + CHROME_TAB_HEIGHT + 24.dp
             else -> navInset + CHROME_TAB_HEIGHT + 24.dp + if (song != null) CHROME_MINI_HEIGHT + 8.dp else 0.dp
         },
         if (chromeUi.reduceAnimation) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)),
@@ -866,6 +873,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                 url = browserUrl,
                                 onUrlConsumed = { browserUrl = null },
                                 onOpenSettings = { pages.open("settings") },
+                                holder = browserWebViewHolder,
                             )
                         }
                         page(Tab.LIBRARY.route) {
@@ -1119,7 +1127,11 @@ fun AppRoot(vm: PlayerViewModel) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
                         starCard()
                         BottomChrome(
-                            inline = chromeScroll.inline && !dockAway,
+                            // Folded on the Browser tab: its WebView scrolls inside
+                            // itself and never reaches the nested-scroll collapse the
+                            // other pages fold through, so the one row is kept there
+                            // instead of the two the scroll can't tuck away.
+                            inline = (chromeScroll.inline || route == Tab.BROWSER.route) && !dockAway,
                             dockAway = dockAway,
                             tabs = chromeTabs,
                             selected = if (route == SEARCH_ROUTE) null else dockTabs.indexOf(tab).takeIf { it >= 0 },
