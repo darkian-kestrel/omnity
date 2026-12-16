@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +57,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkian.omnity.data.articles.Article
+import com.darkian.omnity.data.articles.ArticleCatalogue
 import com.darkian.omnity.data.articles.ArticleStore
+import com.darkian.omnity.data.articles.CatalogueFeed
 import com.darkian.omnity.data.articles.ArticleSync
 import com.darkian.omnity.i18n.Tr
 import com.darkian.omnity.ui.components.MessageState
@@ -82,6 +86,7 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
     var showSources by rememberSaveable { mutableStateOf(false) }
     var address by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var addingUrl by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -95,21 +100,29 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
     }
     val feedTitles = remember(feeds) { feeds.associate { it.id to it.title } }
 
-    fun add() {
-        val url = address.trim()
-        if (url.isEmpty() || busy) return
+    /** The one subscription path, for a typed address and a catalogue entry alike. */
+    fun subscribe(url: String, onAdded: () -> Unit = {}) {
+        if (busy) return
         busy = true
+        addingUrl = url
         problem = null
         scope.launch {
             runCatching { ArticleSync.validate(url) }
                 .onSuccess { feed ->
                     ArticleStore.addFeed(feed)
-                    address = ""
+                    onAdded()
                     ArticleSync.refresh(feed)
                 }
                 .onFailure { problem = it.message?.take(160) ?: Tr.t("That feed couldn't be read") }
             busy = false
+            addingUrl = null
         }
+    }
+
+    fun add() {
+        val url = address.trim()
+        if (url.isEmpty()) return
+        subscribe(url) { address = "" }
     }
 
     fun refreshAll() {
@@ -180,6 +193,13 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
 
         if (showSources) {
             item(key = "add") { AddFeed(address, busy, problem, onAddress = { address = it; problem = null }, onAdd = ::add) }
+            item(key = "catalogue") {
+                CatalogueSection(
+                    subscribedUrls = feeds.map { it.url.lowercase() }.toSet(),
+                    addingUrl = addingUrl,
+                    onAdd = { entry -> subscribe(entry.feedUrl) },
+                )
+            }
             items(feeds, key = { "feed:${it.id}" }) { feed ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -269,6 +289,96 @@ private fun AddFeed(
         }
         problem?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp, start = 8.dp))
+        }
+    }
+}
+
+/** The bundled starter sources, below the address form: search, a category, then add. */
+@Composable
+private fun CatalogueSection(
+    subscribedUrls: Set<String>,
+    addingUrl: String?,
+    onAdd: (CatalogueFeed) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    val shown = ArticleCatalogue.feeds.filter { entry ->
+        (category.isEmpty() || entry.category == category) &&
+            (query.isBlank() || entry.name.contains(query, true) ||
+                entry.description.contains(query, true) || entry.category.contains(query, true))
+    }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(Tr.t("Suggested feeds"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            placeholder = { Text(Tr.t("Search publications")) },
+            leadingIcon = { Icon(ImageVector.vectorResource(AppIcons.Search), null) },
+            shape = CircleShape,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
+            item { FilterChip(selected = category.isEmpty(), onClick = { category = "" }, label = { Text(Tr.t("All")) }) }
+            items(ArticleCatalogue.categories) { c ->
+                FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+            }
+        }
+        if (shown.isEmpty()) {
+            Text(
+                Tr.t("No feeds match your search"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
+        shown.forEach { entry ->
+            CatalogueRow(
+                entry,
+                subscribed = entry.feedUrl.lowercase() in subscribedUrls,
+                adding = addingUrl == entry.feedUrl,
+                onAdd = { onAdd(entry) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogueRow(
+    entry: CatalogueFeed,
+    subscribed: Boolean,
+    adding: Boolean,
+    onAdd: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(entry.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (subscribed) {
+            Button(onClick = {}, enabled = false) {
+                Icon(ImageVector.vectorResource(AppIcons.Check), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(Tr.t("Added"))
+            }
+        } else {
+            Button(onClick = onAdd, enabled = !adding) {
+                if (adding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(Tr.t("Add"))
+            }
         }
     }
 }
