@@ -470,17 +470,30 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
                 // A tap's ride: the neighbouring face slides; anything farther jumps
                 // straight there, so a heavy phone drops no frames crossing the faces
                 // between, and the pill and the page land together.
-                LibrarySwitch(tappedTab ?: tab, switchState, {
-                    tappedTab = it
-                    scope.launch {
-                        try {
-                            if (still || kotlin.math.abs(it - pagerState.currentPage) > 1) pagerState.scrollToPage(it)
-                            else pagerState.animateScrollToPage(it, animationSpec = androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        } finally {
-                            if (tappedTab == it) tappedTab = null
+                FaceSwitch(
+                    tappedTab ?: tab,
+                    listOf(
+                        FaceTab(com.darkian.omnity.ui.theme.tr("Library")) { tint -> Icon(ImageVector.vectorResource(AppIcons.LibraryMusic), null, Modifier.size(20.dp), tint = tint) },
+                        FaceTab("Playlists") { tint -> Icon(ImageVector.vectorResource(AppIcons.PlaylistPlay), null, Modifier.size(20.dp), tint = tint) },
+                        FaceTab("Artists") { tint -> Icon(ImageVector.vectorResource(AppIcons.Person), null, Modifier.size(20.dp), tint = tint) },
+                        FaceTab("Smart playlists") { tint -> Icon(ImageVector.vectorResource(AppIcons.AutoAwesome), null, Modifier.size(20.dp), tint = tint) },
+                        FaceTab("Spotify") {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.darkian.omnity.R.drawable.ic_spotify), null, Modifier.size(20.dp))
+                        },
+                    ),
+                    switchState,
+                    {
+                        tappedTab = it
+                        scope.launch {
+                            try {
+                                if (still || kotlin.math.abs(it - pagerState.currentPage) > 1) pagerState.scrollToPage(it)
+                                else pagerState.animateScrollToPage(it, animationSpec = androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                            } finally {
+                                if (tappedTab == it) tappedTab = null
+                            }
                         }
-                    }
-                })
+                    },
+                )
             }
             Spacer(Modifier.width(10.dp))
             // History (or sorting) and the account: the tab pill's room.
@@ -944,9 +957,24 @@ private const val LOOSE_FACE = 0.001f
 /** The pager of Library's faces, for tests. */
 internal const val LIBRARY_FACES_TAG = "library-faces"
 
-/** The pills where Library's title was: the page itself, its playlists, and Spotify's own face. */
+/** One face of a [FaceSwitch]: its pill's label, and the glyph beside it if it has one. */
+internal class FaceTab(
+    val label: String,
+    val glyph: (@Composable (Color) -> Unit)? = null,
+)
+
+/**
+ * The pills where a page's title was (Library's faces, Articles' shelves): a row that
+ * scrolls the selected pill into sight on its own, drawn in the header's glass capsule.
+ */
 @Composable
-private fun LibrarySwitch(tab: Int, rowState: androidx.compose.foundation.lazy.LazyListState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun FaceSwitch(
+    tab: Int,
+    tabs: List<FaceTab>,
+    rowState: androidx.compose.foundation.lazy.LazyListState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // The selected pill is always kept in sight: the row scrolls it into view on its own.
     LaunchedEffect(tab) { rowState.animateScrollToItem(tab) }
     androidx.compose.foundation.lazy.LazyRow(
@@ -955,20 +983,14 @@ private fun LibrarySwitch(tab: Int, rowState: androidx.compose.foundation.lazy.L
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        item { SwitchPill(com.darkian.omnity.ui.theme.tr("Library"), selected = tab == 0, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.LibraryMusic), null, Modifier.size(20.dp), tint = tint) }) { onSelect(0) } }
-        item { SwitchPill("Playlists", selected = tab == 1, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.PlaylistPlay), null, Modifier.size(20.dp), tint = tint) }) { onSelect(1) } }
-        item { SwitchPill("Artists", selected = tab == 2, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.Person), null, Modifier.size(20.dp), tint = tint) }) { onSelect(2) } }
-        item { SwitchPill("Smart playlists", selected = tab == 3, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.AutoAwesome), null, Modifier.size(20.dp), tint = tint) }) { onSelect(3) } }
-        item {
-            SwitchPill("Spotify", selected = tab == 4, glyph = {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.darkian.omnity.R.drawable.ic_spotify), null, Modifier.size(20.dp))
-            }) { onSelect(4) }
+        tabs.forEachIndexed { i, face ->
+            item { SwitchPill(face.label, selected = tab == i, glyph = face.glyph) { onSelect(i) } }
         }
     }
 }
 
 @Composable
-private fun SwitchPill(label: String, selected: Boolean, glyph: @Composable (Color) -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun SwitchPill(label: String, selected: Boolean, glyph: (@Composable (Color) -> Unit)? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     // The Material look: the picked one a filled tonal pill (secondary container), as Expressive's chips are.
     val expressive = com.darkian.omnity.ui.theme.expressiveLook()
@@ -988,7 +1010,7 @@ private fun SwitchPill(label: String, selected: Boolean, glyph: @Composable (Col
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        glyph(content)
+        glyph?.invoke(content)
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
     }
 }

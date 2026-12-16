@@ -7,12 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,7 +58,9 @@ import com.darkian.omnity.data.articles.ArticleStore
 import com.darkian.omnity.data.articles.ArticleSync
 import com.darkian.omnity.i18n.Tr
 import com.darkian.omnity.ui.components.MessageState
-import com.darkian.omnity.ui.components.PageHeader
+import com.darkian.omnity.ui.components.glass
+import com.darkian.omnity.ui.library.FaceSwitch
+import com.darkian.omnity.ui.library.FaceTab
 import com.darkian.omnity.ui.theme.AppIcons
 import com.darkian.omnity.ui.theme.Icon
 import com.darkian.omnity.ui.theme.Text
@@ -117,24 +129,46 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
         }
     }
 
+    // The shelves' pills where the title was, as Library's faces: a glass capsule on the
+    // left of the floating header row, the actions in their tab pill on the right.
+    val shelfSwitchState = rememberLazyListState()
+    val header: @Composable () -> Unit = {
+        Row(
+            Modifier.windowInsetsPadding(WindowInsets.statusBars).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f).height(48.dp).glass(CircleShape),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FaceSwitch(
+                    Shelf.entries.indexOf(shelf),
+                    Shelf.entries.map { FaceTab(Tr.t(it.label)) },
+                    shelfSwitchState,
+                    { shelfName = Shelf.entries[it].name },
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            com.darkian.omnity.ui.components.TabPillSlot(pill, onOpenSettings, buttons = 2)
+        }
+    }
+    // The list runs under the floating header: clear of the status bar plus the header
+    // row (8.dp over a 48.dp capsule), with a breath below it before the first row.
+    val listPadding = PaddingValues(
+        start = contentPadding.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        end = contentPadding.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        top = contentPadding.calculateTopPadding() +
+            with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() } + 64.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+
     com.darkian.omnity.ui.components.MarkRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { refreshAll() },
         modifier = Modifier.fillMaxSize(),
     ) {
-    LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
-        item(key = "header") {
-            PageHeader(
-                Tr.t("Articles"),
-                actions = { com.darkian.omnity.ui.components.TabPillSlot(pill, onOpenSettings, buttons = 2) },
-            )
-        }
-        item(key = "shelves") {
-            com.darkian.omnity.ui.components.PillSegmented(
-                Shelf.entries, shelf, { it.label }, { shelfName = it.name },
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxSize()) {
         if (refreshing) item(key = "refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) }
 
         if (showSources) {
@@ -182,6 +216,9 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
                 })
             }
         }
+    }
+    // The header floats over the list, transparent: the articles scroll under its glass.
+    header()
     }
     }
 }
