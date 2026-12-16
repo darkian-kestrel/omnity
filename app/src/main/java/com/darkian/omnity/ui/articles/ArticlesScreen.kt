@@ -125,7 +125,7 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
             Icon(ImageVector.vectorResource(AppIcons.Refresh), "Refresh feeds")
         }
         IconButton(onClick = { showSources = !showSources }) {
-            Icon(ImageVector.vectorResource(AppIcons.Article), "Sources")
+            Icon(ImageVector.vectorResource(AppIcons.Add), "Sources")
         }
     }
 
