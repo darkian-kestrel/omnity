@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.darkian.omnity.data.settings.AppSettings
+import com.darkian.omnity.data.settings.DEFAULT_SEED_COLOR
 import com.darkian.omnity.data.settings.AppFont
 import com.darkian.omnity.data.settings.ThemeMode
 import androidx.compose.ui.graphics.Color
@@ -88,7 +89,7 @@ private fun lean(base: Long, seed: Color, amount: Float): Color = androidx.compo
  * in light, leaning only a hair toward the accent so the covers bring the colour. The key
  * colour is the accent itself, lifted or deepened until it reads as text on the page.
  */
-internal fun studioScheme(dark: Boolean, seed: Color = Color(0xFFE53935)): ColorScheme = if (dark) {
+internal fun studioScheme(dark: Boolean, seed: Color = Color(DEFAULT_SEED_COLOR)): ColorScheme = if (dark) {
     val page = lean(0xFF1C1C1E, seed, 0.012f)
     val key = readableKey(seed, dark = true)
     val ink = Color(0xFFF5F5F7)

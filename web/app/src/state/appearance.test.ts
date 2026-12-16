@@ -2,6 +2,8 @@
 import { expect, it } from 'vitest';
 import { appearanceOf, DEFAULT_APPEARANCE, useAppearance } from './appearance';
 it('recovers invalid persisted choices without losing valid preferences', () => {
+  // The default accent is indigo, the blue nearer purple, as on the phone.
+  expect(DEFAULT_APPEARANCE.accent).toBe('#3949ab');
   expect(appearanceOf(null)).toEqual(DEFAULT_APPEARANCE);
   expect(appearanceOf({ mode: 'invalid', accent: 'url(example)', pureBlack: false, playerStyle: 'vinyl' }))
     .toEqual({ ...DEFAULT_APPEARANCE, pureBlack: false, playerStyle: 'vinyl' });

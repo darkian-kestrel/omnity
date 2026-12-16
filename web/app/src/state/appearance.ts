@@ -22,7 +22,7 @@ export interface Appearance {
   pageTone: 'auto' | 'dark' | 'light';
 }
 export const DEFAULT_APPEARANCE: Appearance = {
-  mode: 'system', accent: '#e53935', pureBlack: true, artworkColors: true,
+  mode: 'system', accent: '#3949ab', pureBlack: true, artworkColors: true,
   playerBackground: 'mesh', playerStyle: 'classic', motion: true, liquidGlass: true, homeGlow: false, pageTone: 'auto',
 };
 export function appearanceOf(value: unknown): Appearance {

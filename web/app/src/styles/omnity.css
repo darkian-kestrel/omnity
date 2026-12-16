@@ -2,8 +2,8 @@
    generous rounded artwork, solid full-player controls and a glass mini-player. */
 @layer base {
   :root {
-    --ot-seed: #e53935;
-    --ot-accent-choice: #e53935;
+    --ot-seed: #3949ab;
+    --ot-accent-choice: #3949ab;
     --radius-artwork-small: 12px;
     --radius-artwork-medium: 20px;
     --radius-artwork-large: 28px;

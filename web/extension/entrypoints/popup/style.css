@@ -1,18 +1,18 @@
-/* The web player's dark palette (web/app/src/styles/omnity.css, dark appearance, default seed #e53935). */
+/* The web player's dark palette (web/app/src/styles/omnity.css, dark appearance, default seed #3949ab). */
 :root {
   color-scheme: dark;
-  --bg: #191210;
+  --bg: #131215;
   --surface: #ffffff0d;
   --surface-hover: #ffffff17;
   --divider: #ffffff1c;
   --primary: #f6ede9;
   --secondary: #c9bdb7;
   --tertiary: #a99891;
-  /* Key color on dark: the seed mixed into a pale rose, as the player's dark mode does. */
-  --key: #f7aba2;
+  /* Key color on dark: the seed mixed into a pale tint, as the player's dark mode does. */
+  --key: #c0b0c8;
   /* Fills under white text: the deeper seed. */
-  --key-bg: #bc2f2c;
-  --key-bg-hover: #a72926;
+  --key-bg: #2f3c8c;
+  --key-bg-hover: #2a357d;
   --ok: #32d74b;
   --warn: #ffd60a;
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

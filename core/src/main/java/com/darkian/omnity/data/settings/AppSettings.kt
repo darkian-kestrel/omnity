@@ -61,9 +61,9 @@ enum class PaletteStyleOption(val label: String, val summary: String) {
         /** Styles no longer offered, and the kept one whose scheme each nearly matched. */
         val dropped: Map<String, PaletteStyleOption> = mapOf("Content" to Fidelity, "Rainbow" to TonalSpot)
 
-        /** The style saved as [name]: itself, the one a dropped style moved to, or Tonal for anything else. */
+        /** The style saved as [name]: itself, the one a dropped style moved to, or Fruit salad for anything else. */
         fun fromSaved(name: String?): PaletteStyleOption =
-            entries.firstOrNull { it.name == name } ?: dropped[name] ?: TonalSpot
+            entries.firstOrNull { it.name == name } ?: dropped[name] ?: FruitSalad
     }
 }
 
@@ -224,8 +224,8 @@ data class ThemeSettings(
     /** Material You wallpaper colors, on Android 12 and later. */
     val dynamicColor: Boolean = false,
     /** ARGB seed for the generated scheme when [dynamicColor] is off. */
-    val seedColor: Int = SEED_COLORS.first(),
-    val paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
+    val seedColor: Int = DEFAULT_SEED_COLOR,
+    val paletteStyle: PaletteStyleOption = PaletteStyleOption.FruitSalad,
     /** True black surfaces in dark mode, for OLED screens. */
     val pureBlack: Boolean = true,
     /** Re-seed the whole app from the playing track's artwork. */
@@ -1184,6 +1184,9 @@ data class SettingsState(
     val recentAddonSearches: List<String> = emptyList(),
 )
 
+/** The default accent when none is chosen: indigo, the blue nearer purple. One of [SEED_COLORS]. */
+val DEFAULT_SEED_COLOR = 0xFF3949AB.toInt()
+
 /** Accent choices offered when Material You is off. */
 val SEED_COLORS = listOf(
     0xFFE53935.toInt(), // red
@@ -1192,7 +1195,7 @@ val SEED_COLORS = listOf(
     0xFF43A047.toInt(), // green
     0xFF00897B.toInt(), // teal
     0xFF039BE5.toInt(), // sky
-    0xFF3949AB.toInt(), // indigo
+    DEFAULT_SEED_COLOR, // indigo
     0xFF8E24AA.toInt(), // purple
     0xFFD81B60.toInt(), // pink
     0xFF6D4C41.toInt(), // brown
@@ -1412,7 +1415,7 @@ object AppSettings {
             theme = ThemeSettings(
                 mode = enumOf(ThemeMode.entries.toTypedArray(), p.getString("theme_mode", null), ThemeMode.SYSTEM),
                 dynamicColor = p.getBoolean("dynamic_color", false),
-                seedColor = p.getInt("seed_color", SEED_COLORS.first()),
+                seedColor = p.getInt("seed_color", DEFAULT_SEED_COLOR),
                 paletteStyle = PaletteStyleOption.fromSaved(p.getString("palette_style", null)),
                 pureBlack = p.getBoolean("pure_black", true),
                 colorFromArtwork = p.getBoolean("color_from_artwork", true),

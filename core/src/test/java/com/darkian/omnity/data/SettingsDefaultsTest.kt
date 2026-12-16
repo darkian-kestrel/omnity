@@ -1,5 +1,6 @@
 package com.darkian.omnity.data
 
+import com.darkian.omnity.data.settings.DEFAULT_SEED_COLOR
 import com.darkian.omnity.data.settings.GLASS_STYLE_VERSION
 import com.darkian.omnity.data.settings.GlassStyle
 import com.darkian.omnity.data.settings.LyricsSource
@@ -52,6 +53,12 @@ class SettingsDefaultsTest {
         assertEquals(GlassStyle.WEB, ui.glassStyle)
         assertEquals(GLASS_STYLE_VERSION, ui.glassStyleVersion)
         assertEquals(com.darkian.omnity.data.settings.DockMotion.MINIMIZE, ui.dockMotion)
+        // The accent is indigo, the blue nearer purple, in the Fruit salad palette style.
+        val theme = json.decodeFromString<SettingsState>("{}").theme
+        assertEquals(0xFF3949AB.toInt(), theme.seedColor)
+        assertEquals(DEFAULT_SEED_COLOR, theme.seedColor)
+        assertTrue(com.darkian.omnity.data.settings.SEED_COLORS.contains(theme.seedColor))
+        assertEquals(PaletteStyleOption.FruitSalad, theme.paletteStyle)
     }
 
     @Test fun liquidGlassIsTheNewDefaultBesideFrosted() {
@@ -147,10 +154,11 @@ class SettingsDefaultsTest {
             val saved = json.encodeToString(SettingsState(theme = com.darkian.omnity.data.settings.ThemeSettings(paletteStyle = s)))
             assertEquals(s, json.decodeFromString<SettingsState>(saved).theme.paletteStyle)
         }
-        // A name nothing knows, or none saved, is the default.
-        assertEquals(PaletteStyleOption.TonalSpot, json.decodeFromString<SettingsState>("""{"theme":{"paletteStyle":"Sparkly"}}""").theme.paletteStyle)
-        assertEquals(PaletteStyleOption.TonalSpot, json.decodeFromString<SettingsState>("{}").theme.paletteStyle)
-        assertEquals(PaletteStyleOption.TonalSpot, PaletteStyleOption.fromSaved(null))
+        // A name nothing knows, or none saved, is the default (Fruit salad, not the
+        // Tonal Spot a dropped Rainbow moved to above).
+        assertEquals(PaletteStyleOption.FruitSalad, json.decodeFromString<SettingsState>("""{"theme":{"paletteStyle":"Sparkly"}}""").theme.paletteStyle)
+        assertEquals(PaletteStyleOption.FruitSalad, json.decodeFromString<SettingsState>("{}").theme.paletteStyle)
+        assertEquals(PaletteStyleOption.FruitSalad, PaletteStyleOption.fromSaved(null))
         // Only the look-alikes went; each one moved to a style still offered.
         assertEquals(
             listOf("TonalSpot", "Vibrant", "Expressive", "Fidelity", "FruitSalad", "Neutral", "Monochrome"),
