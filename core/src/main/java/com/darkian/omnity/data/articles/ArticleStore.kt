@@ -30,13 +30,25 @@ object ArticleStore {
     private data class Saved(
         val feeds: List<ArticleFeed> = emptyList(),
         val articles: List<Article> = emptyList(),
+        /** The starter sites were added: removing every feed afterwards stays removed. */
+        val seeded: Boolean = false,
     )
+
+    /** Starter sources on a first launch, so the reader opens on sites to read. */
+    private val SEED_FEEDS = listOf(
+        "BBC News" to "https://feeds.bbci.co.uk/news/rss.xml",
+        "The Guardian" to "https://www.theguardian.com/world/rss",
+        "NPR" to "https://feeds.npr.org/1001/rss.xml",
+        "Al Jazeera" to "https://www.aljazeera.com/xml/rss/all.xml",
+        "TechCrunch" to "https://techcrunch.com/feed/",
+    ).map { (title, url) -> ArticleFeed(id = ArticleIds.feed(url), url = url, title = title) }
 
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private var savedFile: SavedFile? = null
     private var saveJob: Job? = null
+    private var seeded = false
 
     private val _feeds = MutableStateFlow<List<ArticleFeed>>(emptyList())
     val feeds: StateFlow<List<ArticleFeed>> = _feeds.asStateFlow()
@@ -47,8 +59,14 @@ object ArticleStore {
         val file = SavedFile(File(context.filesDir, "articles.json"), TAG)
         savedFile = file
         val saved = file.read(Saved()) { json.decodeFromString(Saved.serializer(), it) }
-        _feeds.value = saved.feeds
+        // Seed once, on a first launch (or an install from before seeding existed that
+        // never subscribed to anything): afterwards the choice is the reader's, and
+        // removing every seed site leaves the shelves empty for good.
+        val needsSeed = !saved.seeded && saved.feeds.isEmpty() && saved.articles.isEmpty()
+        seeded = saved.seeded || needsSeed || saved.feeds.isNotEmpty() || saved.articles.isNotEmpty()
+        _feeds.value = if (needsSeed) SEED_FEEDS else saved.feeds
         _articles.value = saved.articles
+        if (needsSeed) save()
     }
 
     fun feed(id: String): ArticleFeed? = _feeds.value.firstOrNull { it.id == id }
@@ -123,7 +141,7 @@ object ArticleStore {
         save()
     }
 
-    private fun encode(): String = json.encodeToString(Saved.serializer(), Saved(_feeds.value, _articles.value))
+    private fun encode(): String = json.encodeToString(Saved.serializer(), Saved(_feeds.value, _articles.value, seeded))
 
     private fun save() {
         val file = savedFile ?: return

@@ -17,12 +17,14 @@ class ArticleStoreTest {
 
     @Test fun subscriptionsArticlesAndBookmarksSurviveAReopen() {
         ArticleStore.init(context)
+        // A first launch starts from the seed sites, not an empty room.
+        assertTrue(ArticleStore.feeds.value.isNotEmpty())
         val feed = ArticleFeed(id = ArticleIds.feed("https://example.org/rss"), url = "https://example.org/rss", title = "Example")
         val article = Article(id = ArticleIds.article(feed.id, "guid-1"), feedId = feed.id, guid = "guid-1", title = "Story", publishedMs = 1000L)
 
         ArticleStore.addFeed(feed)
         ArticleStore.addFeed(feed)
-        assertEquals(1, ArticleStore.feeds.value.size)
+        assertEquals(1, ArticleStore.feeds.value.count { it.url == feed.url })
         ArticleStore.upsertArticles(listOf(article, article))
         assertEquals(1, ArticleStore.articles.value.size)
         ArticleStore.setBookmarked(article.id, true)

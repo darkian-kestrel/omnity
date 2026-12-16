@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +128,12 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
         IconButton(onClick = { showSources = !showSources }) {
             Icon(ImageVector.vectorResource(AppIcons.Add), "Sources")
         }
+    }
+
+    // A feed that has never been fetched (a first launch's seed sites): bring it in now
+    // rather than waiting for the periodic refresh, so the shelves open on articles.
+    LaunchedEffect(Unit) {
+        if (feeds.any { it.lastSyncMs == 0L }) refreshAll()
     }
 
     // The shelves' pills where the title was, as Library's faces: a glass capsule on the
