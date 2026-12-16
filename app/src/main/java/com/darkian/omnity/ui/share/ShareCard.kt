@@ -352,10 +352,10 @@ object ShareCard {
 
     private const val BRAND = "Omnity"
     // Where the mark sits in the icon's 108-unit square.
-    private const val MARK_LEFT = 27.8f
-    private const val MARK_RIGHT = 80.3f
-    private const val MARK_TOP = 34.9f
-    private const val MARK_BOTTOM = 73.1f
+    private const val MARK_LEFT = 18.67f
+    private const val MARK_RIGHT = 88.49f
+    private const val MARK_TOP = 33.75f
+    private const val MARK_BOTTOM = 78.89f
     private const val MARK_ASPECT = (MARK_RIGHT - MARK_LEFT) / (MARK_BOTTOM - MARK_TOP)
 
     /**

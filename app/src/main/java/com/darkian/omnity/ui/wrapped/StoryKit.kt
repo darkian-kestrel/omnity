@@ -92,10 +92,10 @@ internal fun NameRow(label: String, modifier: Modifier = Modifier, size: TextUni
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = type(size, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         val mark = remember { markPath() }
-        Canvas(Modifier.size(width = 20.dp * k, height = 15.dp * k)) {
-            // The mark's own box in the icon's 108-unit square: 27.8 to 80.3 across, 34.9 to 73.1 down.
-            val m = this.size.height / (73.1f - 34.9f)
-            translate(-27.8f * m, -34.9f * m) { scale(m, m, Offset.Zero) { drawPath(mark, Color.White) } }
+        Canvas(Modifier.size(width = 20.dp * k, height = 13.dp * k)) {
+            // The mark's own box in the icon's 108-unit square: 18.67 to 88.49 across, 33.75 to 78.89 down.
+            val m = this.size.height / (78.89f - 33.75f)
+            translate(-18.67f * m, -33.75f * m) { scale(m, m, Offset.Zero) { drawPath(mark, Color.White) } }
         }
         Spacer(Modifier.width(6.dp * k))
         Text("Omnity", style = type(size, FontWeight.SemiBold))
