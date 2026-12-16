@@ -75,7 +75,7 @@ import com.darkian.omnity.ui.theme.Text
  * once and given back through [onUrlConsumed].
  */
 @Composable
-fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsumed: () -> Unit = {}) {
+fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsumed: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -92,6 +92,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
     val braveInstalled = remember {
         runCatching { context.packageManager.getLaunchIntentForPackage(BRAVE_PACKAGE) }.getOrNull() != null
     }
+    val pill = com.darkian.omnity.ui.components.rememberTabPill()
 
     fun load(target: String) {
         loadError = null
@@ -107,9 +108,12 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
         }
     }
 
-    DisposableEffect(webView) {
+    // Held by identity, not as the effect's key: keying on the view state fired the previous
+    // onDispose the moment the factory assigned it, destroying the live WebView (blank page).
+    val webViewHolder = remember { object { var view: WebView? = null } }
+    DisposableEffect(Unit) {
         onDispose {
-            webView?.apply {
+            webViewHolder.view?.apply {
                 runCatching {
                     stopLoading()
                     webChromeClient = null
@@ -226,6 +230,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                     )
                 }
             }
+            com.darkian.omnity.ui.components.TabPillSlot(pill, onOpenSettings, buttons = 0)
         }
         if (progress in 1..99) {
             LinearProgressIndicator(
@@ -332,6 +337,7 @@ fun BrowserScreen(contentPadding: PaddingValues, url: String? = null, onUrlConsu
                             }
                         })
                         webView = this
+                        webViewHolder.view = this
                         loadUrl(BrowserUrl.normalize(url.orEmpty()))
                     }
                 },

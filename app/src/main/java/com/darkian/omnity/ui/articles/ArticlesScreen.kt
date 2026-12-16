@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +43,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.darkian.omnity.data.articles.Article
 import com.darkian.omnity.data.articles.ArticleStore
 import com.darkian.omnity.data.articles.ArticleSync
@@ -63,7 +61,7 @@ private enum class Shelf { ALL, UNREAD, SAVED }
 
 /** The native articles tab: subscriptions, a chronological list, and the reader's own bookmarks. */
 @Composable
-fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Unit) {
+fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Unit, onOpenSettings: () -> Unit) {
     val feeds by ArticleStore.feeds.collectAsState()
     val articles by ArticleStore.articles.collectAsState()
     var shelfName by rememberSaveable { mutableStateOf(Shelf.ALL.name) }
@@ -110,33 +108,32 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
         }
     }
 
+    val pill = com.darkian.omnity.ui.components.rememberTabPill {
+        IconButton(onClick = { refreshAll() }, enabled = !refreshing) {
+            Icon(ImageVector.vectorResource(AppIcons.Refresh), "Refresh feeds")
+        }
+        IconButton(onClick = { showSources = !showSources }) {
+            Icon(ImageVector.vectorResource(AppIcons.Article), "Sources")
+        }
+    }
+
+    com.darkian.omnity.ui.components.MarkRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { refreshAll() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item(key = "header") {
             PageHeader(
                 Tr.t("Articles"),
-                actions = {
-                    IconButton(onClick = { refreshAll() }, enabled = !refreshing) {
-                        Icon(ImageVector.vectorResource(AppIcons.Refresh), "Refresh feeds")
-                    }
-                    IconButton(onClick = { showSources = !showSources }) {
-                        Icon(ImageVector.vectorResource(AppIcons.Article), "Sources")
-                    }
-                },
+                actions = { com.darkian.omnity.ui.components.TabPillSlot(pill, onOpenSettings, buttons = 2) },
             )
         }
         item(key = "shelves") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Shelf.entries.forEach { s ->
-                    FilterChip(
-                        selected = s == shelf,
-                        onClick = { shelfName = s.name },
-                        label = { Text(Tr.t(s.label)) },
-                    )
-                }
-            }
+            com.darkian.omnity.ui.components.PillSegmented(
+                Shelf.entries, shelf, { it.label }, { shelfName = it.name },
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
         if (refreshing) item(key = "refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) }
 
@@ -185,6 +182,7 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
                 })
             }
         }
+    }
     }
 }
 
@@ -246,10 +244,11 @@ private fun ArticleRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!article.imageUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = article.imageUrl,
-                contentDescription = null,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+            com.darkian.omnity.ui.components.Artwork(
+                article.imageUrl,
+                Modifier.size(72.dp),
+                shape = RoundedCornerShape(10.dp),
+                placeholder = ImageVector.vectorResource(AppIcons.Article),
             )
         }
         Column(Modifier.weight(1f)) {

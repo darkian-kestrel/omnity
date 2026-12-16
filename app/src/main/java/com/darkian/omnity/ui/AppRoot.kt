@@ -846,6 +846,7 @@ fun AppRoot(vm: PlayerViewModel) {
                             com.darkian.omnity.ui.articles.ArticlesScreen(
                                 content,
                                 onOpenArticle = { id -> pages.open("article/${Uri.encode(id)}") },
+                                onOpenSettings = { pages.open("settings") },
                             )
                         }
                         page("article/{id}", listOf(navArgument("id") { type = NavType.StringType })) { e ->
@@ -864,6 +865,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                 content,
                                 url = browserUrl,
                                 onUrlConsumed = { browserUrl = null },
+                                onOpenSettings = { pages.open("settings") },
                             )
                         }
                         page(Tab.LIBRARY.route) {
