@@ -1,0 +1,3 @@
+• Articles and an in-app browser, with a refreshed dock.
+• Improvements to the web player and browser experience.
+• Fixes across playback, account connections and app stability.
