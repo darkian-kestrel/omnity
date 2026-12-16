@@ -155,7 +155,8 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     needs: tdlib
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Debug assembly, the full tests/lint and the R8 release builds together need over an hour.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       # TDLib, built from pinned sources and cached (tdlib.yml); the phone APK won't build without it.
