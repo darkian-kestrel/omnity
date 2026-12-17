@@ -131,7 +131,7 @@ object ArticleCache {
     suspend fun cacheArticle(article: Article) {
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            renew(article.articleId, now)
+            renew(article.id, now)
             val urls = LinkedHashSet<String>()
             article.imageUrl?.let(::httpOrNull)?.let(urls::add)
             imageUrls(article.contentHtml, article.url).forEach(urls::add)
@@ -232,10 +232,10 @@ object ArticleCache {
         val part = File(dir, target.name + ".part")
         return try {
             val request = Request.Builder().url(url).header("User-Agent", "Omnity/1.0 (Android; RSS reader)").build()
+            var bytes = 0L
             Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val body = response.body ?: return null
-                var bytes = 0L
                 body.byteStream().use { input ->
                     part.outputStream().use { output ->
                         val buffer = ByteArray(16 * 1024)

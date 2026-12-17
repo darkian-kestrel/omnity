@@ -77,8 +77,8 @@ fun ArticleArtwork(
         if (url.isNullOrBlank() && localFile == null) null else ImageRequest.Builder(context)
             .data(localFile ?: url)
             .size(
-                if (widthPx > 0) Dimension.Pixels(widthPx) else Dimension.Original,
-                if (heightPx > 0) Dimension.Pixels(heightPx) else Dimension.Original,
+                if (widthPx > 0) Dimension(widthPx) else Dimension.Original,
+                if (heightPx > 0) Dimension(heightPx) else Dimension.Original,
             )
             .memoryCacheKey("$url#retry$attempt")
             .crossfade(200)

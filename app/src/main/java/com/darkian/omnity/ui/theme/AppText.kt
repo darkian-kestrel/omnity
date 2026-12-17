@@ -195,21 +195,11 @@ fun Text(
     // string is rebuilt through the builder so link annotations survive —
     // the three-argument constructor would silently drop them, leaving
     // article links looking right but dead to taps.
-    val directed = if (LocalTextDirectionHandled.current) text else androidx.compose.ui.text.buildAnnotatedString {
-        append(text.text)
-        text.spanStyles.forEach { addStyle(it.item, it.start, it.end) }
-        text.paragraphStyles.forEach { addStyle(it.item, it.start, it.end) }
+    val directed = if (LocalTextDirectionHandled.current) text else AnnotatedString.Builder(text).apply {
         if (text.isNotEmpty()) {
             addStyle(ParagraphStyle(textDirection = TextDirection.Content), 0, text.length)
         }
-        text.linkAnnotations.forEach { ann ->
-            when (val link = ann.item) {
-                is androidx.compose.ui.text.LinkAnnotation.Clickable -> addLink(link, ann.start, ann.end)
-                is androidx.compose.ui.text.LinkAnnotation.Url -> addLink(link, ann.start, ann.end)
-                else -> Unit
-            }
-        }
-    }
+    }.toAnnotatedString()
     androidx.compose.material3.Text(
         text = directed,
         modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
