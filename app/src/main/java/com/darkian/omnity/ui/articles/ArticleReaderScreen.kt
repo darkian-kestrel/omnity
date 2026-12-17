@@ -62,6 +62,7 @@ fun ArticleReaderScreen(
     id: String,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
+    onOpenInBrowser: ((String) -> Unit)? = null,
     onOpenArticle: ((String) -> Unit)? = null,
 ) {
     val articles by ArticleStore.articles.collectAsState()
@@ -70,8 +71,9 @@ fun ArticleReaderScreen(
     var loading by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val openExternal: (String) -> Unit = uriHandler::openUri
+    val readerScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Links open in Omnity's own browser when the shell gives one, else the system browser.
+    val openExternal: (String) -> Unit = onOpenInBrowser ?: uriHandler::openUri
     // A link to an article already kept here opens in the reader; any other web link
     // uses the browser above, and mailto:/tel: go to the handlers that own them.
     val openLink: (String) -> Unit = { link ->
@@ -132,9 +134,10 @@ fun ArticleReaderScreen(
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = {
-                        val save = !article.bookmarked
-                        ArticleStore.setBookmarked(id, save)
-                        if (save) scope.launch { ArticleCache.cacheArticle(article) }
+                        val on = !article.bookmarked
+                        ArticleStore.setBookmarked(id, on)
+                        // Bookmarking downloads the article for offline reading.
+                        if (on) readerScope.launch { ArticleCache.cacheArticle(ArticleStore.article(id) ?: article) }
                     }) {
                         Icon(
                             ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkFilled else AppIcons.BookmarkOutline),

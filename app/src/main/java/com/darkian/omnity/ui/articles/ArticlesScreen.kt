@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkian.omnity.data.articles.Article
 import com.darkian.omnity.data.articles.ArticleCache
+import com.darkian.omnity.data.articles.ArticleContent
 import com.darkian.omnity.data.articles.ArticleCatalogue
 import com.darkian.omnity.data.articles.ArticleStore
 import com.darkian.omnity.data.articles.CatalogueFeed
@@ -269,7 +270,12 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
             else -> items(visible, key = { it.id }) { article ->
                 ArticleRow(article, feedTitles[article.feedId].orEmpty(), onOpenArticle, onBookmark = { on ->
                     ArticleStore.setBookmarked(article.id, on)
-                    if (on) scope.launch { ArticleCache.cacheArticle(article) }
+                    // Bookmarking is also the download action (there is no other):
+                    // fetch the full text if the feed sent a teaser, then cache it whole.
+                    if (on) scope.launch {
+                        if ((article.contentHtml?.length ?: 0) < 400) ArticleContent.ensureContent(article)
+                        ArticleCache.cacheArticle(ArticleStore.article(article.id) ?: article)
+                    }
                 })
             }
         }
@@ -420,70 +426,79 @@ private fun ArticleRow(
     onOpen: (String) -> Unit,
     onBookmark: (Boolean) -> Unit,
 ) {
-    var swipeX by remember(article.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val swipeThreshold = with(LocalDensity.current) { 84.dp.toPx() }
     // Read articles sit on a gray wash with gray text; unread keep the plain surface.
     val readTitleColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
     val readBodyColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else Color.Unspecified
-    Box(Modifier.fillMaxWidth().background(if (swipeX == 0f) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)) {
-    if (swipeX != 0f) Icon(
-        ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkOutline else AppIcons.BookmarkFilled),
-        Tr.t(if (article.bookmarked) "Remove bookmark" else "Save article"),
-        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.align(if (swipeX > 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 24.dp),
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer { translationX = swipeX }
-            .pointerInput(article.id, article.bookmarked) {
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        swipeX = (swipeX + amount).coerceIn(-size.width.toFloat(), size.width.toFloat())
-                    },
-                    onDragEnd = {
-                        if (kotlin.math.abs(swipeX) >= swipeThreshold) onBookmark(!article.bookmarked)
-                        swipeX = 0f
-                    },
-                    onDragCancel = { swipeX = 0f },
+    // One action either way: swiping the row toggles its bookmark, then settles back.
+    val rowScope = rememberCoroutineScope()
+    val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState()
+    androidx.compose.material3.SwipeToDismissBox(
+        state = swipeState,
+        backgroundContent = {
+            val direction = swipeState.targetValue
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 20.dp),
+                contentAlignment = if (direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(
+                    ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
+                    if (article.bookmarked) "Remove bookmark" else "Bookmark article",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
-            .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)
-            .clickable { onOpen(article.id) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        },
+        onDismiss = { direction ->
+            if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                onBookmark(!article.bookmarked)
+                rowScope.launch { swipeState.reset() }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        if (!article.imageUrl.isNullOrBlank()) {
-            val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
-            val cacheTick by ArticleCache.revision.collectAsState()
-            val localThumb = remember(cacheTick, article.imageUrl) { ArticleCache.imageFile(article.imageUrl) }
-            ArticleArtwork(
-                article.imageUrl,
-                Modifier.size(width = 120.dp, height = 96.dp),
-                shape = RoundedCornerShape(12.dp),
-                widthPx = thumbPx,
-                heightPx = thumbPx,
-                localFile = localThumb,
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(article.title, style = MaterialTheme.typography.titleMedium, color = readTitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val whenText = if (article.publishedMs > 0) {
-                runCatching { SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(article.publishedMs)) }.getOrNull().orEmpty()
-            } else ""
-            Text(
-                listOf(source, whenText).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (article.summary.isNotBlank()) {
-                Text(article.summary, style = MaterialTheme.typography.bodySmall, color = readBodyColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+                .clickable { onOpen(article.id) }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!article.imageUrl.isNullOrBlank()) {
+                val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+                val cacheTick by ArticleCache.revision.collectAsState()
+                val localThumb = remember(cacheTick, article.imageUrl) { ArticleCache.imageFile(article.imageUrl) }
+                ArticleArtwork(
+                    article.imageUrl,
+                    Modifier.size(width = 120.dp, height = 96.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    widthPx = thumbPx,
+                    heightPx = thumbPx,
+                    localFile = localThumb,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(article.title, style = MaterialTheme.typography.titleMedium, color = readTitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val whenText = if (article.publishedMs > 0) {
+                    runCatching { SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(article.publishedMs)) }.getOrNull().orEmpty()
+                } else ""
+                Text(
+                    listOf(source, whenText).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (article.summary.isNotBlank()) {
+                    Text(article.summary, style = MaterialTheme.typography.bodySmall, color = readBodyColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            IconButton(onClick = { onBookmark(!article.bookmarked) }) {
+                Icon(
+                    ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
+                    if (article.bookmarked) "Remove bookmark" else "Bookmark article",
+                )
             }
         }
-    }
     }
 }
 

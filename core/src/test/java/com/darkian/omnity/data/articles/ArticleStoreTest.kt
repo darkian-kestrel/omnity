@@ -44,4 +44,24 @@ class ArticleStoreTest {
         ArticleStore.removeFeed(feed.id)
         assertTrue(ArticleStore.articles.value.isEmpty())
     }
+
+    @Test fun refreshReplacesAFeedsArticlesButKeepsBookmarkedOnes() {
+        ArticleStore.init(context)
+        val feed = ArticleFeed(id = ArticleIds.feed("https://example.org/rss"), url = "https://example.org/rss", title = "Example")
+        ArticleStore.addFeed(feed)
+        fun story(guid: String, publishedMs: Long) =
+            Article(id = ArticleIds.article(feed.id, guid), feedId = feed.id, guid = guid, title = guid, publishedMs = publishedMs)
+        val kept = story("kept", 3000L)
+        val stale = story("stale", 2000L)
+        val saved = story("saved", 1000L)
+        ArticleStore.upsertArticles(listOf(kept, stale, saved))
+        ArticleStore.setBookmarked(saved.id, true)
+
+        ArticleStore.removeStaleFeedArticles(feed.id, setOf(kept.id))
+
+        assertTrue(ArticleStore.article(kept.id) != null)
+        assertTrue(ArticleStore.article(stale.id) == null)
+        assertTrue(ArticleStore.article(saved.id) != null)
+        ArticleStore.removeFeed(feed.id)
+    }
 }
