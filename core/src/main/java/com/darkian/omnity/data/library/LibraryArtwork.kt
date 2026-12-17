@@ -54,6 +54,24 @@ object LibraryArtwork {
         }
     }
 
+    /** Keep already-downloaded bytes without issuing a second request for the same cover. */
+    fun keep(url: String, bytes: ByteArray) {
+        if (bytes.isEmpty() || bytes.size > MAX_IMAGE_BYTES) return
+        val destination = target(url) ?: return
+        if (destination.exists()) return
+        scope.launch(Dispatchers.IO) {
+            val tmp = File(destination.path + ".tmp")
+            try {
+                tmp.writeBytes(bytes)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(tmp.path, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || destination.exists()) return@launch
+                if (!tmp.renameTo(destination)) return@launch
+                trim()
+            } finally { tmp.delete() }
+        }
+    }
+
     fun local(url: String): String? = target(url)?.takeIf { it.isFile && it.length() > 0 }?.toURI()?.toString()
 
     private fun target(url: String): File? {
@@ -88,13 +106,17 @@ object LibraryArtwork {
             BitmapFactory.decodeFile(tmp.path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
             if (!tmp.renameTo(target)) return
-            val files = dir?.listFiles()?.filter { !it.name.endsWith(".tmp") }.orEmpty().sortedBy { it.lastModified() }
-            var bytes = files.sumOf { it.length() }
-            for (file in files) {
-                if (bytes <= MAX_BYTES) break
-                val size = file.length()
-                if (file.delete()) bytes -= size
-            }
+            trim()
         } finally { tmp.delete() }
+    }
+
+    private fun trim() {
+        val files = dir?.listFiles()?.filter { !it.name.endsWith(".tmp") }.orEmpty().sortedBy { it.lastModified() }
+        var bytes = files.sumOf { it.length() }
+        for (file in files) {
+            if (bytes <= MAX_BYTES) break
+            val size = file.length()
+            if (file.delete()) bytes -= size
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.darkian.omnity.data.local
 
 import android.content.Context
 import com.darkian.omnity.data.lyrics.Lyrics
+import com.darkian.omnity.data.model.Song
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -70,6 +71,20 @@ internal object LocalMetadataStore {
             entry.state == "identified" && entry.lyrics != null &&
                 (entry.durationMs <= 0 || durationMs <= 0 || kotlin.math.abs(entry.durationMs - durationMs) <= 5_000)
         }?.lyrics
+
+    /** Reuses durable fallback metadata on later scans when the audio format cannot hold it. */
+    @Synchronized fun apply(song: Song, durationMs: Long): Song {
+        val entry = entries[song.videoId]?.takeIf {
+            it.state == "identified" && (it.durationMs <= 0 || durationMs <= 0 || kotlin.math.abs(it.durationMs - durationMs) <= 5_000)
+        } ?: return song
+        val title = song.title.takeUnless(LocalIdentification::genericTitle) ?: entry.title ?: song.title
+        val artist = song.artist.takeIf(LocalIdentification::reliableArtist) ?: entry.artist ?: song.artist
+        val album = song.albumName?.takeIf(String::isNotBlank) ?: entry.album ?: song.albumName
+        val artwork = if (entry.artworkState == "available") entry.artworkUrl else null
+        val thumbnail = artwork?.let { com.darkian.omnity.data.library.LibraryArtwork.local(it) ?: it }
+            ?: song.thumbnailUrl
+        return song.copy(title = title, artist = artist, albumName = album, thumbnailUrl = thumbnail)
+    }
 
     private fun persist() {
         val destination = file ?: return

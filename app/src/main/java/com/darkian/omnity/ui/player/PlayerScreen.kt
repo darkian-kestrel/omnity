@@ -561,16 +561,19 @@ fun PlayerLayout(
         (state.lyrics as? LyricsState.Found)?.lyrics
     )
     val lyricsPosition: () -> Long = { position() + offsetMs }
+    var lyricAlignmentRevision by remember(current.videoId) { mutableLongStateOf(0L) }
     // For the lyrics clock: the intent to play (true through a buffer stall, so the
     // words coast rather than snapping back), and [seeks], which rises on each seek so
     // a jump is taken cleanly instead of being refused as a backward reading.
     val lyricsPlaying: () -> Boolean = { state.isPlaying || state.isBuffering }
-    val lyricsSeeks: () -> Long = seeks
+    // A manual alignment jumps only the lyric clock to the selected line.
+    val lyricsSeeks: () -> Long = { seeks() + lyricAlignmentRevision * 1_000_000_000L }
     // Tapping the line being sung shifts only the lyrics clock; playback is untouched.
     // The stored shift is lyricStart - playbackPosition, matching lyricsPosition's addition.
     val syncLine: (Long) -> Unit = { lineStart ->
         val shift = lineStart - position()
         AppSettings.setLyricsOffset(current.videoId, shift)
+        lyricAlignmentRevision++
         com.darkian.omnity.data.Pills.info(
             com.darkian.omnity.i18n.Tr.t("Lyrics aligned by %+.1f s. Double-tap a line to seek").format(shift / 1000f),
             context

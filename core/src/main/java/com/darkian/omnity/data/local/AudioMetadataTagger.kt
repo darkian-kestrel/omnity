@@ -4,12 +4,15 @@ import android.content.Context
 import android.net.Uri
 import com.darkian.omnity.data.lyrics.Lyrics
 import com.darkian.omnity.data.lyrics.LrcParser
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
+import org.jaudiotagger.tag.images.ArtworkFactory
 
 /** Fields to fill. Existing non-blank tags are never replaced. */
 internal data class AudioTagPatch(
@@ -17,6 +20,7 @@ internal data class AudioTagPatch(
     val artist: String? = null,
     val album: String? = null,
     val lyrics: Lyrics? = null,
+    val artwork: ByteArray? = null,
 )
 
 internal data class AudioTagSnapshot(
@@ -26,6 +30,7 @@ internal data class AudioTagSnapshot(
 
 internal sealed interface TagStageResult {
     data class Ready(val staged: StagedAudioTags) : TagStageResult
+    data object NoChange : TagStageResult
     data object UnsupportedFormat : TagStageResult
     data class Failed(val reason: String) : TagStageResult
 }
@@ -38,6 +43,7 @@ internal data class StagedAudioTags(
     val expectedArtist: String?,
     val expectedAlbum: String?,
     val expectedLyrics: String?,
+    val expectedArtwork: Boolean,
     val sourceDurationSeconds: Long,
     val sourceEncoding: String,
     val sourceSize: Long,
@@ -59,6 +65,29 @@ internal object AudioMetadataTagger {
     private val extensions = setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "m4p", "mp4", "wav", "wma", "aif", "aifc", "aiff", "dsf")
 
     fun supported(displayName: String): Boolean = displayName.substringAfterLast('.', "").lowercase() in extensions
+
+    /** Restore any document whose replacement was interrupted by process death. */
+    fun recover(context: Context) {
+        val dir = File(context.filesDir, "audio-tag-rollback")
+        dir.listFiles { file -> file.name.endsWith(".txn") }?.forEach { journal ->
+            val (uri, backupName, checksum) = DataInputStream(journal.inputStream()).use { input ->
+                Triple(Uri.parse(input.readUTF()), input.readUTF(), input.readUTF())
+            }
+            val backup = File(dir, backupName)
+            require(backup.parentFile == dir && backup.isFile && sha256(backup) == checksum) { "rollback copy is missing or invalid" }
+            val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("document is not writable")
+            output.use { stream -> backup.inputStream().use { it.copyTo(stream) }; stream.flush() }
+            val verification = File(context.cacheDir, "audio-tag-stage/recovery-${UUID.randomUUID()}.bin")
+            verification.parentFile?.mkdirs()
+            try {
+                val input = context.contentResolver.openInputStream(uri) ?: error("restored document cannot be read")
+                input.use { source -> verification.outputStream().use { source.copyTo(it) } }
+                require(sha256(verification) == checksum) { "restored document checksum did not match" }
+            } finally { verification.delete() }
+            journal.delete()
+            backup.delete()
+        }
+    }
 
     /** Reads existing tags before identification; the original file is only copied to a private temp file. */
     fun inspect(context: Context, uri: Uri, displayName: String, durationMs: Long): AudioTagSnapshot? {
@@ -93,7 +122,7 @@ internal object AudioMetadataTagger {
         val staged = File(dir, "${UUID.randomUUID()}.$extension")
         try {
             val source = context.contentResolver.openInputStream(uri)
-                ?: return TagStageResult.Failed("source could not be opened")
+                ?: run { staged.delete(); return TagStageResult.Failed("source could not be opened") }
             source.use { input -> staged.outputStream().use { output -> input.copyTo(output) } }
             val before = AudioFileIO.read(staged)
             val originalTag = before.getTag()
@@ -103,7 +132,12 @@ internal object AudioMetadataTagger {
             changed = fill(tag, FieldKey.ARTIST, patch.artist) || changed
             changed = fill(tag, FieldKey.ALBUM, patch.album) || changed
             patch.lyrics?.let { lyrics -> changed = fill(tag, FieldKey.LYRICS, renderLyrics(lyrics)) || changed }
-            if (!changed) return TagStageResult.Failed("no fields needed updating")
+            val artworkAdded = fillArtwork(tag, patch.artwork)
+            changed = artworkAdded || changed
+            if (!changed) {
+                staged.delete()
+                return TagStageResult.NoChange
+            }
             before.commit()
 
             val readBack = AudioFileIO.read(staged)
@@ -112,10 +146,12 @@ internal object AudioMetadataTagger {
             val wantedArtist = expected(originalTag, FieldKey.ARTIST, patch.artist)
             val wantedAlbum = expected(originalTag, FieldKey.ALBUM, patch.album)
             val wantedLyrics = expected(originalTag, FieldKey.LYRICS, patch.lyrics?.let(::renderLyrics))
+            val wantedArtwork = artworkAdded || runCatching { originalTag?.artworkList?.isNotEmpty() == true }.getOrDefault(false)
             if (!matches(checked, FieldKey.TITLE, wantedTitle) ||
                 !matches(checked, FieldKey.ARTIST, wantedArtist) ||
                 !matches(checked, FieldKey.ALBUM, wantedAlbum) ||
-                !matches(checked, FieldKey.LYRICS, wantedLyrics)
+                !matches(checked, FieldKey.LYRICS, wantedLyrics) ||
+                wantedArtwork != checked.artworkList?.isNotEmpty()
             ) return fail(staged, "staged tags failed validation")
 
             val originalHeader = before.getAudioHeader()
@@ -131,6 +167,7 @@ internal object AudioMetadataTagger {
                 expectedArtist = wantedArtist,
                 expectedAlbum = wantedAlbum,
                 expectedLyrics = wantedLyrics,
+                expectedArtwork = wantedArtwork,
                 sourceDurationSeconds = originalHeader.trackLength.toLong(),
                 sourceEncoding = originalHeader.encodingType,
                 sourceSize = staged.length(),
@@ -146,11 +183,13 @@ internal object AudioMetadataTagger {
         val audio = AudioFileIO.read(file)
         val tag = audio.getTag() ?: return false
         val header = audio.getAudioHeader()
+        val hasArtwork = runCatching { tag.artworkList?.isNotEmpty() == true }.getOrDefault(false)
         header.trackLength.toLong() == staged.sourceDurationSeconds && header.encodingType == staged.sourceEncoding &&
             matches(tag, FieldKey.TITLE, staged.expectedTitle) &&
             matches(tag, FieldKey.ARTIST, staged.expectedArtist) &&
             matches(tag, FieldKey.ALBUM, staged.expectedAlbum) &&
-            matches(tag, FieldKey.LYRICS, staged.expectedLyrics)
+            matches(tag, FieldKey.LYRICS, staged.expectedLyrics) &&
+            (!staged.expectedArtwork || hasArtwork)
     }.getOrDefault(false)
 
     /**
@@ -164,32 +203,49 @@ internal object AudioMetadataTagger {
             return TagCommitResult.Failed("staged audio changed after validation")
         }
         val backupDir = File(context.filesDir, "audio-tag-rollback").apply { mkdirs() }
-        val backup = File(backupDir, "${UUID.randomUUID()}.${staged.displayName.substringAfterLast('.', "bin")}")
+        val transactionId = UUID.randomUUID().toString()
+        val backup = File(backupDir, "$transactionId.${staged.displayName.substringAfterLast('.', "bin")}")
+        val journal = File(backupDir, "$transactionId.txn")
         val check = File(context.cacheDir, "audio-tag-stage/${UUID.randomUUID()}.${staged.displayName.substringAfterLast('.', "mp3")}")
+        var journaled = false
         try {
             val resolver = context.contentResolver
             val source = resolver.openInputStream(staged.originalUri)
                 ?: return TagCommitResult.Failed("original could not be backed up")
-            source.use { input -> backup.outputStream().use { output -> input.copyTo(output) } }
+            source.use { input ->
+                val backupStream = java.io.FileOutputStream(backup)
+                backupStream.use { output -> input.copyTo(output); output.fd.sync() }
+            }
+            val journalStream = java.io.FileOutputStream(journal)
+            DataOutputStream(journalStream).use { output ->
+                output.writeUTF(staged.originalUri.toString())
+                output.writeUTF(backup.name)
+                output.writeUTF(sha256(backup))
+                journalStream.fd.sync()
+            }
+            journaled = true
 
             val output = try {
                 resolver.openOutputStream(staged.originalUri, "wt")
             } catch (error: SecurityException) {
                 backup.delete()
+                journal.delete()
                 val sender = if (android.os.Build.VERSION.SDK_INT == 29 && error is android.app.RecoverableSecurityException) {
                     error.userAction.actionIntent.intentSender
                 } else null
                 return TagCommitResult.PermissionRequired(sender)
             } ?: run {
                 backup.delete()
+                journal.delete()
                 return TagCommitResult.Failed("storage provider refused the write")
             }
             output.use { stream -> staged.stagedFile.inputStream().use { it.copyTo(stream) }; stream.flush() }
 
             val written = resolver.openInputStream(staged.originalUri)
-                ?: return restore(resolver, staged.originalUri, backup, check, "written document could not be read back")
+                ?: return restore(resolver, staged.originalUri, backup, check, journal, "written document could not be read back")
             written.use { input -> check.outputStream().use { output -> input.copyTo(output) } }
-            if (!validate(check, staged)) return restore(resolver, staged.originalUri, backup, check, "written document failed validation")
+            if (!validate(check, staged)) return restore(resolver, staged.originalUri, backup, check, journal, "written document failed validation")
+            journal.delete()
             backup.delete()
             staged.stagedFile.delete()
             check.delete()
@@ -197,26 +253,30 @@ internal object AudioMetadataTagger {
         } catch (error: SecurityException) {
             // No bytes are written until authorization is granted by Android. If the provider
             // revoked it mid-write, restore while retaining the backup if restoration is denied.
-            if (backup.exists() && backup.length() > 0) return restore(
-                context.contentResolver, staged.originalUri, backup, check,
+            if (journaled && backup.exists() && backup.length() > 0) return restore(
+                context.contentResolver, staged.originalUri, backup, check, journal,
                 error.message ?: "write access was revoked",
             )
+            backup.delete()
+            journal.delete()
             val sender = if (android.os.Build.VERSION.SDK_INT == 29 && error is android.app.RecoverableSecurityException) {
                 error.userAction.actionIntent.intentSender
             } else null
             return TagCommitResult.PermissionRequired(sender)
         } catch (error: Exception) {
-            if (backup.exists() && backup.length() > 0) return restore(
-                context.contentResolver, staged.originalUri, backup, check,
+            if (journaled && backup.exists() && backup.length() > 0) return restore(
+                context.contentResolver, staged.originalUri, backup, check, journal,
                 error.message ?: error.javaClass.simpleName,
             )
+            backup.delete()
+            journal.delete()
             return TagCommitResult.Failed(error.message ?: error.javaClass.simpleName)
         } finally {
             check.delete()
         }
     }
 
-    private fun restore(resolver: android.content.ContentResolver, uri: Uri, backup: File, check: File, reason: String): TagCommitResult {
+    private fun restore(resolver: android.content.ContentResolver, uri: Uri, backup: File, check: File, journal: File, reason: String): TagCommitResult {
         return try {
             val output = resolver.openOutputStream(uri, "wt")
                 ?: return TagCommitResult.RollbackFailed(reason, backup)
@@ -225,6 +285,7 @@ internal object AudioMetadataTagger {
                 ?: return TagCommitResult.RollbackFailed(reason, backup)
             restored.use { input -> check.outputStream().use { output -> input.copyTo(output) } }
             if (sha256(check) != sha256(backup)) return TagCommitResult.RollbackFailed(reason, backup)
+            journal.delete()
             backup.delete()
             TagCommitResult.Failed(reason)
         } catch (error: Exception) {
@@ -239,6 +300,18 @@ internal object AudioMetadataTagger {
         val current = runCatching { tag.getFirst(key) }.getOrNull()?.trim().orEmpty()
         if (current.isNotEmpty()) return false
         tag.setField(key, incoming)
+        return true
+    }
+
+    private fun fillArtwork(tag: Tag, value: ByteArray?): Boolean {
+        if (value == null || value.isEmpty()) return false
+        if (runCatching { tag.artworkList?.isNotEmpty() == true }.getOrDefault(false)) return false
+        val mime = when {
+            value.size >= 8 && value.take(8).toByteArray().contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) -> "image/png"
+            value.size >= 3 && value[0] == 0xff.toByte() && value[1] == 0xd8.toByte() && value[2] == 0xff.toByte() -> "image/jpeg"
+            else -> return false
+        }
+        tag.setField(FieldKey.COVER_ART, ArtworkFactory.getInstance().createArtwork(value.inputStream(), mime))
         return true
     }
 

@@ -136,14 +136,14 @@ object LocalMusic {
                 val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) rawFolder else rawFolder.substringBeforeLast('/') + "/"
                 val artist = c.getString(2)?.takeUnless { it == "<unknown>" } ?: "Unknown artist"
                 out += Track(
-                    song = Song(
+                    song = LocalMetadataStore.apply(Song(
                         videoId = "$PREFIX$id",
                         title = c.getString(1).orEmpty(),
                         artist = artist,
                         thumbnailUrl = ContentUris.withAppendedId(ALBUM_ART, c.getLong(4)).toString(),
                         durationText = formatDuration(duration),
                         albumName = c.getString(3),
-                    ),
+                    ), duration),
                     folder = folder,
                     mimeType = c.getString(6),
                     durationMs = duration,

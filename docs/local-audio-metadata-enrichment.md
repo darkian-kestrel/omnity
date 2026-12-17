@@ -88,23 +88,38 @@
   folder selection now offers a clear read-only vs tag-writing choice and checks the persisted
   grant before writing. Successful replacement is read back and validated before the record is
   marked tagged; failures retain a specific status. The original filename is unchanged.
-- Current writer limitation: replacement writes through the provider's output stream and restores
-  a private backup on detected failure. It is not an atomic rename, which some document providers
-  do not support. A process death during the stream write can leave the original incomplete until
-  a future recovery step; treat the current implementation as rollback-protected, not fully
-  crash-atomic.
-- Retrieved lyrics and artwork are **not embedded**. LRCLIB warns that lyrics may be copyrighted
-  and does not grant a blanket embedding license; Apple limits returned art to promotional use,
-  and CAA art remains subject to each owner's rights. Lyrics persist in app-private storage and
-  existing artwork behavior is reused for display. A provider with suitable reuse rights is
-  required before embedding either kind of content.
-- Artwork from Apple Search is deliberately excluded from file tagging. CAA images also do not
-  carry a blanket permission to redistribute/embed them; a source with clear rights for this
-  use must be chosen before artwork can be written into audio files.
+- Writer limitation: replacement writes through the provider's output stream, which is not an
+  atomic rename. A synced transaction journal restores the private backup on the next startup if
+  the provider still grants write access; if it does not, the backup and journal remain for
+  recovery and the file is not marked successfully tagged.
+- Retrieved lyrics and matched artwork are embedded for the user's personal local library when
+  the format supports them. Omnity does not redistribute the resulting audio files. LRCLIB,
+  Apple, and Cover Art Archive terms still apply to use of their returned content; this personal
+  library behavior is not a claim that those providers grant redistribution rights.
 - Local Gradle verification was stopped at the user's request to avoid installing the missing
   SDK components. Earlier attempts did not reach Kotlin compilation: the pinned NDK was
   incomplete, SDK platform 37 was missing, and platform 36 is insufficient because an existing
   dependency requires API 37. CI should run the new tests and compile targets.
+
+## Current implementation status
+
+- `LocalMetadataEnricher` reads embedded fields before searching, combines them with filename
+  hypotheses, and accepts only validated MusicBrainz/Apple candidates. The on-play worker keeps
+  playback independent, retrieves missing lyrics and artwork independently, deduplicates jobs,
+  and persists provider status, confidence, metadata, lyrics, and artwork URLs in app-private data.
+- Local library rescans overlay durable fallback title, artist, album, and artwork URL when file
+  tags are missing or the format cannot be tagged. The file's original name is unchanged.
+- `AudioMetadataTagger` writes missing canonical text tags, lyrics, and artwork to a staged copy, validates tags and
+  audio properties, and retains a synced rollback copy plus a transaction journal until the
+  replacement is verified. Startup restores a document left mid-write after process death.
+  MediaStore and SAF continue to require their respective user-granted write access.
+- Lyric lines are selectable for manual synchronization. A tap persists the selected line's
+  constant offset per stable local recording ID and resets the existing lyric clock immediately;
+  audio playback is unchanged. The existing reset action removes the manual offset.
+- Retrieved lyrics and artwork are also retained in Omnity's persistent application stores as
+  fallbacks. Successful file writes embed them for the user's personal local library; no sharing
+  or redistribution of the modified files is part of this feature.
+- Local compilation was not run, at the user's request.
 
 ## Licensing and platform references
 
@@ -113,10 +128,10 @@
   [API FAQ](https://musicbrainz.org/doc/MusicBrainz_API/FAQ) describes the service as free for
   non-commercial use.
 - [Apple Search API terms](https://performance-partners.apple.com/search-api) limit promotional
-  assets such as artwork to promoting Apple content; the implementation does not embed Apple art.
+  assets such as artwork to promoting Apple content; this feature is intended for personal local
+  library use, not redistribution.
 - [LRCLIB terms](https://lrclib.net/terms) say returned lyrics may be third-party content,
-  inaccurate, incomplete or protected by copyright; the implementation retains lyrics in app
-  storage but does not write them into audio files.
+  inaccurate, incomplete or protected by copyright; users remain responsible for applicable rights.
 - [Cover Art Archive guidance](https://musicbrainz.org/doc/Cover_Art) notes that artwork can
   remain subject to copyright and other legal restrictions; presence in CAA is not blanket
   permission to embed or redistribute it.

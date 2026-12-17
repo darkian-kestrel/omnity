@@ -6,8 +6,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.darkian.omnity.data.DebugLog
 import com.darkian.omnity.data.SavedFile
+import com.darkian.omnity.data.Http
 import com.darkian.omnity.data.covers.AlbumCovers
 import com.darkian.omnity.data.library.LibraryArtwork
+import com.darkian.omnity.data.lyrics.Lyrics
 import com.darkian.omnity.data.lyrics.LyricsRepository
 import com.darkian.omnity.data.lyrics.TrackNameCleaner
 import com.darkian.omnity.data.metadata.RecordingMetadataProviders
@@ -31,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import okhttp3.Request
 
 /** Whether a local file's tags can be trusted to name a recording, for [LocalMetadataEnricher]. */
 internal object LocalIdentification {
@@ -146,8 +149,9 @@ internal object LocalIdentification {
  * Fills a local song's missing lyrics and artwork from the catalogues Omnity already uses,
  * without ever standing in playback's way: triggered as a song starts, runs beside it, and
  * persists what it finds through the existing stores ([LyricsRepository] keeps settled lyrics
- * to its disk cache; [AlbumCovers] keeps its answers, firm "none"s included; the picture is
- * copied into [LibraryArtwork]'s durable store). Identification is by tags only — a file whose
+ * to its disk cache; [AlbumCovers] keeps its answers, firm "none"s included, and the matching
+ * artwork URLs to the durable local metadata record). Identification is validated before a
+ * result is applied, and files with generic names are rejected when tags are insufficient.
  * name is all we have ("Audio1234", "Track 01", …) is skipped rather than risking another
  * recording's words or sleeve. Duplicate work for one recording is suppressed in flight, and
  * a field that came back empty is not asked about again for days.
@@ -175,6 +179,7 @@ object LocalMetadataEnricher {
     private val emptyAt = ConcurrentHashMap<String, Long>()
     private var savedFile: SavedFile? = null
     private var saveJob: Job? = null
+    @Volatile private var recoveryJob: Job? = null
     @Volatile private var connectivity: ConnectivityManager? = null
     @Volatile private var appContext: Context? = null
 
@@ -186,6 +191,7 @@ object LocalMetadataEnricher {
         val app = context.applicationContext
         appContext = app
         LocalMetadataStore.init(app)
+        recoveryJob = scope.launch(Dispatchers.IO) { AudioMetadataTagger.recover(app) }
         connectivity = app.getSystemService(ConnectivityManager::class.java)
         val file = SavedFile(File(app.filesDir, "local-enrichment.json"), TAG)
         savedFile = file
@@ -237,10 +243,15 @@ object LocalMetadataEnricher {
      */
     fun enrich(song: Song, durationMs: Long) {
         if (!LocalMusic.isLocal(song.videoId)) return
-        if (durationMs <= 0) return
         if (!running.add(song.videoId)) return
         scope.launch {
             try {
+                val recovery = recoveryJob
+                recovery?.join()
+                if (recovery?.isCancelled == true) {
+                    DebugLog.w(TAG, "Tag recovery is incomplete; skipping enrichment for ${song.videoId}")
+                    return@launch
+                }
                 run(song, durationMs)
             } catch (error: Exception) {
                 DebugLog.w(TAG, "Enrichment failed for ${song.videoId}: ${error.message}")
@@ -269,7 +280,13 @@ object LocalMetadataEnricher {
         }
         val fingerprint = listOf(filename, durationMs, inspectedSong.title, inspectedSong.artist, inspectedSong.albumName.orEmpty()).joinToString("|")
         val stored = LocalMetadataStore.get(song.videoId, fingerprint) ?: LocalMetadataStore.get(song.videoId)
-            ?.takeIf { entry -> entry.taggingState == "tagged" && (entry.durationMs <= 0 || kotlin.math.abs(entry.durationMs - durationMs) <= 5_000) }
+            ?.takeIf { entry ->
+                (entry.taggingState == "tagged" || (
+                    entry.state == "identified" && entry.title.equals(inspectedSong.title, ignoreCase = true) &&
+                        entry.artist.equals(inspectedSong.artist, ignoreCase = true) &&
+                        (entry.album.isNullOrBlank() || entry.album.equals(inspectedSong.albumName, ignoreCase = true))
+                    )) && (entry.durationMs <= 0 || kotlin.math.abs(entry.durationMs - durationMs) <= 5_000)
+            }
         val storedMetadata = stored?.takeIf { it.state == "identified" && it.title != null && it.artist != null }
             ?.let { record -> TrackMetadata(
                 recordingId = record.recordingId.orEmpty(), title = record.title!!, credits = record.artist!!,
@@ -369,7 +386,6 @@ object LocalMetadataEnricher {
                 // AlbumCovers itself leaves a file with real embedded art alone.
                 val cover = runCatching { AlbumCovers.coverFor(cleaned, durationMs) }.getOrNull()
                 foundArtwork = cover
-                if (cover != null) LibraryArtwork.keep(listOf(cover), opened = true)
                 val artworkState = when {
                     cover != null -> "available"
                     AlbumCovers.answered(cleaned) -> "not_found"
@@ -384,14 +400,34 @@ object LocalMetadataEnricher {
             }
             jobs.awaitAll()
         }
+        // Stage the independently retrieved fields from the untouched original. Existing valid
+        // embedded content is preserved, and all newly written values are validated together.
+        if (foundLyrics || foundArtwork != null) {
+            val enrichedLyrics = if (foundLyrics) LocalMetadataStore.get(song.videoId)?.lyrics else embeddedLyrics
+            val enrichedArtwork = foundArtwork?.let(::downloadArtwork)
+            if (foundArtwork != null && enrichedArtwork != null) LibraryArtwork.keep(foundArtwork!!, enrichedArtwork)
+            stageTags(
+                song, filename, title, artist, album, fingerprint,
+                lyrics = enrichedLyrics,
+                artwork = enrichedArtwork,
+                allowRestage = true,
+            )
+        }
         // Also refresh canonical tags that were recovered without a lyrics/artwork hit.
         _updated.value = song.videoId to System.currentTimeMillis()
     }
 
     private suspend fun stageTags(
         song: Song, filename: String, title: String, artist: String, album: String?, fingerprint: String,
+        lyrics: Lyrics? = null, artwork: ByteArray? = null, allowRestage: Boolean = false,
     ) {
-        if (LocalMetadataStore.get(song.videoId)?.taggingState == "tagged" || stagedTagWrites.containsKey(song.videoId)) return
+        if (LocalMetadataStore.get(song.videoId)?.taggingState == "tagged") return
+        if (stagedTagWrites.containsKey(song.videoId)) {
+            if (!allowRestage) return
+            stagedTagWrites.remove(song.videoId)?.stagedFile?.delete()
+            safeToWrite.remove(song.videoId)
+            _tagWriteRequests.value = _tagWriteRequests.value.filterNot { it.videoId == song.videoId }
+        }
         val context = appContext ?: return
         if (!AudioMetadataTagger.supported(filename)) {
             LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "unsupported_format", taggingDetail = filename.substringAfterLast('.', "unknown")) }
@@ -399,16 +435,40 @@ object LocalMetadataEnricher {
         }
         val uri = runCatching { LocalMusic.contentUri(song.videoId) }.getOrNull() ?: return
         when (val result = AudioMetadataTagger.stage(
-            context, uri, filename, AudioTagPatch(title = title, artist = artist, album = album),
+            context, uri, filename,
+            AudioTagPatch(title = title, artist = artist, album = album, lyrics = lyrics, artwork = artwork),
         )) {
             is TagStageResult.Ready -> {
                 stagedTagWrites[song.videoId] = result.staged
                 LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "staged", taggingDetail = null) }
             }
+            TagStageResult.NoChange -> LocalMetadataStore.update(song.videoId, fingerprint) {
+                it.copy(taggingState = "no_change", taggingDetail = null)
+            }
             TagStageResult.UnsupportedFormat -> LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "unsupported_format") }
             is TagStageResult.Failed -> LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "write_failed", taggingDetail = result.reason) }
         }
     }
+
+    /** Fetch a validated candidate cover once for embedding and the persistent artwork store. */
+    private fun downloadArtwork(url: String): ByteArray? = runCatching {
+        Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body ?: return null
+            if (body.contentLength() > MAX_EMBEDDED_ARTWORK_BYTES) return null
+            body.byteStream().use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_EMBEDDED_ARTWORK_BYTES) return null
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray().takeIf { it.isNotEmpty() }
+            }
+        }
+    }.getOrNull()
 
     /** Called when the player changes items; a staged copy is offered only after its source stops playing. */
     fun onPlaybackTransition(currentVideoId: String?) {
@@ -451,14 +511,27 @@ object LocalMetadataEnricher {
                         if (it.videoId == videoId) it.copy(intentSender = result.action) else it
                     }
                 }
-                is TagCommitResult.Failed -> LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
-                    it.copy(taggingState = "write_failed", taggingDetail = result.reason)
+                is TagCommitResult.Failed -> {
+                    discardStagedWrite(videoId, staged)
+                    LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                        it.copy(taggingState = "write_failed", taggingDetail = result.reason)
+                    }
                 }
-                is TagCommitResult.RollbackFailed -> LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
-                    it.copy(taggingState = "rollback_failed", taggingDetail = "${result.reason}; backup: ${result.backupFile.name}")
+                is TagCommitResult.RollbackFailed -> {
+                    discardStagedWrite(videoId, staged)
+                    LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                        it.copy(taggingState = "rollback_failed", taggingDetail = "${result.reason}; backup: ${result.backupFile.name}")
+                    }
                 }
             }
         }
+    }
+
+    private fun discardStagedWrite(videoId: String, staged: StagedAudioTags) {
+        stagedTagWrites.remove(videoId)
+        staged.stagedFile.delete()
+        safeToWrite.remove(videoId)
+        _tagWriteRequests.value = _tagWriteRequests.value.filterNot { it.videoId == videoId }
     }
 
     private fun displayName(song: Song): String? = runCatching {
@@ -473,4 +546,5 @@ object LocalMetadataEnricher {
     private const val PROVIDER_RETRY_MS = 60L * 60 * 1000
     private const val AMBIGUOUS_RETRY_MS = 7L * 24 * 60 * 60 * 1000
     private const val MISS_RETRY_MS = 14L * 24 * 60 * 60 * 1000
+    private const val MAX_EMBEDDED_ARTWORK_BYTES = 15L * 1024 * 1024
 }

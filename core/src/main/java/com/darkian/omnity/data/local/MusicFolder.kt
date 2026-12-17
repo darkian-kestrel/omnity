@@ -209,14 +209,14 @@ object MusicFolder {
     }
 
     internal fun trackOf(context: Context, f: Found, t: Tags): LocalMusic.Track = LocalMusic.Track(
-        song = Song(
+        song = LocalMetadataStore.apply(Song(
             videoId = idOf(f.uri),
             title = t.title?.takeIf { it.isNotBlank() } ?: f.name.substringBeforeLast('.'),
             artist = t.artist?.takeIf { it.isNotBlank() } ?: "Unknown artist",
             thumbnailUrl = if (t.art) Uri.fromFile(artFile(context, f.uri.toString())).toString() else null,
             durationText = com.darkian.omnity.data.model.durationTextOf(t.durationMs),
             albumName = t.album?.takeIf { it.isNotBlank() },
-        ),
+        ), t.durationMs),
         folder = f.folder,
         mimeType = f.mimeType,
         durationMs = t.durationMs,

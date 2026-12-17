@@ -1,0 +1,3 @@
+• Local music fills missing titles, artists, albums, lyrics, and artwork in the background.
+• Verified metadata is saved into supported audio files; manual lyric alignment now applies immediately and persists.
+• Streamlined first-run welcome by removing the community invitation page.
