@@ -26,7 +26,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Dimension
 import com.darkian.omnity.ui.theme.AppIcons
 import com.darkian.omnity.ui.theme.Icon
 import kotlinx.coroutines.delay
@@ -76,10 +75,13 @@ fun ArticleArtwork(
     val model = remember(url, attempt, widthPx, heightPx, localFile) {
         if (url.isNullOrBlank() && localFile == null) null else ImageRequest.Builder(context)
             .data(localFile ?: url)
-            .size(
-                if (widthPx > 0) Dimension(widthPx) else Dimension.Original,
-                if (heightPx > 0) Dimension(heightPx) else Dimension.Original,
-            )
+            .apply {
+                // Decode-bounded like the rest of the app sizes requests. A bound given
+                // for one dimension alone bounds both; Coil fits the picture inside.
+                if (widthPx > 0 || heightPx > 0) {
+                    size(if (widthPx > 0) widthPx else heightPx, if (heightPx > 0) heightPx else widthPx)
+                }
+            }
             .memoryCacheKey("$url#retry$attempt")
             .crossfade(200)
             .build()
