@@ -12,7 +12,8 @@ import java.util.UUID
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
-import org.jaudiotagger.tag.images.ArtworkFactory
+import org.jaudiotagger.tag.images.AndroidArtwork
+import org.jaudiotagger.tag.reference.PictureTypes
 
 /** Fields to fill. Existing non-blank tags are never replaced. */
 internal data class AudioTagPatch(
@@ -311,7 +312,14 @@ internal object AudioMetadataTagger {
             value.size >= 3 && value[0] == 0xff.toByte() && value[1] == 0xd8.toByte() && value[2] == 0xff.toByte() -> "image/jpeg"
             else -> return false
         }
-        tag.setField(FieldKey.COVER_ART, ArtworkFactory.getInstance().createArtwork(value.inputStream(), mime))
+        val artwork = AndroidArtwork().apply {
+            binaryData = value
+            mimeType = mime
+            description = ""
+            pictureType = PictureTypes.DEFAULT_ID
+        }
+        if (!artwork.setImageFromData()) return false
+        tag.setField(FieldKey.COVER_ART, artwork)
         return true
     }
 
