@@ -73,6 +73,7 @@ class PlayerSwipeDownTest {
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         AppSettings.init(context)
+        AppSettings.setLyricsOffset(song.videoId, 0)
         LibraryStore.init(context)
         PlayerMorph.playerCover = null
         PlayerMorph.lastPlayerCover = null
@@ -458,17 +459,31 @@ class PlayerSwipeDownTest {
         assertEquals(1, closes)
     }
 
-    @Test fun aTapOnALyricLineStillSeeksAndALongPressStillPicksIt() {
+    @Test fun aTapOnATimedLyricAlignsWithoutSeekingAndALongPressStillPicksIt() {
         show()
         toLyrics()
         touch.tap(requireNotNull(lineBounds(24)).center)
         compose.mainClock.advanceTimeBy(600)
-        assertEquals(listOf(1_000L + 24 * 4_000L), seeks)
+        assertEquals(5_000L, AppSettings.lyrics.value.offsets[song.videoId])
+        assertEquals(emptyList<Long>(), seeks)
+        assertEquals(92_000L, playAt)
         touch.longPress(requireNotNull(lineBounds(25)).center)
         compose.mainClock.advanceTimeBy(600)
         org.junit.Assert.assertTrue(compose.onAllNodesWithText("1 line selected").fetchSemanticsNodes().isNotEmpty())
-        assertEquals(1, seeks.size)
+        assertEquals(emptyList<Long>(), seeks)
         assertEquals(0, closes)
+    }
+
+    @Test fun doubleTapOnATimedLyricStillSeeks() {
+        show()
+        toLyrics()
+        val at = requireNotNull(lineBounds(24)).center
+        touch.tap(at)
+        touch.tap(at)
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(listOf(1_000L + 24 * 4_000L), seeks)
+        assertEquals(null, AppSettings.lyrics.value.offsets[song.videoId])
+        assertEquals(92_000L, playAt)
     }
 
     @Test fun theControlsASwipeUpPutAwayComeBackWithATap() {
