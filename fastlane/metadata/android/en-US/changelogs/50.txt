@@ -1,0 +1,4 @@
+• Articles are easier to read: larger thumbnails, pictures that load reliably, working links, and read articles shown in gray.
+• Read articles are kept offline with their pictures.
+• Local songs gain missing lyrics and album artwork while they play.
+• Music and article caches stay within their limits, keeping the newest.
