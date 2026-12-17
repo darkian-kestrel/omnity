@@ -975,7 +975,7 @@ data class LibrarySettings(
     /** [localTree]'s name, as the picker showed it. */
     val localTreeName: String? = null,
     val filterNonMusic: Boolean = true,
-    val songCacheMb: Int = 512,
+    val songCacheMb: Int = 256,
     val downloadQuality: AudioQuality = AudioQuality.MAX,
     val downloadWifiOnly: Boolean = true,
     val smartDownloads: Boolean = false,

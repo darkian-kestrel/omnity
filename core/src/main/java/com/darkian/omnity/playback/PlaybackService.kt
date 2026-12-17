@@ -1638,6 +1638,15 @@ class PlaybackService : MediaLibraryService() {
             // A video picked to play as a video (a Home video card): onto its picture as it starts.
             PlaybackRequests.takeStartAsVideo(mediaItem?.mediaId)?.let { id -> scope.launch { switchVideo(id, true) } }
             refreshArtistCredit(mediaItem)
+            // This play re-ages the song's cache entries and shields them while it
+            // sounds; the eviction pass runs off the callback thread behind it.
+            AudioCache.markPlaying(mediaItem?.mediaId)
+            mediaItem?.mediaId?.let { id ->
+                scope.launch(Dispatchers.IO) {
+                    AudioCache.touch(applicationContext, id)
+                    AudioCache.enforceLimit(applicationContext)
+                }
+            }
             // The same song put onto its better stream: the swap that did it is
             // still running, waiting to bring the volume back up. A new upgrade
             // check here used to cancel it and leave every song after silent.
