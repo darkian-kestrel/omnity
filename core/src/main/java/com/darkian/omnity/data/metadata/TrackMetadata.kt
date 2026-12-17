@@ -30,57 +30,134 @@ data class TrackMetadata(
     val album: String?,
     val releaseDate: String?,
     val durationMs: Long,
+    val provider: String = "musicbrainz",
 )
 
-object TrackMetadataRepository {
-    private val cache = object : LinkedHashMap<String, TrackMetadata?>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TrackMetadata?>?) = size > 200
+data class RecordingSearchQuery(
+    val title: String,
+    val artist: String? = null,
+    val album: String? = null,
+    val durationMs: Long = 0,
+)
+
+/** Provider boundary for normalized recording candidates; providers never choose a match. */
+interface RecordingMetadataProvider {
+    val id: String
+    suspend fun search(query: RecordingSearchQuery): List<TrackMetadata>
+}
+
+object MusicBrainzRecordingProvider : RecordingMetadataProvider {
+    override val id = "musicbrainz"
+    override suspend fun search(query: RecordingSearchQuery) = TrackMetadataRepository.search(query)
+}
+
+/** Apple is supplementary catalog evidence only; its artwork is deliberately not returned here. */
+object AppleRecordingProvider : RecordingMetadataProvider {
+    override val id = "apple-search"
+    override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> {
+        val artist = query.artist?.takeIf(String::isNotBlank) ?: return emptyList()
+        if (query.durationMs <= 0) return emptyList()
+        val song = Song("local-identification", query.title, artist, null, albumName = query.album)
+        val result = AppleTrackMetadataRepository.lookup(song, query.durationMs) ?: return emptyList()
+        return listOf(TrackMetadata(
+            recordingId = "apple:${result.id}", title = query.title, credits = result.artist,
+            isrcs = emptyList(), album = result.album, releaseDate = result.releaseDate,
+            durationMs = query.durationMs, provider = id,
+        ))
     }
+}
+
+object RecordingMetadataProviders {
+    /** Public, non-paid providers with distinct matching evidence; artwork licensing is handled separately. */
+    val all: List<RecordingMetadataProvider> = listOf(MusicBrainzRecordingProvider, AppleRecordingProvider)
+}
+
+object TrackMetadataRepository {
     private val lock = Mutex()
     private val headers get() = mapOf("User-Agent" to "Omnity/${BuildConfig.VERSION_NAME} (https://github.com/2kDarki/Omnity)")
 
-    suspend fun lookup(song: Song, durationMs: Long): TrackMetadata? = lock.withLock {
-        if (durationMs <= 0 || song.artist.isBlank() || song.title.isBlank()) return@withLock null
-        val key = "${song.videoId}|${song.title}|${song.artist}|${song.albumName}|$durationMs"
-        if (cache.containsKey(key)) return@withLock cache[key]
-        val query = "recording:\"${escape(song.title)}\" AND artist:\"${escape(song.artist)}\""
+    suspend fun lookup(song: Song, durationMs: Long): TrackMetadata? {
+        val candidates = search(RecordingSearchQuery(
+            title = song.title,
+            artist = song.artist.takeIf { it.isNotBlank() && !it.equals("Unknown artist", true) },
+            album = song.albumName?.takeIf(String::isNotBlank),
+            durationMs = durationMs,
+        ))
+        return candidates.singleOrNull()
+    }
+
+    suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> = lock.withLock {
+        if (query.title.isBlank()) return@withLock emptyList()
+        val key = "${query.title}|${query.artist}|${query.album}|${query.durationMs}"
+        val cached = candidateCache[key]
+        if (cached != null) return@withLock cached
+        val expression = buildString {
+            append("recording:\"").append(escape(query.title)).append('\"')
+            query.artist?.takeIf(String::isNotBlank)?.let { append(" AND artist:\"").append(escape(it)).append('\"') }
+            query.album?.takeIf(String::isNotBlank)?.let { append(" AND release:\"").append(escape(it)).append('\"') }
+        }
         val url = "https://musicbrainz.org/ws/2/recording/".toHttpUrl().newBuilder()
-            .addQueryParameter("query", query).addQueryParameter("fmt", "json")
+            .addQueryParameter("query", expression).addQueryParameter("fmt", "json")
             .addQueryParameter("limit", "10").build()
         val response = MusicBrainzRequests.politely { LosslessHttp.text(url.toString(), headers) }
-        val match = select(Json.parseToJsonElement(response).jsonObject, song, durationMs)
-        cache[key] = match
-        match
+        val candidates = candidates(Json.parseToJsonElement(response).jsonObject, query)
+        candidateCache[key] = candidates
+        candidates
+    }
+
+    private val candidateCache = object : LinkedHashMap<String, List<TrackMetadata>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<TrackMetadata>>?) = size > 200
     }
 
     /** Reject ambiguity, different versions and duration/artist mismatches rather than invent credits. */
     internal fun select(response: JsonObject, song: Song, durationMs: Long): TrackMetadata? {
-        if (durationMs <= 0) return null
-        val wantedArtists = song.artist.split(Regex("[,;&]| feat\\. | ft\\. | & ", RegexOption.IGNORE_CASE))
-            .map(::normal).filter(String::isNotEmpty)
-        val matches = (response["recordings"] as? JsonArray).orEmpty().mapNotNull { item ->
+        return candidates(response, RecordingSearchQuery(song.title, song.artist, song.albumName, durationMs)).singleOrNull()
+    }
+
+    internal fun candidates(response: JsonObject, query: RecordingSearchQuery): List<TrackMetadata> {
+        val wantedArtists = query.artist?.split(Regex("[,;&]| feat\\. | ft\\. | & ", RegexOption.IGNORE_CASE))
+            .orEmpty().map(::normal).filter(String::isNotEmpty)
+        return (response["recordings"] as? JsonArray).orEmpty().mapNotNull { item ->
             val rec = item as? JsonObject ?: return@mapNotNull null
             val title = rec.text("title") ?: return@mapNotNull null
             val length = rec["length"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
-            if (normal(title) != normal(song.title) || kotlin.math.abs(length - durationMs) > 3_000) return@mapNotNull null
+            if (similarity(title, query.title) < 0.75) return@mapNotNull null
+            if (query.durationMs > 0 && kotlin.math.abs(length - query.durationMs) > 5_000) return@mapNotNull null
             val artists = (rec["artist-credit"] as? JsonArray).orEmpty().mapNotNull { a ->
                 (a as? JsonObject)?.let { it.text("name") ?: (it["artist"] as? JsonObject)?.text("name") }
             }
-            if (wantedArtists.isEmpty() || wantedArtists.none { it in artists.map(::normal) }) return@mapNotNull null
+            if (wantedArtists.isNotEmpty() && wantedArtists.any { wanted -> artists.none { similarity(it, wanted) >= 0.82 } }) return@mapNotNull null
             val releases = (rec["releases"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            val album = releases.firstOrNull { normal(it.text("title").orEmpty()) == normal(song.albumName.orEmpty()) }
-                ?: if (!song.albumName.isNullOrBlank()) return@mapNotNull null else releases.firstOrNull()
+            val album = releases.firstOrNull { similarity(it.text("title").orEmpty(), query.album.orEmpty()) >= 0.82 }
+                ?: if (!query.album.isNullOrBlank()) return@mapNotNull null else releases.firstOrNull()
             val id = rec.text("id")?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) } ?: return@mapNotNull null
             TrackMetadata(id, title, artists.joinToString(", "),
                 (rec["isrcs"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
                     .filter { it.matches(Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}")) }.distinct(),
                 album?.text("title"), album?.text("date") ?: rec.text("first-release-date"), length)
         }.distinctBy { it.recordingId }
-        return matches.singleOrNull()
     }
 
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun escape(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
     private fun normal(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N}]"), "")
+
+    private fun similarity(a: String, b: String): Double {
+        val left = normal(a)
+        val right = normal(b)
+        if (left.isEmpty() || right.isEmpty()) return 0.0
+        if (left == right) return 1.0
+        val previous = IntArray(right.length + 1) { it }
+        for (i in left.indices) {
+            var diagonal = previous[0]
+            previous[0] = i + 1
+            for (j in right.indices) {
+                val old = previous[j + 1]
+                previous[j + 1] = minOf(previous[j + 1] + 1, previous[j] + 1, diagonal + if (left[i] == right[j]) 0 else 1)
+                diagonal = old
+            }
+        }
+        return 1.0 - previous[right.length].toDouble() / maxOf(left.length, right.length)
+    }
 }

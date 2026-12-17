@@ -32,6 +32,13 @@ conditional 320 kbps rendition selection follow
 [BitChord's JioSaavnService](https://github.com/kushagrasinghx/BitChord/blob/main/app/src/main/java/com/music/bitchord/data/jiosaavn/JioSaavnService.kt)
 (GPLv3). Omnity adds conservative catalog matching and byte/size verification.
 
+Local audio tag editing uses the Android-compatible Jaudiotagger fork
+([Adonai/jaudiotagger-android](https://github.com/Adonai/jaudiotagger-android),
+version 2.3.15), distributed under the GNU Lesser General Public License 2.1.
+The library is dynamically linked as an Android dependency; its license text and
+corresponding source are available from the linked project. Omnity's integration
+is in `core/src/main/java/com/darkian/omnity/data/local/AudioMetadataTagger.kt`.
+
 The Innertube client, response parser and YouTube stream resolver under
 `data/innertube/` are adapted from
 [BitChord](https://github.com/kushagrasinghx/BitChord), used under its

@@ -1634,6 +1634,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            com.darkian.omnity.data.local.LocalMetadataEnricher.onPlaybackTransition(mediaItem?.mediaId)
             nowPlayingId = mediaItem?.mediaId
             if (mediaItem?.mediaId != videoModeSongId) videoModeSongId = null
             // A video picked to play as a video (a Home video card): onto its picture as it starts.
@@ -2140,13 +2141,22 @@ class PlaybackService : MediaLibraryService() {
                 val index = (0 until player.mediaItemCount)
                     .firstOrNull { player.getMediaItemAt(it).mediaId == id } ?: return@collect
                 val item = player.getMediaItemAt(index)
-                val cover = com.darkian.omnity.data.covers.AlbumCovers.cached(item.toSong()) ?: return@collect
-                val uri = cover.artworkAt(com.darkian.omnity.data.model.NOTIFICATION_ART_PX)
-                    ?.let(android.net.Uri::parse) ?: return@collect
-                if (item.mediaMetadata.artworkUri == uri) return@collect
-                val patched = item.buildUpon().setMediaMetadata(
-                    item.mediaMetadata.buildUpon().setArtworkUri(uri).build(),
-                ).build()
+                val record = com.darkian.omnity.data.local.LocalMetadataStore.get(id)
+                val cover = com.darkian.omnity.data.covers.AlbumCovers.cached(item.toSong()) ?: record?.artworkUrl
+                    ?.artworkAt(com.darkian.omnity.data.model.NOTIFICATION_ART_PX)?.let(android.net.Uri::parse)
+                val persistentCover = cover?.toString()?.let(com.darkian.omnity.data.library.LibraryArtwork::local)
+                    ?.let(android.net.Uri::parse)
+                val current = item.mediaMetadata
+                val nextMetadata = current.buildUpon()
+                    .setTitle(current.title?.takeIf { it.isNotBlank() && !com.darkian.omnity.data.local.LocalIdentification.genericTitle(it.toString()) }
+                        ?: record?.title)
+                    .setArtist(current.artist?.takeIf { it.isNotBlank() && it.toString() != "Unknown artist" } ?: record?.artist)
+                    .setAlbumTitle(current.albumTitle?.takeIf { it.isNotBlank() } ?: record?.album)
+                    .setArtworkUri(persistentCover ?: cover ?: current.artworkUri)
+                    .build()
+                if (current.title == nextMetadata.title && current.artist == nextMetadata.artist &&
+                    current.albumTitle == nextMetadata.albumTitle && current.artworkUri == nextMetadata.artworkUri) return@collect
+                val patched = item.buildUpon().setMediaMetadata(nextMetadata).build()
                 player.replaceMediaItem(index, patched)
             }
         }

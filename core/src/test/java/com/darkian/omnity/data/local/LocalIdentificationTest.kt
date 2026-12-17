@@ -1,6 +1,10 @@
 package com.darkian.omnity.data.local
 
 import com.darkian.omnity.data.model.Song
+import com.darkian.omnity.data.metadata.RecordingMetadataProvider
+import com.darkian.omnity.data.metadata.RecordingSearchQuery
+import com.darkian.omnity.data.metadata.TrackMetadata
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,5 +43,65 @@ class LocalIdentificationTest {
             "Blinding Lights" to "The Weeknd",
             LocalIdentification.cleaned(song("The Weeknd - Blinding Lights", "<unknown>")),
         )
+    }
+
+    @Test fun filenameHypothesesRemoveDistributionNoiseAndPreserveAmbiguity() {
+        assertEquals(
+            listOf(LocalIdentification.FilenameMatch("Dandelions", "Ruth B")),
+            LocalIdentification.filenameMatches("Ruth_B_-_Dandelions__Lyrics_(480p).mp3"),
+        )
+        assertEquals(
+            listOf(LocalIdentification.FilenameMatch("Chandelier", "Sia")),
+            LocalIdentification.filenameMatches("Sia_-_Chandelier__Official_Video.mp3"),
+        )
+        assertEquals(
+            listOf(LocalIdentification.FilenameMatch("Hello", "Aqyila")),
+            LocalIdentification.filenameMatches("Aqyila_-_Hello__Official_Audio.m4a"),
+        )
+        assertEquals(
+            setOf(LocalIdentification.FilenameMatch("Umbrella", "Rihanna"), LocalIdentification.FilenameMatch("Rihanna", "Umbrella")),
+            LocalIdentification.filenameMatches("Umbrella_-_Rihanna_(Lyrics).mp3").toSet(),
+        )
+    }
+
+    @Test fun filenameOnlyTitlesAreSupportedButGenericNamesAreNot() {
+        assertEquals(listOf(LocalIdentification.FilenameMatch("Ngowani", null)), LocalIdentification.filenameMatches("Ngowani(360p).mp3"))
+        assertTrue(LocalIdentification.filenameMatches("Audio1234.mp3").isEmpty())
+    }
+
+    @Test fun multipleArtistCreditsAreNotTruncatedBySearchCleanup() {
+        assertEquals(
+            listOf(RecordingHypothesis("STAY", "The Kid LAROI, Justin Bieber", null)),
+            LocalIdentification.hypotheses(song("STAY", "The Kid LAROI, Justin Bieber"), "The Kid LAROI, Justin Bieber - STAY.mp3"),
+        )
+    }
+
+    @Test fun filenameHypothesesAreQueriesAndProviderMustValidateThem() = runBlocking {
+        val provider = object : RecordingMetadataProvider {
+            override val id = "test"
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> = when (query.title) {
+                "Dandelions" -> listOf(TrackMetadata("d1", "Dandelions", "Ruth B", emptyList(), "Safe Haven", null, 212_000))
+                else -> emptyList()
+            }
+        }
+        val hypotheses = LocalIdentification.filenameMatches("Ruth_B_-_Dandelions__Lyrics_(480p).mp3")
+            .map { RecordingHypothesis(it.title, it.artist, null) }
+        val result = RecordingIdentifier(listOf(provider)).identify(hypotheses, 212_000)
+        assertTrue(result is RecordingIdentification.Identified)
+        assertEquals("Ruth B", (result as RecordingIdentification.Identified).metadata.credits)
+    }
+
+    @Test fun multiplePlausibleProviderCandidatesAreNotAutoAccepted() = runBlocking {
+        val provider = object : RecordingMetadataProvider {
+            override val id = "test"
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> = listOf(
+                TrackMetadata("a", "Umbrella", "Rihanna", emptyList(), "Good Girl Gone Bad", null, 275_000),
+                TrackMetadata("b", "Umbrella", "Rihanna", emptyList(), "Good Girl Gone Bad: Reloaded", null, 275_000),
+            )
+        }
+        val result = RecordingIdentifier(listOf(provider)).identify(
+            listOf(RecordingHypothesis("Umbrella", "Rihanna", null)), 275_000,
+        )
+        assertEquals(RecordingIdentification.Ambiguous, result)
     }
 }

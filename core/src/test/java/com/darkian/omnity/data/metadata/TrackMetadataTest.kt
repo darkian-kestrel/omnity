@@ -1,6 +1,9 @@
 package com.darkian.omnity.data.metadata
 
 import com.darkian.omnity.data.model.Song
+import com.darkian.omnity.data.local.RecordingHypothesis
+import com.darkian.omnity.data.local.RecordingIdentification
+import com.darkian.omnity.data.local.RecordingIdentifier
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
@@ -24,5 +27,27 @@ class TrackMetadataTest {
     }
     @Test fun rejectsAmbiguousMatches() {
         assertNull(select(recording + "," + recording.replace("123456789012", "123456789013")))
+    }
+    @Test fun titleAndDurationCanIdentifyWithoutAnArtistTag() {
+        val noArtist = TrackMetadataRepository.candidates(
+            Json.parseToJsonElement("""{"recordings":[$recording]}""").jsonObject,
+            RecordingSearchQuery(title = "Uyi Amma", durationMs = 253_000),
+        )
+        assertEquals(1, noArtist.size)
+        assertEquals("Madhubanti Bagchi", noArtist.single().credits)
+    }
+    @Test fun titleOnlyWithoutAnotherEvidenceSignalCannotBeAutoMatched() {
+        val candidates = TrackMetadataRepository.candidates(
+            Json.parseToJsonElement("""{"recordings":[$recording]}""").jsonObject,
+            RecordingSearchQuery(title = "Uyi Amma"),
+        )
+        assertEquals(1, candidates.size)
+        val result = kotlinx.coroutines.runBlocking {
+            RecordingIdentifier(listOf(object : RecordingMetadataProvider {
+                override val id = "test"
+                override suspend fun search(query: RecordingSearchQuery) = candidates
+            })).identify(listOf(RecordingHypothesis("Uyi Amma", null, null)), 0)
+        }
+        assertEquals(RecordingIdentification.NoCandidate, result)
     }
 }

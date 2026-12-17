@@ -63,6 +63,8 @@ import okhttp3.Request
  * then a free-text search on the cleaned title. YouTube Music's lyrics are
  * unsynced and never used for local files.
  */
+data class LyricsLookupResult(val lyrics: Lyrics?, val transientProviderFailure: Boolean)
+
 object LyricsRepository {
     private const val BASE = "https://lrclib.net/api"
     private const val USER_AGENT = "Omnity (https://github.com/2kDarki/Omnity)"
@@ -95,6 +97,12 @@ object LyricsRepository {
 
     suspend fun lyricsFor(videoId: String, title: String, artist: String, durationMs: Long): Lyrics? =
         find(videoId, title, artist, durationMs).lyrics
+
+    /** Same lookup with enough status to distinguish a provider outage from a genuine miss. */
+    suspend fun lyricsForEnrichment(videoId: String, title: String, artist: String, durationMs: Long): LyricsLookupResult {
+        val found = find(videoId, title, artist, durationMs)
+        return LyricsLookupResult(found.lyrics, transientProviderFailure = !found.settled && found.lyrics == null)
+    }
 
     /**
      * Finds a song's lyrics before it plays, so they show the moment it starts. [durationMs] may
@@ -179,6 +187,13 @@ object LyricsRepository {
         videoId: String, title: String, credited: String, durationMs: Long,
         videoTimed: (Lyrics) -> Lyrics = { it }, fresh: Boolean = false,
     ): Found {
+        // Locally enriched lyrics live in app-private persistent metadata, not LyricsDisk's
+        // bounded disposable cache. The stable local URI/media id prevents a filename collision.
+        if (com.darkian.omnity.data.local.LocalMusic.isLocal(videoId)) {
+            com.darkian.omnity.data.local.LocalMetadataStore.lyrics(videoId, durationMs)?.let {
+                return Found(it, true)
+            }
+        }
         // Songs saved before the fix carry a card's "Song" or "Video" as their artist: looked up
         // under it, the lyrics found were another song's.
         val artist = credited.takeUnless { it.trim().lowercase() in NOT_AN_ARTIST }.orEmpty()

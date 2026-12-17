@@ -1,6 +1,7 @@
 package com.darkian.omnity.data.local
 
 import android.content.Context
+import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.darkian.omnity.data.DebugLog
@@ -9,6 +10,8 @@ import com.darkian.omnity.data.covers.AlbumCovers
 import com.darkian.omnity.data.library.LibraryArtwork
 import com.darkian.omnity.data.lyrics.LyricsRepository
 import com.darkian.omnity.data.lyrics.TrackNameCleaner
+import com.darkian.omnity.data.metadata.RecordingMetadataProviders
+import com.darkian.omnity.data.metadata.TrackMetadata
 import com.darkian.omnity.data.model.Song
 import java.io.File
 import java.util.Locale
@@ -31,6 +34,8 @@ import kotlinx.serialization.json.Json
 
 /** Whether a local file's tags can be trusted to name a recording, for [LocalMetadataEnricher]. */
 internal object LocalIdentification {
+    data class FilenameMatch(val title: String, val artist: String?)
+
     // Recorder-export names, not titles. Bare "song" is left out: "Song 2" is a title,
     // and a generic "Song 1" file still fails on its unreliable artist below.
     private val GENERIC_TITLE = Regex(
@@ -53,11 +58,73 @@ internal object LocalIdentification {
     fun reliableArtist(artist: String): Boolean =
         artist.trim().lowercase(Locale.ROOT) !in UNRELIABLE_ARTISTS
 
+    /**
+     * Make search hypotheses from a display filename without changing that filename or
+     * claiming which side of a separator is the artist. Providers must validate the result.
+     */
+    fun filenameMatches(filename: String): List<FilenameMatch> {
+        val stem = filename.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("(?i)\\.(mp3|m4a|aac|flac|ogg|opus|wav|wma|aiff?)$"), "")
+        var cleaned = stem.trim()
+        val noise = Regex(
+            "(?i)(?:\\s*[(\\[][^)\\]]*(?:official|lyrics?|lyric\\s+video|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|\\d{3,4}p)[^)\\]]*[)\\]])+$|(?:[_\\s-]+)(?:official[ _-]*(?:audio|video)|lyrics?|lyric[ _-]*video|visuali[sz]er|hd|hq|4k|\\d{3,4}p)$",
+        )
+        while (true) {
+            val next = noise.replace(cleaned, "").trim().trimEnd('_', '-', ' ')
+            if (next == cleaned) break
+            cleaned = next
+        }
+        if (cleaned.isBlank()) return emptyList()
+
+        // The three separator spellings are deliberately recognized before ordinary
+        // underscores are expanded, so a meaningful hyphen inside a title is retained.
+        val separator = Regex("\\s*(?:_-_| - |__)\\s*")
+        val match = separator.find(cleaned)
+        if (match == null) {
+            val title = cleaned.replace('_', ' ').replace(Regex("\\s+"), " ").trim()
+            return if (genericTitle(title)) emptyList() else listOf(FilenameMatch(title, null))
+        }
+
+        val left = cleaned.substring(0, match.range.first).replace('_', ' ').replace(Regex("\\s+"), " ").trim()
+        val right = cleaned.substring(match.range.last + 1).replace('_', ' ').replace(Regex("\\s+"), " ").trim()
+        if (left.isBlank() || right.isBlank()) return emptyList()
+        val candidates = listOf(FilenameMatch(right, left), FilenameMatch(left, right))
+            .filter { !genericTitle(it.title) && it.artist?.let(::reliableArtist) == true }
+        return candidates.distinctBy { it.title.lowercase(Locale.ROOT) to it.artist?.lowercase(Locale.ROOT) }
+    }
+
+    /** Existing valid tags lead; filename interpretations supplement only missing tag fields. */
+    fun hypotheses(song: Song, filename: String): List<RecordingHypothesis> {
+        val cleaned = TrackNameCleaner.clean(song.title, song.artist)
+        val taggedTitle = cleaned.title.takeUnless(::genericTitle)
+        val taggedArtist = cleanArtist(song.artist).takeIf(::reliableArtist)
+        val album = song.albumName?.takeIf(String::isNotBlank)
+        val output = linkedMapOf<String, RecordingHypothesis>()
+        if (taggedTitle != null) {
+            val h = RecordingHypothesis(taggedTitle, taggedArtist, album)
+            output["${taggedTitle.lowercase(Locale.ROOT)}|${taggedArtist.orEmpty().lowercase(Locale.ROOT)}"] = h
+        }
+        if (taggedArtist == null || taggedTitle == null) {
+            filenameMatches(filename).forEach { parsed ->
+                val title = if (taggedTitle != null && normalize(taggedTitle) == normalize(parsed.title)) taggedTitle else parsed.title
+                val artist = taggedArtist ?: parsed.artist
+                val h = RecordingHypothesis(title, artist, album)
+                output.putIfAbsent("${title.lowercase(Locale.ROOT)}|${artist.orEmpty().lowercase(Locale.ROOT)}", h)
+            }
+        }
+        return output.values.toList()
+    }
+
+    private fun normalize(value: String) = value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+
+    fun cleanArtist(value: String) = value.trim()
+        .replace(Regex("(?i)\\s*(?:VEVO|- Topic|Official|Music)$"), "").trim()
+
     /** Title/artist worth searching catalogues with, after the usual upload-title tidying. */
     fun cleaned(song: Song): Pair<String, String>? {
         val cleaned = TrackNameCleaner.clean(song.title, song.artist)
         var title = cleaned.title
-        var artist = cleaned.artist
+        var artist = cleanArtist(song.artist).takeIf(::reliableArtist) ?: cleaned.artist
         // "Artist - Title" filenames with no usable artist tag: the dash still separates them.
         if (!reliableArtist(artist)) {
             val dash = song.title.indexOf(" - ")
@@ -95,11 +162,21 @@ object LocalMetadataEnricher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private val running = ConcurrentHashMap.newKeySet<String>()
+    private val stagedTagWrites = ConcurrentHashMap<String, StagedAudioTags>()
+    private val safeToWrite = ConcurrentHashMap.newKeySet<String>()
+    data class TagWriteRequest(
+        val videoId: String, val uri: Uri, val displayName: String, val fromPickedFolder: Boolean,
+        val intentSender: android.content.IntentSender? = null,
+    )
+    private val _tagWriteRequests = MutableStateFlow<List<TagWriteRequest>>(emptyList())
+    /** Staged tag writes that are no longer for the file currently playing. */
+    val tagWriteRequests: StateFlow<List<TagWriteRequest>> = _tagWriteRequests.asStateFlow()
     /** Last empty answers, by "<videoId>|lyrics|artwork": providers aren't re-asked before due. */
     private val emptyAt = ConcurrentHashMap<String, Long>()
     private var savedFile: SavedFile? = null
     private var saveJob: Job? = null
     @Volatile private var connectivity: ConnectivityManager? = null
+    @Volatile private var appContext: Context? = null
 
     private val _updated = MutableStateFlow<Pair<String, Long>?>(null)
     /** The last recording enriched (id to a tick), so the player can pick its new words/art up. */
@@ -107,6 +184,8 @@ object LocalMetadataEnricher {
 
     fun init(context: Context) {
         val app = context.applicationContext
+        appContext = app
+        LocalMetadataStore.init(app)
         connectivity = app.getSystemService(ConnectivityManager::class.java)
         val file = SavedFile(File(app.filesDir, "local-enrichment.json"), TAG)
         savedFile = file
@@ -159,11 +238,10 @@ object LocalMetadataEnricher {
     fun enrich(song: Song, durationMs: Long) {
         if (!LocalMusic.isLocal(song.videoId)) return
         if (durationMs <= 0) return
-        val (title, artist) = LocalIdentification.cleaned(song) ?: return
         if (!running.add(song.videoId)) return
         scope.launch {
             try {
-                run(song, title, artist, durationMs)
+                run(song, durationMs)
             } catch (error: Exception) {
                 DebugLog.w(TAG, "Enrichment failed for ${song.videoId}: ${error.message}")
             } finally {
@@ -172,24 +250,119 @@ object LocalMetadataEnricher {
         }
     }
 
-    /** The title/artist pair to search with, or null when the tags can't name the recording. */
-    private suspend fun run(song: Song, title: String, artist: String, durationMs: Long) {
-        if (!online()) return
-        val cleaned = song.copy(title = title, artist = artist)
-        val needLyrics = !LyricsRepository.readyFor(song.videoId) &&
-            due("${song.videoId}|lyrics", LYRICS_RETRY_MS)
-        val needArtwork = !AlbumCovers.answered(cleaned) &&
-            due("${song.videoId}|artwork", ARTWORK_RETRY_MS)
+    private suspend fun run(song: Song, durationMs: Long) {
+        val isOnline = online()
+        val filename = displayName(song) ?: song.title
+        val embedded = AudioMetadataTagger.inspect(
+            appContext ?: return, LocalMusic.contentUri(song.videoId), filename, durationMs,
+        )
+        val inspectedSong = song.copy(
+            title = embedded?.title?.takeUnless(LocalIdentification::genericTitle) ?: song.title,
+            artist = embedded?.artist?.takeIf(LocalIdentification::reliableArtist) ?: song.artist,
+            albumName = embedded?.album?.takeIf(String::isNotBlank) ?: song.albumName,
+        )
+        val embeddedLyrics = embedded?.lyrics
+        val hypotheses = LocalIdentification.hypotheses(inspectedSong, filename)
+        if (hypotheses.isEmpty()) {
+            DebugLog.d(TAG, "No usable tags or filename for ${song.videoId}")
+            return
+        }
+        val fingerprint = listOf(filename, durationMs, inspectedSong.title, inspectedSong.artist, inspectedSong.albumName.orEmpty()).joinToString("|")
+        val stored = LocalMetadataStore.get(song.videoId, fingerprint) ?: LocalMetadataStore.get(song.videoId)
+            ?.takeIf { entry -> entry.taggingState == "tagged" && (entry.durationMs <= 0 || kotlin.math.abs(entry.durationMs - durationMs) <= 5_000) }
+        val storedMetadata = stored?.takeIf { it.state == "identified" && it.title != null && it.artist != null }
+            ?.let { record -> TrackMetadata(
+                recordingId = record.recordingId.orEmpty(), title = record.title!!, credits = record.artist!!,
+                isrcs = emptyList(), album = record.album, releaseDate = null,
+                durationMs = record.durationMs, provider = record.provider.orEmpty(),
+            ) }
+        if (!isOnline && storedMetadata == null) {
+            LocalMetadataStore.put(song.videoId, LocalMetadataStore.Entry(
+                fingerprint, "provider_unavailable", System.currentTimeMillis(), durationMs = durationMs,
+            ))
+            return
+        }
+        if (!isOnline) return
+        val identification = if (storedMetadata != null) RecordingIdentification.Identified(storedMetadata, stored?.confidence ?: 1.0)
+        else {
+            val retryWindow = when (stored?.state) {
+                "provider_unavailable" -> PROVIDER_RETRY_MS
+                "ambiguous" -> AMBIGUOUS_RETRY_MS
+                "no_candidate" -> MISS_RETRY_MS
+                else -> 0L
+            }
+            if (stored != null && System.currentTimeMillis() - stored.attemptedAt < retryWindow) return
+            RecordingIdentifier(RecordingMetadataProviders.all).identify(hypotheses, durationMs)
+        }
+        val metadata = (identification as? RecordingIdentification.Identified)?.metadata
+        if (metadata == null) {
+            val status = when (identification) {
+                RecordingIdentification.Ambiguous -> "ambiguous recording match"
+                RecordingIdentification.ProviderUnavailable -> "metadata providers unavailable"
+                else -> "no validated recording candidate"
+            }
+            DebugLog.d(TAG, "$status for ${song.videoId}")
+            val state = when (identification) {
+                RecordingIdentification.Ambiguous -> "ambiguous"
+                RecordingIdentification.ProviderUnavailable -> "provider_unavailable"
+                else -> "no_candidate"
+            }
+            LocalMetadataStore.put(song.videoId, LocalMetadataStore.Entry(fingerprint, state, System.currentTimeMillis(), durationMs = durationMs))
+            return
+        }
+        // Valid embedded values take priority. A candidate fills only absent or generic tags.
+        val tagged = TrackNameCleaner.clean(inspectedSong.title, inspectedSong.artist)
+        val title = tagged.title.takeUnless(LocalIdentification::genericTitle) ?: metadata.title
+        val artist = LocalIdentification.cleanArtist(inspectedSong.artist).takeIf(LocalIdentification::reliableArtist) ?: metadata.credits
+        val album = inspectedSong.albumName?.takeIf(String::isNotBlank) ?: metadata.album
+        val cleaned = inspectedSong.copy(title = title, artist = artist, albumName = album)
+        LocalMetadataStore.put(song.videoId, LocalMetadataStore.Entry(
+            fingerprint = fingerprint, state = "identified", attemptedAt = System.currentTimeMillis(),
+            title = title, artist = artist, album = album, provider = metadata.provider,
+            recordingId = metadata.recordingId, confidence = (identification as RecordingIdentification.Identified).confidence,
+            durationMs = durationMs, fileFormat = filename.substringAfterLast('.', "").lowercase(Locale.ROOT),
+            encoding = embedded?.encoding ?: stored?.encoding, lyrics = embeddedLyrics ?: stored?.lyrics,
+            lyricsState = if (embeddedLyrics != null) "available" else stored?.lyricsState ?: "missing",
+            lyricsAttemptedAt = stored?.lyricsAttemptedAt ?: 0,
+            artworkState = stored?.artworkState ?: "missing", artworkAttemptedAt = stored?.artworkAttemptedAt ?: 0,
+            taggingState = stored?.taggingState ?: "pending",
+            taggingDetail = stored?.taggingDetail,
+        ))
+        stageTags(song, filename, title, artist, album, fingerprint)
+        val now = System.currentTimeMillis()
+        val lyricsDue = when (stored?.lyricsState) {
+            "available" -> false
+            "provider_unavailable" -> now - (stored.lyricsAttemptedAt) >= PROVIDER_RETRY_MS
+            "not_found" -> now - stored.lyricsAttemptedAt >= LYRICS_RETRY_MS
+            else -> due("${song.videoId}|lyrics", LYRICS_RETRY_MS)
+        }
+        val artworkDue = when (stored?.artworkState) {
+            "available", "not_found" -> false
+            "provider_unavailable" -> now - stored.artworkAttemptedAt >= PROVIDER_RETRY_MS
+            else -> due("${song.videoId}|artwork", ARTWORK_RETRY_MS)
+        }
+        val needLyrics = embeddedLyrics == null && stored?.lyricsState != "available" && !LyricsRepository.readyFor(song.videoId) && lyricsDue
+        val needArtwork = embedded?.hasArtwork != true && !AlbumCovers.answered(cleaned) && artworkDue
 
         var foundLyrics = false
         var foundArtwork: String? = null
         coroutineScope {
             val jobs = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
             if (needLyrics) jobs += async {
-                val lyrics = runCatching {
-                    LyricsRepository.lyricsFor(song.videoId, title, artist, durationMs)
+                val result = runCatching {
+                    LyricsRepository.lyricsForEnrichment(song.videoId, title, artist, durationMs)
                 }.getOrNull()
+                val lyrics = result?.lyrics
                 foundLyrics = lyrics != null
+                val lyricsState = when {
+                    lyrics != null -> "available"
+                    result == null -> "provider_unavailable"
+                    result?.transientProviderFailure == true -> "provider_unavailable"
+                    else -> "not_found"
+                }
+                LocalMetadataStore.update(song.videoId, fingerprint) {
+                    it.copy(lyrics = lyrics ?: it.lyrics, lyricsState = lyricsState, lyricsAttemptedAt = System.currentTimeMillis())
+                }
                 recordEmpty("${song.videoId}|lyrics", foundLyrics)
             }
             if (needArtwork) jobs += async {
@@ -197,14 +370,107 @@ object LocalMetadataEnricher {
                 val cover = runCatching { AlbumCovers.coverFor(cleaned, durationMs) }.getOrNull()
                 foundArtwork = cover
                 if (cover != null) LibraryArtwork.keep(listOf(cover), opened = true)
+                val artworkState = when {
+                    cover != null -> "available"
+                    AlbumCovers.answered(cleaned) -> "not_found"
+                    else -> "provider_unavailable"
+                }
+                LocalMetadataStore.update(song.videoId, fingerprint) {
+                    it.copy(artworkState = artworkState, artworkAttemptedAt = System.currentTimeMillis(), artworkUrl = cover ?: it.artworkUrl)
+                }
                 // A firm "none" is remembered by AlbumCovers itself (answered() then
                 // short-circuits above); anything else empty backs off for a day here.
-                recordEmpty("${song.videoId}|artwork", cover != null)
+                recordEmpty("${song.videoId}|artwork", artworkState != "provider_unavailable")
             }
             jobs.awaitAll()
         }
-        if (foundLyrics || foundArtwork != null) {
-            _updated.value = song.videoId to System.currentTimeMillis()
+        // Also refresh canonical tags that were recovered without a lyrics/artwork hit.
+        _updated.value = song.videoId to System.currentTimeMillis()
+    }
+
+    private suspend fun stageTags(
+        song: Song, filename: String, title: String, artist: String, album: String?, fingerprint: String,
+    ) {
+        if (LocalMetadataStore.get(song.videoId)?.taggingState == "tagged" || stagedTagWrites.containsKey(song.videoId)) return
+        val context = appContext ?: return
+        if (!AudioMetadataTagger.supported(filename)) {
+            LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "unsupported_format", taggingDetail = filename.substringAfterLast('.', "unknown")) }
+            return
+        }
+        val uri = runCatching { LocalMusic.contentUri(song.videoId) }.getOrNull() ?: return
+        when (val result = AudioMetadataTagger.stage(
+            context, uri, filename, AudioTagPatch(title = title, artist = artist, album = album),
+        )) {
+            is TagStageResult.Ready -> {
+                stagedTagWrites[song.videoId] = result.staged
+                LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "staged", taggingDetail = null) }
+            }
+            TagStageResult.UnsupportedFormat -> LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "unsupported_format") }
+            is TagStageResult.Failed -> LocalMetadataStore.update(song.videoId, fingerprint) { it.copy(taggingState = "write_failed", taggingDetail = result.reason) }
         }
     }
+
+    /** Called when the player changes items; a staged copy is offered only after its source stops playing. */
+    fun onPlaybackTransition(currentVideoId: String?) {
+        stagedTagWrites.keys.filter { it != currentVideoId }.forEach { id ->
+            if (!safeToWrite.add(id)) return@forEach
+            val staged = stagedTagWrites[id] ?: return@forEach
+            val request = TagWriteRequest(id, staged.originalUri, staged.displayName, MusicFolder.isFolderSong(id))
+            _tagWriteRequests.value = _tagWriteRequests.value.filterNot { it.videoId == id } + request
+        }
+    }
+
+    /** Called after Android's MediaStore approval UI (or a persisted SAF write grant) succeeds. */
+    fun commitTagWrite(videoId: String, approved: Boolean) {
+        val staged = stagedTagWrites[videoId] ?: return
+        val context = appContext ?: return
+        if (!approved) {
+            LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                it.copy(taggingState = "permission_denied", taggingDetail = null)
+            }
+            safeToWrite.remove(videoId)
+            _tagWriteRequests.value = _tagWriteRequests.value.filterNot { it.videoId == videoId }
+            return
+        }
+        scope.launch {
+            when (val result = AudioMetadataTagger.commit(context, staged, authorized = true)) {
+                TagCommitResult.Verified -> {
+                    stagedTagWrites.remove(videoId)
+                    safeToWrite.remove(videoId)
+                    _tagWriteRequests.value = _tagWriteRequests.value.filterNot { it.videoId == videoId }
+                    if (MusicFolder.isFolderSong(videoId)) MusicFolder.forgetScan()
+                    LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                        it.copy(taggingState = "tagged", taggingDetail = null)
+                    }
+                }
+                is TagCommitResult.PermissionRequired -> {
+                    LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                        it.copy(taggingState = "permission_required")
+                    }
+                    if (result.action != null) _tagWriteRequests.value = _tagWriteRequests.value.map {
+                        if (it.videoId == videoId) it.copy(intentSender = result.action) else it
+                    }
+                }
+                is TagCommitResult.Failed -> LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                    it.copy(taggingState = "write_failed", taggingDetail = result.reason)
+                }
+                is TagCommitResult.RollbackFailed -> LocalMetadataStore.update(videoId, LocalMetadataStore.get(videoId)?.fingerprint.orEmpty()) {
+                    it.copy(taggingState = "rollback_failed", taggingDetail = "${result.reason}; backup: ${result.backupFile.name}")
+                }
+            }
+        }
+    }
+
+    private fun displayName(song: Song): String? = runCatching {
+        val context = appContext ?: return null
+        context.contentResolver.query(
+            LocalMusic.contentUri(song.videoId),
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null, null, null,
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()
+
+    private const val PROVIDER_RETRY_MS = 60L * 60 * 1000
+    private const val AMBIGUOUS_RETRY_MS = 7L * 24 * 60 * 60 * 1000
+    private const val MISS_RETRY_MS = 14L * 24 * 60 * 60 * 1000
 }

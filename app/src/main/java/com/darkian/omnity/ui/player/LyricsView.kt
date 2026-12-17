@@ -130,7 +130,7 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     synced: Boolean = true,
     blur: Boolean = true,
-    /** Long-press on a line: it's being sung now, so the song's lyrics move to match. */
+    /** Tap a timed line to align it to the playhead; double-tap remains seeking. */
     onSyncLine: ((Long) -> Unit)? = null,
     /** The song, for sharing its lines as a lyric card; no share button without it. */
     shareSong: com.darkian.omnity.data.model.Song? = null,
@@ -571,15 +571,18 @@ private fun SyncedLyrics(
                                         }
                                         haptics.tick()
                                     } else {
-                                        onSeek(line.startMs)
+                                        if (onSyncLine != null) onSyncLine(line.startMs)
+                                        else onSeek(line.startMs)
                                         following = true
                                     }
                                 },
-                                // A long press starts picking lines to share; without a song to
-                                // share, it lines the lyrics up with this line as before.
+                                onDoubleClick = if (!selecting && onSyncLine != null) {
+                                    { onSeek(line.startMs); following = true }
+                                } else null,
+                                // A long press starts picking lines to share. Tapping a line
+                                // aligns it without seeking or interrupting playback.
                                 onLongClick = when {
                                     selection != null -> { { if (!selecting) { haptics.press(); selection.add(i) } } }
-                                    onSyncLine != null -> { { onSyncLine(line.startMs); following = true } }
                                     else -> null
                                 },
                             )
@@ -978,6 +981,7 @@ internal fun LyricLineView(
     blurEnabled: Boolean,
     position: () -> Long,
     onClick: () -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     romanized: String? = null,
     translated: String? = null,
@@ -1057,7 +1061,13 @@ internal fun LyricLineView(
             // The card is drawn in its shape, not clipped to it: a clip would cut a
             // blurred line's soft edge into a hard box.
             .background(card, MaterialTheme.shapes.medium)
-            .combinedClickable(remember { MutableInteractionSource() }, indication = com.darkian.omnity.ui.components.FocusRing(MaterialTheme.shapes.medium), onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(
+                remember { MutableInteractionSource() },
+                indication = com.darkian.omnity.ui.components.FocusRing(MaterialTheme.shapes.medium),
+                onDoubleClick = onDoubleClick,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .padding(vertical = 10.dp, horizontal = cardPad)
             // The fade and the size sit outside the blur. Inside it, each frame of a line
             // change's fade changed the blurred layer's content, so every visible line was

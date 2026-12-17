@@ -109,6 +109,8 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 dependencies {
     // The models, lyrics parsing and room crypto every app shares (see shared/build.gradle.kts).
     api(project(":shared"))
+    // Format-aware local metadata updates (LGPL-2.1, Android-compatible Jaudiotagger fork).
+    implementation("com.github.Adonai:jaudiotagger:2.3.15")
     // The apps use these types directly too, so they're passed on.
     api("androidx.core:core-ktx:1.15.0")
     api("androidx.work:work-runtime-ktx:2.10.1")

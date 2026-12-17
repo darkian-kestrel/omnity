@@ -55,6 +55,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import com.darkian.omnity.ui.theme.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -241,6 +243,82 @@ fun PlayerScreen(
 ) {
     val song by vm.currentSong.collectAsState()
     val current = song ?: return
+    val context = LocalContext.current
+    val tagRequests by com.darkian.omnity.data.local.LocalMetadataEnricher.tagWriteRequests.collectAsState()
+    var tagApprovalId by remember { mutableStateOf<String?>(null) }
+    val tagWriteApproval = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        tagApprovalId?.let { id ->
+            com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(
+                id, result.resultCode == android.app.Activity.RESULT_OK,
+            )
+        }
+        tagApprovalId = null
+    }
+    val legacyTagStorage = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        tagApprovalId?.let { id -> com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(id, granted) }
+        tagApprovalId = null
+    }
+    val folderSettings by AppSettings.library.collectAsState()
+    val pendingTagWrite = tagRequests.firstOrNull { request ->
+        !request.fromPickedFolder || !com.darkian.omnity.data.local.MusicFolder.canWrite(context, folderSettings.localTree)
+    }
+    LaunchedEffect(current.videoId, folderSettings) {
+        com.darkian.omnity.data.local.LocalMetadataEnricher.onPlaybackTransition(current.videoId)
+    }
+    LaunchedEffect(tagRequests, folderSettings, context) {
+        tagRequests.filter { it.fromPickedFolder && com.darkian.omnity.data.local.MusicFolder.canWrite(context) }
+            .forEach { com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(it.videoId, true) }
+        val recoverable = tagRequests.firstOrNull { it.intentSender != null && !it.fromPickedFolder }
+        if (android.os.Build.VERSION.SDK_INT == 29 && recoverable != null && tagApprovalId == null) {
+            tagApprovalId = recoverable.videoId
+            tagWriteApproval.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(recoverable.intentSender!!).build(),
+            )
+        }
+    }
+    if (pendingTagWrite != null && tagApprovalId == null) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Save missing music tags") },
+            text = {
+                Text(if (pendingTagWrite.fromPickedFolder) {
+                    "Omnity found verified tags for ${pendingTagWrite.displayName}. The selected music folder is read-only. Pick it again in Library settings and choose Allow tag writing to save the tags."
+                } else {
+                    "Omnity found verified title, artist, or album information for ${pendingTagWrite.displayName}. Android needs your approval to update this audio file. Playback has moved on before writing begins."
+                })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (pendingTagWrite.fromPickedFolder) {
+                        com.darkian.omnity.data.Pills.info("Choose Allow tag writing when re-selecting this folder in Library settings.", context)
+                        com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(pendingTagWrite.videoId, false)
+                    } else when {
+                        android.os.Build.VERSION.SDK_INT >= 30 -> {
+                            tagApprovalId = pendingTagWrite.videoId
+                            val approval = android.provider.MediaStore.createWriteRequest(context.contentResolver, listOf(pendingTagWrite.uri))
+                            tagWriteApproval.launch(androidx.activity.result.IntentSenderRequest.Builder(approval.intentSender).build())
+                        }
+                        android.os.Build.VERSION.SDK_INT == 29 -> {
+                            com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(pendingTagWrite.videoId, true)
+                        }
+                        else -> {
+                            tagApprovalId = pendingTagWrite.videoId
+                            legacyTagStorage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        }
+                    }
+                }) { Text(if (pendingTagWrite.fromPickedFolder) "Got it" else "Review permission") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.darkian.omnity.data.local.LocalMetadataEnricher.commitTagWrite(pendingTagWrite.videoId, false)
+                }) { Text("Not now") }
+            },
+        )
+    }
     val theme by AppSettings.theme.collectAsState()
     val sound by AppSettings.sound.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
@@ -488,12 +566,13 @@ fun PlayerLayout(
     // a jump is taken cleanly instead of being refused as a backward reading.
     val lyricsPlaying: () -> Boolean = { state.isPlaying || state.isBuffering }
     val lyricsSeeks: () -> Long = seeks
-    // Long-press on the line being sung: shift this song's lyrics so that line starts now.
+    // Tapping the line being sung shifts only the lyrics clock; playback is untouched.
+    // The stored shift is lyricStart - playbackPosition, matching lyricsPosition's addition.
     val syncLine: (Long) -> Unit = { lineStart ->
         val shift = lineStart - position()
         AppSettings.setLyricsOffset(current.videoId, shift)
         com.darkian.omnity.data.Pills.info(
-            com.darkian.omnity.i18n.Tr.t("Lyrics moved %+.1f s for this song").format(shift / 1000f),
+            com.darkian.omnity.i18n.Tr.t("Lyrics aligned by %+.1f s. Double-tap a line to seek").format(shift / 1000f),
             context
         )
     }

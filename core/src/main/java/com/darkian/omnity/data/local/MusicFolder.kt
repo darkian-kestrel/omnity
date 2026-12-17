@@ -94,15 +94,23 @@ object MusicFolder {
     fun canRead(context: Context, tree: String?): Boolean =
         tree != null && context.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri.toString() == tree }
 
+    /** Tag writes require the folder picker to have granted and persisted both access flags. */
+    fun canWrite(context: Context, tree: String? = AppSettings.library.value.localTree): Boolean =
+        tree != null && context.contentResolver.persistedUriPermissions.any {
+            it.isWritePermission && it.uri.toString() == tree
+        }
+
     /**
      * Makes [tree], just picked, the folder songs are read from: keeps the permission to read
      * it across restarts and gives back the one held for a folder picked earlier. False, with
      * nothing changed, when Android won't let the app keep reading it: saved anyway, the page
      * would only say the folder can't be opened.
      */
-    fun use(context: Context, tree: Uri): Boolean {
+    fun use(context: Context, tree: Uri, allowTagWrites: Boolean = false): Boolean {
         val resolver = context.contentResolver
-        val kept = runCatching { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            if (allowTagWrites) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
+        val kept = runCatching { resolver.takePersistableUriPermission(tree, flags) }
             .onFailure { Log.w(TAG, "couldn't keep access to the folder: ${it.message}") }
             .isSuccess && canRead(context, tree.toString())
         if (!kept) return false
@@ -125,6 +133,7 @@ object MusicFolder {
 
     private fun release(context: Context, tree: String) {
         runCatching { context.contentResolver.releasePersistableUriPermission(tree.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        runCatching { context.contentResolver.releasePersistableUriPermission(tree.toUri(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
     }
 
     private fun nameOf(context: Context, tree: Uri): String? = runCatching {
