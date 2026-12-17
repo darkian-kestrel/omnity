@@ -2142,8 +2142,8 @@ class PlaybackService : MediaLibraryService() {
                     .firstOrNull { player.getMediaItemAt(it).mediaId == id } ?: return@collect
                 val item = player.getMediaItemAt(index)
                 val record = com.darkian.omnity.data.local.LocalMetadataStore.get(id)
-                val cover = com.darkian.omnity.data.covers.AlbumCovers.cached(item.toSong()) ?: record?.artworkUrl
-                    ?.artworkAt(com.darkian.omnity.data.model.NOTIFICATION_ART_PX)?.let(android.net.Uri::parse)
+                val cover = com.darkian.omnity.data.covers.AlbumCovers.cached(item.toSong())?.let(android.net.Uri::parse)
+                    ?: record?.artworkUrl?.artworkAt(com.darkian.omnity.data.model.NOTIFICATION_ART_PX)?.let(android.net.Uri::parse)
                 val persistentCover = cover?.toString()?.let(com.darkian.omnity.data.library.LibraryArtwork::local)
                     ?.let(android.net.Uri::parse)
                 val current = item.mediaMetadata

@@ -78,7 +78,7 @@ internal object AudioMetadataTagger {
                 album = runCatching { tag?.getFirst(FieldKey.ALBUM)?.trim()?.takeIf(String::isNotEmpty) }.getOrNull(),
                 lyrics = when { timed.isNotEmpty() -> Lyrics.Synced(timed, "Embedded"); text != null -> Lyrics.Plain(text, "Embedded"); else -> null },
                 hasArtwork = runCatching { tag?.artworkList?.isNotEmpty() == true }.getOrDefault(false),
-                durationSeconds = audio.audioHeader.trackLength,
+                durationSeconds = audio.audioHeader.trackLength.toLong(),
                 encoding = audio.audioHeader.encodingType,
             )
         } catch (_: Exception) {
@@ -131,7 +131,7 @@ internal object AudioMetadataTagger {
                 expectedArtist = wantedArtist,
                 expectedAlbum = wantedAlbum,
                 expectedLyrics = wantedLyrics,
-                sourceDurationSeconds = originalHeader.trackLength,
+                sourceDurationSeconds = originalHeader.trackLength.toLong(),
                 sourceEncoding = originalHeader.encodingType,
                 sourceSize = staged.length(),
                 checksum = sha256(staged),
@@ -146,7 +146,7 @@ internal object AudioMetadataTagger {
         val audio = AudioFileIO.read(file)
         val tag = audio.getTag() ?: return false
         val header = audio.getAudioHeader()
-        header.trackLength == staged.sourceDurationSeconds && header.encodingType == staged.sourceEncoding &&
+        header.trackLength.toLong() == staged.sourceDurationSeconds && header.encodingType == staged.sourceEncoding &&
             matches(tag, FieldKey.TITLE, staged.expectedTitle) &&
             matches(tag, FieldKey.ARTIST, staged.expectedArtist) &&
             matches(tag, FieldKey.ALBUM, staged.expectedAlbum) &&
@@ -158,7 +158,7 @@ internal object AudioMetadataTagger {
      * copy is retained until the resulting document has been parsed and validated.
      */
     fun commit(context: Context, staged: StagedAudioTags, authorized: Boolean): TagCommitResult {
-        if (!authorized) return TagCommitResult.PermissionRequired
+        if (!authorized) return TagCommitResult.PermissionRequired()
         if (!staged.stagedFile.exists() || sha256(staged.stagedFile) != staged.checksum) {
             staged.stagedFile.delete()
             return TagCommitResult.Failed("staged audio changed after validation")
