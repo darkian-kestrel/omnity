@@ -51,21 +51,21 @@ class LocalIdentificationTest {
                 LocalIdentification.FilenameMatch("Dandelions", "Ruth B"),
                 LocalIdentification.FilenameMatch("Ruth B", "Dandelions"),
             ),
-            LocalIdentification.filenameMatches("Ruth_B_-_Dandelions__Lyrics_(480p).mp3"),
+            LocalIdentification.filenameMatches("Ruth_B_-_Dandelions__Lyrics_(480p).mp3").toSet(),
         )
         assertEquals(
             setOf(
                 LocalIdentification.FilenameMatch("Chandelier", "Sia"),
                 LocalIdentification.FilenameMatch("Sia", "Chandelier"),
             ),
-            LocalIdentification.filenameMatches("Sia_-_Chandelier__Official_Video.mp3"),
+            LocalIdentification.filenameMatches("Sia_-_Chandelier__Official_Video.mp3").toSet(),
         )
         assertEquals(
             setOf(
                 LocalIdentification.FilenameMatch("Hello", "Aqyila"),
                 LocalIdentification.FilenameMatch("Aqyila", "Hello"),
             ),
-            LocalIdentification.filenameMatches("Aqyila_-_Hello__Official_Audio.m4a"),
+            LocalIdentification.filenameMatches("Aqyila_-_Hello__Official_Audio.m4a").toSet(),
         )
         assertEquals(
             setOf(LocalIdentification.FilenameMatch("Umbrella", "Rihanna"), LocalIdentification.FilenameMatch("Rihanna", "Umbrella")),
