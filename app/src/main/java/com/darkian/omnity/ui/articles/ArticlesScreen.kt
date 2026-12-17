@@ -2,6 +2,7 @@ package com.darkian.omnity.ui.articles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -89,15 +93,22 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
     var busy by remember { mutableStateOf(false) }
     var addingUrl by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
+    var filterOpen by remember { mutableStateOf(false) }
+    var selectedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    val visible = remember(articles, shelf) {
-        when (shelf) {
+    val feedCategories = remember(feeds) {
+        val known = ArticleCatalogue.feeds.associate { it.feedUrl.lowercase() to it.category }
+        feeds.associate { it.id to (known[it.url.lowercase()] ?: Tr.t("Other")) }
+    }
+    val visible = remember(articles, shelf, selectedCategories, feedCategories) {
+        val shelfArticles = when (shelf) {
             Shelf.ALL -> articles
             Shelf.UNREAD -> articles.filter { !it.read }
             Shelf.SAVED -> articles.filter { it.bookmarked }
         }
+        shelfArticles.filter { selectedCategories.isEmpty() || feedCategories[it.feedId] in selectedCategories }
     }
     val feedTitles = remember(feeds) { feeds.associate { it.id to it.title } }
 
@@ -136,8 +147,25 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
     }
 
     val pill = com.darkian.omnity.ui.components.rememberTabPill {
-        IconButton(onClick = { refreshAll() }, enabled = !refreshing) {
-            Icon(ImageVector.vectorResource(AppIcons.Refresh), "Refresh feeds")
+        Box {
+            IconButton(onClick = { filterOpen = true }) {
+                Icon(ImageVector.vectorResource(AppIcons.FilterAlt), Tr.t("Filter articles"))
+            }
+            DropdownMenu(expanded = filterOpen, onDismissRequest = { filterOpen = false }) {
+                (ArticleCatalogue.categories + Tr.t("Other")).forEach { category ->
+                    FilterChip(
+                        selected = category in selectedCategories,
+                        onClick = {
+                            selectedCategories = if (category in selectedCategories) selectedCategories - category else selectedCategories + category
+                        },
+                        label = { Text(category) },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+                    )
+                }
+                if (selectedCategories.isNotEmpty()) androidx.compose.material3.TextButton(
+                    onClick = { selectedCategories = emptySet(); filterOpen = false },
+                ) { Text(Tr.t("Clear filters")) }
+            }
         }
         IconButton(onClick = { showSources = !showSources }) {
             Icon(ImageVector.vectorResource(AppIcons.Add), "Sources")
@@ -241,6 +269,7 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
             else -> items(visible, key = { it.id }) { article ->
                 ArticleRow(article, feedTitles[article.feedId].orEmpty(), onOpenArticle, onBookmark = { on ->
                     ArticleStore.setBookmarked(article.id, on)
+                    if (on) scope.launch { ArticleCache.cacheArticle(article) }
                 })
             }
         }
@@ -391,13 +420,36 @@ private fun ArticleRow(
     onOpen: (String) -> Unit,
     onBookmark: (Boolean) -> Unit,
 ) {
+    var swipeX by remember(article.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val swipeThreshold = with(LocalDensity.current) { 84.dp.toPx() }
     // Read articles sit on a gray wash with gray text; unread keep the plain surface.
     val readTitleColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
     val readBodyColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else Color.Unspecified
+    Box(Modifier.fillMaxWidth().background(if (swipeX == 0f) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)) {
+    if (swipeX != 0f) Icon(
+        ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkOutline else AppIcons.BookmarkFilled),
+        Tr.t(if (article.bookmarked) "Remove bookmark" else "Save article"),
+        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.align(if (swipeX > 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 24.dp),
+    )
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+            .graphicsLayer { translationX = swipeX }
+            .pointerInput(article.id, article.bookmarked) {
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        swipeX = (swipeX + amount).coerceIn(-size.width.toFloat(), size.width.toFloat())
+                    },
+                    onDragEnd = {
+                        if (kotlin.math.abs(swipeX) >= swipeThreshold) onBookmark(!article.bookmarked)
+                        swipeX = 0f
+                    },
+                    onDragCancel = { swipeX = 0f },
+                )
+            }
+            .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)
             .clickable { onOpen(article.id) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -431,12 +483,7 @@ private fun ArticleRow(
                 Text(article.summary, style = MaterialTheme.typography.bodySmall, color = readBodyColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = { onBookmark(!article.bookmarked) }) {
-            Icon(
-                ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
-                if (article.bookmarked) "Remove bookmark" else "Bookmark article",
-            )
-        }
+    }
     }
 }
 

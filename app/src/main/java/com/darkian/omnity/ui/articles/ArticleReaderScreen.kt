@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
@@ -61,7 +62,6 @@ fun ArticleReaderScreen(
     id: String,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
-    onOpenInBrowser: ((String) -> Unit)? = null,
     onOpenArticle: ((String) -> Unit)? = null,
 ) {
     val articles by ArticleStore.articles.collectAsState()
@@ -69,8 +69,9 @@ fun ArticleReaderScreen(
     var body by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    // Links open in Omnity's own browser when the shell gives one, else the system browser.
-    val openExternal: (String) -> Unit = onOpenInBrowser ?: uriHandler::openUri
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val openExternal: (String) -> Unit = uriHandler::openUri
     // A link to an article already kept here opens in the reader; any other web link
     // uses the browser above, and mailto:/tel: go to the handlers that own them.
     val openLink: (String) -> Unit = { link ->
@@ -130,15 +131,30 @@ fun ArticleReaderScreen(
                 article.title,
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { ArticleStore.setBookmarked(id, !article.bookmarked) }) {
+                    IconButton(onClick = {
+                        val save = !article.bookmarked
+                        ArticleStore.setBookmarked(id, save)
+                        if (save) scope.launch { ArticleCache.cacheArticle(article) }
+                    }) {
                         Icon(
-                            ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
+                            ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkFilled else AppIcons.BookmarkOutline),
                             if (article.bookmarked) "Remove bookmark" else "Bookmark article",
                         )
                     }
+                    IconButton(onClick = {
+                        val link = article.url ?: return@IconButton
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, "$link\n\n${article.title}")
+                            }.let { android.content.Intent.createChooser(it, Tr.t("Share article")) })
+                        }
+                    }) { Icon(ImageVector.vectorResource(AppIcons.Share), Tr.t("Share article")) }
                     if (article.url != null) {
-                        IconButton(onClick = { runCatching { openExternal(article.url!!) } }) {
-                            Icon(ImageVector.vectorResource(AppIcons.OpenInNew), "Open in browser")
+                        IconButton(onClick = {
+                            runCatching { openExternal(article.url!!) }
+                        }) {
+                            Icon(ImageVector.vectorResource(AppIcons.OpenInNew), Tr.t("Open in browser"))
                         }
                     }
                 },

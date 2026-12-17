@@ -28,6 +28,32 @@ enum class SearchSource(val label: String, val placeholder: String) {
     YOUTUBE("YouTube", "Songs, albums, artists"),
     LIBRARY("Library", "Songs, artists and albums"),
     ADDONS("Add-ons", "Search your add-ons"),
+    MEDIA("More", "Articles, podcasts and radio"),
+}
+
+sealed interface MediaSearchHit {
+    val key: String
+    val title: String
+    val subtitle: String
+    data class ArticleHit(val article: com.darkian.omnity.data.articles.Article, override val subtitle: String) : MediaSearchHit {
+        override val key = "article:${article.id}"
+        override val title = article.title
+    }
+    data class ShowHit(val show: com.darkian.omnity.data.podcasts.PodcastShow) : MediaSearchHit {
+        override val key = "show:${show.browseId}"
+        override val title = show.title
+        override val subtitle = show.author
+    }
+    data class EpisodeHit(val episode: com.darkian.omnity.data.podcasts.PodcastEpisode) : MediaSearchHit {
+        override val key = "episode:${episode.videoId}"
+        override val title = episode.title
+        override val subtitle = episode.showTitle
+    }
+    data class StationHit(val station: com.darkian.omnity.data.radio.Radio.Station) : MediaSearchHit {
+        override val key = "station:${station.uuid}"
+        override val title = station.name
+        override val subtitle = station.details
+    }
 }
 
 /**
@@ -109,6 +135,8 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
     /** Add-on matches for the text so far; null while there's nothing to search for. */
     private val _addons = MutableStateFlow<UiState<List<AddonHit>>?>(null)
     val addons = _addons.asStateFlow()
+    private val _media = MutableStateFlow<UiState<List<MediaSearchHit>>?>(null)
+    val media = _media.asStateFlow()
 
     /** The Local Music folder, read once a search first needs it. */
     private var localSongs: List<com.darkian.omnity.data.model.Song>? = null
@@ -166,8 +194,28 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
                         _addons.value = UiState.Loading
                         _addons.value = searchAddons(q)
                     }
+                    src == SearchSource.MEDIA && q.isEmpty() -> _media.value = null
+                    src == SearchSource.MEDIA -> {
+                        _media.value = UiState.Loading
+                        _media.value = searchMedia(q)
+                    }
                 }
             }
+    }
+
+    private suspend fun searchMedia(q: String): UiState<List<MediaSearchHit>> = kotlinx.coroutines.coroutineScope {
+        val words = q.lowercase().split(Regex("\\s+")).filter(String::isNotBlank)
+        val articles = com.darkian.omnity.data.articles.ArticleStore.articles.value
+            .filter { article -> words.all { word -> "${article.title} ${article.summary} ${com.darkian.omnity.data.articles.ArticleStore.feed(article.feedId)?.title.orEmpty()}".contains(word, true) } }
+            .take(30)
+            .map { MediaSearchHit.ArticleHit(it, com.darkian.omnity.data.articles.ArticleStore.feed(it.feedId)?.title.orEmpty()) }
+        val shows = async(Dispatchers.IO) { runCatching { com.darkian.omnity.data.podcasts.Podcasts.searchShows(q) }.getOrDefault(emptyList()) }
+        val episodes = async(Dispatchers.IO) { runCatching { com.darkian.omnity.data.podcasts.Podcasts.searchEpisodes(q) }.getOrDefault(emptyList()) }
+        val stations = async(Dispatchers.IO) { runCatching { com.darkian.omnity.data.radio.Radio.search(q, 30) }.getOrDefault(emptyList()) }
+        val hits = articles + shows.await().take(30).map { MediaSearchHit.ShowHit(it) } +
+            episodes.await().take(30).map { MediaSearchHit.EpisodeHit(it) } +
+            stations.await().take(30).map { MediaSearchHit.StationHit(it) }
+        if (hits.isEmpty()) UiState.Error("No articles, podcasts or radio stations matched.") else UiState.Success(hits)
     }
 
     /**
@@ -310,6 +358,7 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
             SearchSource.ADDONS -> AppSettings.addRecentAddonSearch(text)
             SearchSource.LIBRARY -> Unit
             SearchSource.YOUTUBE -> AppSettings.addRecentSearch(text)
+            SearchSource.MEDIA -> Unit
         }
     }
 

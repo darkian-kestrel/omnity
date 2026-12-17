@@ -31,6 +31,8 @@ internal object AppIcons {
     val BlurOn = R.drawable.symbol_blur_on
     val BookmarkAdd = R.drawable.symbol_bookmark_add_rounded
     val BookmarkRemove = R.drawable.symbol_bookmark_remove_rounded
+    val BookmarkOutline = R.drawable.symbol_bookmark_outline_rounded
+    val BookmarkFilled = R.drawable.symbol_bookmark_filled_rounded
     val BorderBottom = R.drawable.symbol_border_bottom_rounded
     val BorderTop = R.drawable.symbol_border_top_rounded
     val BugReport = R.drawable.symbol_bug_report_rounded

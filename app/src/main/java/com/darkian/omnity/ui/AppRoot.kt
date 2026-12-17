@@ -121,6 +121,7 @@ private enum class Tab(val route: String, val label: String, val iconRes: Int, v
     EXPLORE("explore", "Explore", AppIcons.ExploreOutline, AppIcons.Explore),
     PODCASTS("podcasts", "Podcasts", AppIcons.Podcasts, AppIcons.Podcasts),
     ARTICLES("articles", "Articles", AppIcons.Article, AppIcons.Article),
+    // Retained to restore an older saved tab selection, but no longer shown or routed.
     BROWSER("browser", "Browser", AppIcons.Public, AppIcons.Public),
     LIBRARY("library", "Library", AppIcons.LibraryMusicOutline, AppIcons.LibraryMusic),
 }
@@ -157,12 +158,12 @@ fun AppRoot(vm: PlayerViewModel) {
     // grows out of it (see CoverMorph). Whether this page did is settled as it
     // opens, before its transition is picked.
     com.darkian.omnity.ui.components.FollowCoverPages(nav, com.darkian.omnity.ui.components.CoverMorph.allowed(chromeUi), COVER_ROUTES)
-    // One dock in every layout: Home, Podcasts, Articles, Browser and Library, with Search beside it.
+    // One dock in every layout: Home, Podcasts, Articles and Library, with Search beside it.
     // Explore has no tab: it fills the Search page until a search starts. Podcasts can be
     // turned off in Settings › Appearance, to keep the dock short (issue 65).
     val podcastsTab = chromeUi.podcasts
     val dockTabs = remember(podcastsTab) {
-        Tab.entries.filter { it != Tab.EXPLORE && (it != Tab.PODCASTS || podcastsTab) }
+        Tab.entries.filter { it != Tab.EXPLORE && it != Tab.BROWSER && (it != Tab.PODCASTS || podcastsTab) }
     }
     val chromeTabs = dockTabs.map { ChromeTab(it.label, ImageVector.vectorResource(it.iconRes), ImageVector.vectorResource(it.selectedIconRes)) }
     // A page opened from inside the player (the artist, from a tap on their
@@ -266,14 +267,9 @@ fun AppRoot(vm: PlayerViewModel) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    // A page handed to the browser tab (an article link): loaded there once, then cleared.
-    var browserUrl by remember { mutableStateOf<String?>(null) }
-    // The browser's WebView, kept here across tab switches so coming back to the
-    // Browser tab reattaches it instead of starting from a blank page.
-    val browserWebViewHolder = remember { com.darkian.omnity.ui.browser.BrowserWebViewHolder() }
     // Explore had a tab once: a tab kept from then is Home's now, and Explore is on the Search page.
     LaunchedEffect(Unit) {
-        if (tab == Tab.EXPLORE) {
+        if (tab == Tab.EXPLORE || tab == Tab.BROWSER) {
             tab = Tab.HOME
             if (route == Tab.EXPLORE.route) nav.popBackStack(Tab.HOME.route, inclusive = false)
         }
@@ -571,10 +567,6 @@ fun AppRoot(vm: PlayerViewModel) {
         when {
             layout.nav != NavChrome.DOCK -> navInset + 16.dp + if (layout.nowPlaying == NowPlaying.BAR) CHROME_MINI_HEIGHT + 12.dp else 0.dp
             dockAway -> navInset + 24.dp + if (song != null) CHROME_MINI_HEIGHT + 8.dp else 0.dp
-            // The Browser tab's chrome stays folded to its one row (see the inline
-            // forcing below), so its bottom room is that row's alone, not the
-            // mini player's stack above it.
-            route == Tab.BROWSER.route -> navInset + CHROME_TAB_HEIGHT + 24.dp
             else -> navInset + CHROME_TAB_HEIGHT + 24.dp + if (song != null) CHROME_MINI_HEIGHT + 8.dp else 0.dp
         },
         if (chromeUi.reduceAnimation) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)),
@@ -861,20 +853,12 @@ fun AppRoot(vm: PlayerViewModel) {
                                 e.arguments?.getString("id").orEmpty(),
                                 content,
                                 onBack = { nav.popBackStack() },
-                                onOpenInBrowser = { link ->
-                                    browserUrl = link
-                                    pages.open(Tab.BROWSER.route)
+                                onOpenArticle = { articleId ->
+                                    nav.navigate("article/${Uri.encode(articleId)}") {
+                                        popUpTo("article/{id}") { inclusive = true }
+                                        launchSingleTop = true
+                                    }
                                 },
-                                onOpenArticle = { articleId -> pages.open("article/${Uri.encode(articleId)}") },
-                            )
-                        }
-                        page(Tab.BROWSER.route) {
-                            com.darkian.omnity.ui.browser.BrowserScreen(
-                                content,
-                                url = browserUrl,
-                                onUrlConsumed = { browserUrl = null },
-                                onOpenSettings = { pages.open("settings") },
-                                holder = browserWebViewHolder,
                             )
                         }
                         page(Tab.LIBRARY.route) {
@@ -892,6 +876,17 @@ fun AppRoot(vm: PlayerViewModel) {
                                 onRecognize = { pages.open("recognize") },
                                 onOpenList = { list ->
                                     list.playlistId?.let { pages.open("playlist/${Uri.encode(it)}") } ?: list.browseId?.let { nav.openBrowse(it) }
+                                },
+                                onMediaResult = { hit ->
+                                    when (hit) {
+                                        is com.darkian.omnity.ui.search.MediaSearchHit.ArticleHit -> pages.open("article/${Uri.encode(hit.article.id)}")
+                                        is com.darkian.omnity.ui.search.MediaSearchHit.ShowHit -> pages.open("podcast/${Uri.encode(hit.show.browseId)}")
+                                        is com.darkian.omnity.ui.search.MediaSearchHit.EpisodeHit -> vm.play(hit.episode.toSong(), "Search")
+                                        is com.darkian.omnity.ui.search.MediaSearchHit.StationHit -> {
+                                            com.darkian.omnity.data.radio.Radio.played(hit.station)
+                                            vm.play(hit.station.toSong(), "Search")
+                                        }
+                                    }
                                 },
                                 explore = {
                                     ExploreScreen(content, onMoodClick = openMood, onItemClick = openItem, showHeader = false)
@@ -1128,11 +1123,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
                         starCard()
                         BottomChrome(
-                            // Folded on the Browser tab: its WebView scrolls inside
-                            // itself and never reaches the nested-scroll collapse the
-                            // other pages fold through, so the one row is kept there
-                            // instead of the two the scroll can't tuck away.
-                            inline = (chromeScroll.inline || route == Tab.BROWSER.route) && !dockAway,
+                            inline = chromeScroll.inline && !dockAway,
                             dockAway = dockAway,
                             tabs = chromeTabs,
                             selected = if (route == SEARCH_ROUTE) null else dockTabs.indexOf(tab).takeIf { it >= 0 },

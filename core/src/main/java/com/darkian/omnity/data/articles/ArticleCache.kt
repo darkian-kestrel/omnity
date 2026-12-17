@@ -129,23 +129,27 @@ object ArticleCache {
      * picture to Coil's remote load, and nothing partial is recorded.
      */
     suspend fun cacheArticle(article: Article) {
+        // Saving means offline reading, so try to replace a feed teaser with the
+        // article's readable body before recording the cached copy.
+        val fullContent = ArticleContent.ensureContent(article)
+        val cachedArticle = ArticleStore.article(article.id) ?: fullContent?.let { article.copy(contentHtml = it) } ?: article
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            renew(article.id, now)
+            renew(cachedArticle.id, now)
             val urls = LinkedHashSet<String>()
-            article.imageUrl?.let(::httpOrNull)?.let(urls::add)
-            imageUrls(article.contentHtml, article.url).forEach(urls::add)
+            cachedArticle.imageUrl?.let(::httpOrNull)?.let(urls::add)
+            imageUrls(cachedArticle.contentHtml, cachedArticle.url).forEach(urls::add)
 
             val images = urls.mapNotNull { url ->
                 downloadImage(url)?.let { (file, bytes) -> CachedImage(url, file.name, bytes) }
             }
 
-            val html = article.contentHtml.orEmpty()
-            val contentBytes = writeContent(article.id, html)
+            val html = cachedArticle.contentHtml.orEmpty()
+            val contentBytes = writeContent(cachedArticle.id, html)
             synchronized(lock) {
-                val existing = entries[article.id]
-                entries[article.id] = Entry(
-                    articleId = article.id,
+                val existing = entries[cachedArticle.id]
+                entries[cachedArticle.id] = Entry(
+                    articleId = cachedArticle.id,
                     cachedAtMs = existing?.cachedAtMs ?: now,
                     lastAccessMs = now,
                     contentBytes = contentBytes,
@@ -154,7 +158,7 @@ object ArticleCache {
             }
             save()
             _revision.value += 1
-            enforceLimits(activeId = article.id)
+            enforceLimits(activeId = cachedArticle.id)
         }
     }
 

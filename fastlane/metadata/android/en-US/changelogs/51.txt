@@ -1,0 +1,4 @@
+• Save articles with a swipe and read saved articles offline.
+• Filter your article feed by topic and search articles, podcasts and radio together.
+• Open article links in your default browser and share articles with the standard share sheet.
+• Fix a playback service crash caused by reading player state from the wrong thread.

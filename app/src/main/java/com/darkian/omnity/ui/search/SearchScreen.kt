@@ -86,6 +86,7 @@ import com.darkian.omnity.data.model.Song
 import com.darkian.omnity.data.model.UiState
 import com.darkian.omnity.data.model.artworkAt
 import com.darkian.omnity.data.settings.AppSettings
+import com.darkian.omnity.i18n.Tr
 import com.darkian.omnity.ui.components.Artwork
 import com.darkian.omnity.ui.components.ErrorState
 import com.darkian.omnity.ui.components.MessageState
@@ -128,6 +129,7 @@ fun SearchScreen(
     onRecognize: (() -> Unit)? = null,
     /** Opens a playlist or saved album the library search found. */
     onOpenList: (LibraryList) -> Unit = {},
+    onMediaResult: (MediaSearchHit) -> Unit = {},
     /**
      * Explore, when it has no tab of its own: it fills the page until the bar
      * is tapped or holds a search, and the bar's back arrow brings it back.
@@ -148,6 +150,7 @@ fun SearchScreen(
     val library by vm.library.collectAsState()
     val libraryLists by vm.libraryLists.collectAsState()
     val addons by vm.addons.collectAsState()
+    val media by vm.media.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -262,6 +265,7 @@ fun SearchScreen(
                 onPick = { vm.onQueryChange(it) },
                 onPlay = playHit,
             )
+            source == SearchSource.MEDIA -> MediaResults(query, media, contentPadding, onMediaResult)
             submitted == null || submitted != query.trim() -> Typing(
                 query = query,
                 suggestions = suggestions,
@@ -288,6 +292,58 @@ fun SearchScreen(
                 }
                 Results(results, contentPadding, currentVideoId, isPlaying, onPlay, onPlayNext, onAddToQueue, onBrowse, vm::retry,
                     more = moreResults, onLoadMore = vm::loadMore)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaResults(
+    query: String,
+    state: UiState<List<MediaSearchHit>>?,
+    contentPadding: PaddingValues,
+    onOpen: (MediaSearchHit) -> Unit,
+) {
+    LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+        when {
+            query.isBlank() -> item {
+                MessageState(
+                    ImageVector.vectorResource(AppIcons.Search),
+                    Tr.t("Search Omnity"),
+                    message = Tr.t("Find articles in your feeds, podcast shows and episodes, and radio stations."),
+                    modifier = Modifier.padding(top = 32.dp),
+                )
+            }
+            state == null || state is UiState.Loading -> item {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+            state is UiState.Error -> item { MessageState(ImageVector.vectorResource(AppIcons.SearchOff), Tr.t("No results"), message = state.message) }
+            state is UiState.Success -> items(state.data, key = MediaSearchHit::key) { hit ->
+                val kind = when (hit) {
+                    is MediaSearchHit.ArticleHit -> Tr.t("Article")
+                    is MediaSearchHit.ShowHit -> Tr.t("Podcast")
+                    is MediaSearchHit.EpisodeHit -> Tr.t("Podcast episode")
+                    is MediaSearchHit.StationHit -> Tr.t("Radio")
+                }
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(hit) }.padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        ImageVector.vectorResource(when (hit) {
+                            is MediaSearchHit.ArticleHit -> AppIcons.Article
+                            is MediaSearchHit.ShowHit, is MediaSearchHit.EpisodeHit -> AppIcons.Podcasts
+                            is MediaSearchHit.StationHit -> AppIcons.Radio
+                        }),
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(listOf(kind, hit.subtitle).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Icon(ImageVector.vectorResource(AppIcons.ChevronRight), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
