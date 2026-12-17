@@ -1653,7 +1653,7 @@ class PlaybackService : MediaLibraryService() {
             // Finishing after the song has changed is fine — the enricher persists its
             // finds and the watcher below patches whichever queue entry they belong to.
             mediaItem?.toSong()?.takeIf { com.darkian.omnity.data.local.LocalMusic.isLocal(it.videoId) }?.let { song ->
-                scope.launch(Dispatchers.IO) {
+                scope.launch {
                     val player = mediaSession?.player
                     var duration = player?.duration?.takeIf { it > 0 } ?: 0L
                     var waited = 0L
@@ -1662,9 +1662,11 @@ class PlaybackService : MediaLibraryService() {
                         waited += 250
                         duration = player?.duration?.takeIf { it > 0 } ?: 0L
                     }
-                    com.darkian.omnity.data.local.LocalMetadataEnricher.enrich(
-                        song, if (duration > 0) duration else song.durationMillis(),
-                    )
+                    withContext(Dispatchers.IO) {
+                        com.darkian.omnity.data.local.LocalMetadataEnricher.enrich(
+                            song, if (duration > 0) duration else song.durationMillis(),
+                        )
+                    }
                 }
             }
             // The same song put onto its better stream: the swap that did it is
