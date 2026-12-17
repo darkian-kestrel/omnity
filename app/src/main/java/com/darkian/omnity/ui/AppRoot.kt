@@ -865,6 +865,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                     browserUrl = link
                                     pages.open(Tab.BROWSER.route)
                                 },
+                                onOpenArticle = { articleId -> pages.open("article/${Uri.encode(articleId)}") },
                             )
                         }
                         page(Tab.BROWSER.route) {

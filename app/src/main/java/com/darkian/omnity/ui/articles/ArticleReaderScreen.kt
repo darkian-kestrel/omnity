@@ -55,7 +55,13 @@ import java.util.Locale
 
 /** Reads one article, using the same page chrome and type as the rest of Omnity. */
 @Composable
-fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () -> Unit, onOpenInBrowser: ((String) -> Unit)? = null) {
+fun ArticleReaderScreen(
+    id: String,
+    contentPadding: PaddingValues,
+    onBack: () -> Unit,
+    onOpenInBrowser: ((String) -> Unit)? = null,
+    onOpenArticle: ((String) -> Unit)? = null,
+) {
     val articles by ArticleStore.articles.collectAsState()
     val article = remember(articles, id) { articles.firstOrNull { it.id == id } }
     var body by remember { mutableStateOf<String?>(null) }
@@ -63,6 +69,18 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
     val uriHandler = LocalUriHandler.current
     // Links open in Omnity's own browser when the shell gives one, else the system browser.
     val openExternal: (String) -> Unit = onOpenInBrowser ?: uriHandler::openUri
+    // A link to an article already kept here opens in the reader; any other web link
+    // uses the browser above, and mailto:/tel: go to the handlers that own them.
+    val openLink: (String) -> Unit = { link ->
+        when {
+            link.startsWith("http://") || link.startsWith("https://") -> {
+                val internal = ArticleStore.articleByUrl(link)
+                if (internal != null && internal.id != id && onOpenArticle != null) onOpenArticle(internal.id)
+                else openExternal(link)
+            }
+            else -> runCatching { uriHandler.openUri(link) }
+        }
+    }
 
     LaunchedEffect(id) {
         val current = article ?: return@LaunchedEffect
@@ -162,7 +180,7 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
             }
         }
         items(blocks.size, key = { index -> "block:$index" }) { index ->
-            ArticleBlockView(blocks[index], openExternal)
+            ArticleBlockView(blocks[index], openLink)
         }
         item(key = "end") { Spacer(Modifier.height(32.dp)) }
     }
@@ -216,18 +234,32 @@ private fun ArticleBlockView(block: ArticleBlock, openLink: (String) -> Unit) {
 }
 
 @Composable
-private fun List<ArticleRun>.styled(openLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-    forEach { run ->
-        withStyle(
-            SpanStyle(
-                fontWeight = if (run.bold) FontWeight.Bold else FontWeight.Normal,
-                fontStyle = if (run.italic) FontStyle.Italic else FontStyle.Normal,
-                fontFamily = if (run.code) FontFamily.Monospace else null,
-            ),
-        ) {
-            val link = run.link
-            if (link != null) withLink(LinkAnnotation.Clickable(link, null) { openLink(link) }) { append(run.text) }
-            else append(run.text)
+private fun List<ArticleRun>.styled(openLink: (String) -> Unit): AnnotatedString {
+    // A genuine link must look like one before it is tapped: accent colour and an
+    // underline, with a wash while pressed. Applied through the click annotation
+    // so the run's own bold/italic/code styling still merges over it.
+    val linkColor = MaterialTheme.colorScheme.primary
+    val linkStyles = androidx.compose.ui.text.TextLinkStyles(
+        style = SpanStyle(color = linkColor, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+        pressedStyle = SpanStyle(
+            color = linkColor,
+            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            background = linkColor.copy(alpha = 0.15f),
+        ),
+    )
+    return buildAnnotatedString {
+        forEach { run ->
+            withStyle(
+                SpanStyle(
+                    fontWeight = if (run.bold) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (run.italic) FontStyle.Italic else FontStyle.Normal,
+                    fontFamily = if (run.code) FontFamily.Monospace else null,
+                ),
+            ) {
+                val link = run.link
+                if (link != null) withLink(LinkAnnotation.Clickable(link, linkStyles) { openLink(link) }) { append(run.text) }
+                else append(run.text)
+            }
         }
     }
 }

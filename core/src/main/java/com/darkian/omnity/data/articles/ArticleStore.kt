@@ -73,6 +73,12 @@ object ArticleStore {
 
     fun article(id: String): Article? = _articles.value.firstOrNull { it.id == id }
 
+    /** The kept article a web link points at, if one of its feeds carried it. */
+    fun articleByUrl(url: String): Article? {
+        val wanted = url.trim().trimEnd('/')
+        return _articles.value.firstOrNull { it.url?.trim()?.trimEnd('/')?.equals(wanted, ignoreCase = true) == true }
+    }
+
     fun articlesFor(feedId: String): List<Article> = _articles.value.filter { it.feedId == feedId }
 
     fun bookmarked(): List<Article> = _articles.value.filter { it.bookmarked }.sortedByDescending { it.publishedMs }

@@ -191,11 +191,19 @@ fun Text(
     // Links, inline content and other annotations also carry ranges, even when
     // there are no font or paragraph spans. Never flatten an AnnotatedString:
     // the content direction is added as one more paragraph style over the
-    // whole range, and only the direction property is taken from it.
-    val directed = if (LocalTextDirectionHandled.current) text else AnnotatedString(
-        text.text, text.spanStyles,
-        text.paragraphStyles + AnnotatedString.Range(ParagraphStyle(textDirection = TextDirection.Content), 0, text.length),
-    )
+    // whole range, and only the direction property is taken from it. The
+    // string is rebuilt through the builder so link annotations survive —
+    // the three-argument constructor would silently drop them, leaving
+    // article links looking right but dead to taps.
+    val directed = if (LocalTextDirectionHandled.current) text else androidx.compose.ui.text.buildAnnotatedString {
+        append(text.text)
+        text.spanStyles.forEach { addStyle(it.item, it.start, it.end) }
+        text.paragraphStyles.forEach { addParagraphStyle(it.item, it.start, it.end) }
+        if (text.isNotEmpty()) {
+            addParagraphStyle(ParagraphStyle(textDirection = TextDirection.Content), 0, text.length)
+        }
+        text.linkAnnotations.forEach { addLinkAnnotation(it.item, it.start, it.end) }
+    }
     androidx.compose.material3.Text(
         text = directed,
         modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,

@@ -27,6 +27,16 @@ class ArticleContentTest {
         assertTrue(blocks.any { it is ArticleBlock.Quote })
     }
 
+    @Test fun mailAndPhoneLinksSurviveAsLinks() {
+        val blocks = ArticleContent.linearize(
+            """<p>Write to <a href="mailto:desk@example.org">the desk</a> or call <a href="tel:+441234">us</a>.</p>""",
+            "https://example.org/story",
+        )
+        val paragraph = blocks.filterIsInstance<ArticleBlock.Paragraph>().first()
+        assertTrue(paragraph.runs.any { it.link == "mailto:desk@example.org" })
+        assertTrue(paragraph.runs.any { it.link == "tel:+441234" })
+    }
+
     @Test fun extractionPrefersTheLargestArticleContainer() {
         val doc = org.jsoup.Jsoup.parse(
             """<html><body><nav>Navigation</nav><div class="share">Share</div>

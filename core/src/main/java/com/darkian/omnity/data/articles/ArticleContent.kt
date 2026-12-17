@@ -169,7 +169,16 @@ object ArticleContent {
                 val b = bold || tag == "b" || tag == "strong"
                 val i = italic || tag == "i" || tag == "em"
                 val c = code || tag == "code" || tag == "kbd" || tag == "samp"
-                val href = if (tag == "a") node.attr("abs:href").takeIf { it.startsWith("http") } else null
+                // Genuine links only: web addresses resolved against the page, plus the
+                // mailto:/tel: schemes a reader can hand to the dialer/mail app. Bare
+                // fragments (#section) have nowhere to go in the native reader.
+                val href = if (tag == "a") {
+                    val raw = node.attr("href")
+                    when {
+                        raw.startsWith("mailto:") || raw.startsWith("tel:") -> raw
+                        else -> node.attr("abs:href").takeIf { it.startsWith("http") }
+                    }
+                } else null
                 val l = link ?: href
                 node.childNodes().forEach { collect(it, b, i, l, c, out) }
             }
