@@ -113,6 +113,41 @@ class RssParserTest {
         assertNotNull(feed.articles[0].guid)
     }
 
+    @Test fun mediaContentSuppliesTheImageWithoutSwallowingTheBody() {
+        val feed = RssParser.parse(
+            """<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel><title>Example</title>
+              <item>
+                <title>Story</title>
+                <link>https://news.example.org/story</link>
+                <media:content url="//cdn.example.org/hero.jpg" medium="image" type="image/jpeg"/>
+                <content:encoded><![CDATA[<p>The body.</p>]]></content:encoded>
+              </item>
+            </channel></rss>""",
+            url,
+        )!!
+        val article = feed.articles.single()
+        assertEquals("https://cdn.example.org/hero.jpg", article.imageUrl)
+        assertTrue(article.contentHtml!!.contains("The body."))
+    }
+
+    @Test fun findImageSkipsTrackersAndUsesLazySources() {
+        assertEquals(
+            "https://cdn.example.org/lazy.jpg",
+            RssParser.findImage(
+                """<img width="1" height="1" src="/pixel.gif"/><img data-src="/lazy.jpg"/>""",
+                "https://news.example.org/story",
+            ),
+        )
+        assertEquals(
+            "https://cdn.example.org/wide.jpg",
+            RssParser.findImage(
+                """<img srcset="/wide.jpg 800w, /small.jpg 400w"/>""",
+                "https://news.example.org/story",
+            ),
+        )
+    }
+
     @Test fun parsesCommonDates() {
         assertTrue(RssParser.dateOf("Mon, 02 Mar 2026 09:00:00 +0000")!! > 0)
         assertTrue(RssParser.dateOf("2026-04-14T10:30:00Z")!! > 0)

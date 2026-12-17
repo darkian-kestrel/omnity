@@ -1,6 +1,5 @@
 package com.darkian.omnity.ui.articles
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.darkian.omnity.data.articles.ArticleBlock
 import com.darkian.omnity.data.articles.ArticleContent
 import com.darkian.omnity.data.articles.ArticleRun
@@ -69,6 +68,11 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
         val current = article ?: return@LaunchedEffect
         ArticleStore.setRead(id, true)
         body = current.contentHtml
+        // A feed that sent no picture: borrow the body's first one as the thumbnail.
+        if (current.imageUrl.isNullOrBlank()) {
+            ArticleContent.firstImage(current.contentHtml, current.url)
+                ?.let { ArticleStore.setImageUrl(id, it) }
+        }
         // Feeder's reading mode: try the full page when the feed carries only a teaser.
         if ((current.contentHtml?.length ?: 0) < 400 && current.url != null) {
             loading = true
@@ -128,10 +132,14 @@ fun ArticleReaderScreen(id: String, contentPadding: PaddingValues, onBack: () ->
                 )
                 if (!article.imageUrl.isNullOrBlank() && !usingSummary) {
                     Spacer(Modifier.height(12.dp))
-                    AsyncImage(
-                        model = article.imageUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+                    val heroPx = with(LocalDensity.current) { 1200.dp.roundToPx() }
+                    ArticleArtwork(
+                        article.imageUrl,
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                        widthPx = heroPx,
+                        fitAspectToImage = true,
                     )
                 }
             }
@@ -184,10 +192,15 @@ private fun ArticleBlockView(block: ArticleBlock, openLink: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
         )
         is ArticleBlock.Image -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            AsyncImage(
-                model = block.url,
+            val bodyPx = with(LocalDensity.current) { 1200.dp.roundToPx() }
+            ArticleArtwork(
+                block.url,
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
                 contentDescription = block.caption.ifBlank { null },
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+                widthPx = bodyPx,
+                fitAspectToImage = true,
             )
             if (block.caption.isNotBlank()) Text(block.caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }

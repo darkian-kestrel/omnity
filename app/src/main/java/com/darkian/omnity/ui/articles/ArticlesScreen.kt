@@ -390,23 +390,29 @@ private fun ArticleRow(
     onOpen: (String) -> Unit,
     onBookmark: (Boolean) -> Unit,
 ) {
+    // Read articles sit on a gray wash with gray text; unread keep the plain surface.
+    val readTitleColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+    val readBodyColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else Color.Unspecified
     Row(
         Modifier
             .fillMaxWidth()
+            .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
             .clickable { onOpen(article.id) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!article.imageUrl.isNullOrBlank()) {
-            com.darkian.omnity.ui.components.Artwork(
+            val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+            ArticleArtwork(
                 article.imageUrl,
-                Modifier.size(72.dp),
-                shape = RoundedCornerShape(10.dp),
-                placeholder = ImageVector.vectorResource(AppIcons.Article),
+                Modifier.size(width = 120.dp, height = 96.dp),
+                shape = RoundedCornerShape(12.dp),
+                widthPx = thumbPx,
+                heightPx = thumbPx,
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(article.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(article.title, style = MaterialTheme.typography.titleMedium, color = readTitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val whenText = if (article.publishedMs > 0) {
                 runCatching { SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(article.publishedMs)) }.getOrNull().orEmpty()
             } else ""
@@ -418,7 +424,7 @@ private fun ArticleRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (article.summary.isNotBlank()) {
-                Text(article.summary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(article.summary, style = MaterialTheme.typography.bodySmall, color = readBodyColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         IconButton(onClick = { onBookmark(!article.bookmarked) }) {
@@ -433,7 +439,7 @@ private fun ArticleRow(
 @Composable
 private fun ArticlePlaceholder() {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer))
+        Box(Modifier.size(width = 120.dp, height = 96.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer))
         Column(Modifier.weight(1f)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainer).size(18.dp))
             Box(Modifier.fillMaxWidth(0.6f).padding(vertical = 4.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainer).size(12.dp))

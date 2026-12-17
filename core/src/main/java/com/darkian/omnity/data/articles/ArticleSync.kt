@@ -80,7 +80,10 @@ object ArticleSync {
         }
         return incoming.filter { article ->
             val old = existing[article.id]
-            old == null || old.title != article.title || old.contentHtml != article.contentHtml || old.publishedMs != article.publishedMs
+            // An image-only change stages too: a thumbnail fixed by the feed (or missed
+            // when the article first arrived) must heal instead of staying blank forever.
+            old == null || old.title != article.title || old.contentHtml != article.contentHtml ||
+                old.publishedMs != article.publishedMs || old.imageUrl != article.imageUrl
         }.map { article ->
             val old = existing[article.id]
             if (old == null) article else article.copy(bookmarked = old.bookmarked, read = old.read, updatedMs = old.updatedMs)

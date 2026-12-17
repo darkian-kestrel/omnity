@@ -128,24 +128,34 @@ object RssParser {
                 val type = parser.getAttributeValue(null, "type").orEmpty()
                 when {
                     href == null -> if (article.link == null) article.link = text(parser).ifBlank { null }
-                    rel == "enclosure" && type.startsWith("image/") -> article.image = href
+                    rel == "enclosure" && type.startsWith("image/") -> article.image = httpUrl(href)
                     rel == null || rel == "alternate" -> if (article.link == null) article.link = href
                 }
             }
             "description", "summary" -> if (article.description == null) article.description = text(parser)
-            "content", "encoded" -> if (article.content == null) article.content = text(parser)
+            // media:content carries its picture in a url attribute and collides by local
+            // name with content:encoded below: an image one must not swallow the body.
+            "content" -> {
+                val mediaUrl = parser.getAttributeValue(null, "url")?.let(::httpUrl)
+                val isImage = parser.getAttributeValue(null, "medium") == "image" ||
+                    parser.getAttributeValue(null, "type").orEmpty().startsWith("image/")
+                if (mediaUrl != null && isImage) {
+                    if (article.image == null) article.image = mediaUrl
+                } else if (article.content == null) article.content = text(parser)
+            }
+            "encoded" -> if (article.content == null) article.content = text(parser)
             "pubDate", "published" -> if (article.published == null) article.published = text(parser)
             "updated", "date" -> if (article.published == null) article.published = text(parser)
             "author", "creator" -> if (article.author == null) article.author = plain(text(parser)).ifBlank { null }
             "name" -> if (article.author == null) article.author = text(parser).ifBlank { null }
             "thumbnail" -> if (article.image == null) {
-                article.image = parser.getAttributeValue(null, "url")?.takeIf { it.startsWith("http") } ?: text(parser).takeIf { it.startsWith("http") }
+                article.image = parser.getAttributeValue(null, "url")?.let(::httpUrl) ?: text(parser).let(::httpUrl)
             }
             "enclosure" -> if (article.image == null && parser.getAttributeValue(null, "type").orEmpty().startsWith("image/")) {
-                article.image = parser.getAttributeValue(null, "url")?.takeIf { it.startsWith("http") }
+                article.image = parser.getAttributeValue(null, "url")?.let(::httpUrl)
             }
             "image" -> if (article.image == null) {
-                article.image = parser.getAttributeValue(null, "href")?.takeIf { it.startsWith("http") } ?: text(parser).takeIf { it.startsWith("http") }
+                article.image = parser.getAttributeValue(null, "href")?.let(::httpUrl) ?: text(parser).let(::httpUrl)
             }
             "category" -> {
                 val value = parser.getAttributeValue(null, "term") ?: text(parser)
@@ -219,12 +229,38 @@ object RssParser {
         }.getOrDefault(html.take(MAX_TEXT))
     }
 
+    /** An absolute http(s) address for [raw], protocol-relative ones on https; null otherwise. */
+    internal fun httpUrl(raw: String?): String? {
+        val value = raw?.trim().orEmpty()
+        return when {
+            value.startsWith("http://") || value.startsWith("https://") -> value
+            value.startsWith("//") -> "https:$value"
+            else -> null
+        }
+    }
+
     internal fun findImage(html: String?, baseUrl: String): String? {
         if (html.isNullOrBlank()) return null
         return runCatching {
             val doc = Jsoup.parseBodyFragment(html, baseUrl)
-            doc.select("img[src]").firstOrNull()?.attr("abs:src")?.takeIf { it.startsWith("http") }
+            // The first usable picture: lazy-loaded images keep theirs in data-src or
+            // srcset, and 1x1 trackers are skipped rather than stored as the thumbnail.
+            doc.select("img").firstNotNullOfOrNull { element ->
+                if (element.attr("width") == "1" || element.attr("height") == "1") null
+                else httpUrl(element.attr("abs:src")) ?: httpUrl(element.attr("abs:data-src"))
+                    ?: srcsetUrl(element.attr("srcset"), baseUrl)
+                    ?: httpUrl(element.attr("abs:src"))
+            }
         }.getOrNull()
+    }
+
+    /** The first candidate of a srcset, resolved against [baseUrl]. */
+    internal fun srcsetUrl(srcset: String?, baseUrl: String): String? {
+        val first = srcset?.split(",")?.firstOrNull()?.trim()?.split(Regex("\\s+"))?.firstOrNull().orEmpty()
+        if (first.isEmpty()) return null
+        httpUrl(first)?.let { return it }
+        return runCatching { java.net.URI(baseUrl).resolve(first).toString() }
+            .getOrNull()?.let(::httpUrl)
     }
 
     /** JSON Feed v1 (https://jsonfeed.org/version/1), mapped to the same intermediate model. */
@@ -243,7 +279,7 @@ object RssParser {
                 contentHtml = html?.take(MAX_TEXT),
                 author = item.author?.name,
                 publishedMs = dateOf(item.datePublished) ?: 0L,
-                imageUrl = item.image?.takeIf { it.startsWith("http") } ?: findImage(html, base),
+                imageUrl = httpUrl(item.image) ?: findImage(html, base),
                 categories = item.tags ?: emptyList(),
             )
         }

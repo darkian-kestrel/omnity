@@ -21,6 +21,18 @@ class ArticleSyncTest {
         assertEquals("https://example.org/1", staged[0].url)
     }
 
+    @Test fun anImageOnlyChangeStagesSoTheThumbnailHeals() {
+        val saved = ArticleSync.staged(feed, parsed, 5000L).single()
+        val healed = ArticleSync.staged(
+            feed,
+            parsed.copy(articles = listOf(raw.copy(imageUrl = "https://example.org/thumb.jpg"))),
+            6000L,
+            mapOf(saved.id to saved),
+        )
+        assertEquals(1, healed.size)
+        assertEquals("https://example.org/thumb.jpg", healed[0].imageUrl)
+    }
+
     @Test fun anUnchangedRefreshStagesNothingAndKeepsBookmarks() {
         val saved = ArticleSync.staged(feed, parsed, 5000L).single().copy(bookmarked = true, read = true)
         assertTrue(ArticleSync.staged(feed, parsed, 6000L, mapOf(saved.id to saved)).isEmpty())

@@ -133,6 +133,11 @@ object ArticleStore {
         it.copy(contentHtml = html.take(MAX_BODY), updatedMs = System.currentTimeMillis())
     }
 
+    /** Gives an article the picture found in its (upgraded) body; never replaces one it has. */
+    fun setImageUrl(id: String, url: String) = change(id) {
+        if (it.imageUrl.isNullOrBlank()) it.copy(imageUrl = url) else it
+    }
+
     private fun change(id: String, edit: (Article) -> Article) {
         synchronized(lock) {
             val current = _articles.value.firstOrNull { it.id == id } ?: return

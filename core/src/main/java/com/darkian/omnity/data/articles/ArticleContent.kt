@@ -49,6 +49,10 @@ object ArticleContent {
                     val html = extract(Jsoup.parse(source.inputStream(), null, address))
                     if (plainLength(html) > plainLength(current.orEmpty())) {
                         ArticleStore.setContent(article.id, html)
+                        // The fuller page often carries the picture the feed never sent.
+                        if (article.imageUrl.isNullOrBlank()) {
+                            RssParser.findImage(html, address)?.let { ArticleStore.setImageUrl(article.id, it) }
+                        }
                         html
                     } else null
                 }
@@ -103,12 +107,12 @@ object ArticleContent {
                 if (entries.isNotEmpty()) blocks.add(ArticleBlock.Items(tag == "ol", entries))
             }
             tag == "img" -> {
-                val url = element.attr("abs:src").takeIf { it.startsWith("http") }
+                val url = imgUrl(element)
                 if (url != null) blocks.add(ArticleBlock.Image(url, element.attr("alt").take(160)))
             }
             tag == "figure" -> {
                 val image = element.select("img").firstOrNull()
-                val url = image?.attr("abs:src")?.takeIf { it.startsWith("http") }
+                val url = image?.let(::imgUrl)
                 if (url != null) blocks.add(ArticleBlock.Image(url, element.select("figcaption").firstOrNull()?.text().orEmpty().take(160)))
             }
             tag == "pre" -> blocks.add(ArticleBlock.Paragraph(listOf(ArticleRun(element.text(), code = true))))
@@ -119,6 +123,14 @@ object ArticleContent {
             else -> addParagraph(runsOf(element), blocks)
         }
     }
+
+    /** An image's address as written: src, then lazy data-src, then the first srcset entry. */
+    internal fun imgUrl(element: Element): String? =
+        RssParser.httpUrl(element.attr("abs:src")) ?: RssParser.httpUrl(element.attr("abs:data-src"))
+            ?: RssParser.srcsetUrl(element.attr("srcset"), element.baseUri())
+
+    /** The first picture in [html], for healing a thumbnail the feed never supplied. */
+    fun firstImage(html: String?, baseUrl: String? = null): String? = RssParser.findImage(html, baseUrl.orEmpty())
 
     private fun isBlock(tag: String): Boolean =
         tag == "p" || tag == "div" || tag == "section" || tag == "article" || tag == "main" ||
