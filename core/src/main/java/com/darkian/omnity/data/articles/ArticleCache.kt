@@ -81,7 +81,7 @@ object ArticleCache {
         // Writes cut short by a kill leave .part files: they were never recorded, so drop them.
         scope.launch {
             runCatching {
-                dir.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.forEach(File::delete)
+                dir.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.forEach { it.delete() }
                 enforceLimits(activeId = null)
             }
         }
@@ -202,8 +202,8 @@ object ArticleCache {
     fun clearAll() {
         synchronized(lock) { entries.clear() }
         root?.let { dir ->
-            runCatching { File(dir, "content").listFiles()?.forEach(File::delete) }
-            runCatching { File(dir, "images").listFiles()?.forEach(File::delete) }
+            runCatching { File(dir, "content").listFiles()?.forEach { it.delete() } }
+            runCatching { File(dir, "images").listFiles()?.forEach { it.delete() } }
         }
         save()
         _revision.value += 1

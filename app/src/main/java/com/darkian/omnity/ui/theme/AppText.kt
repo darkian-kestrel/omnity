@@ -198,11 +198,17 @@ fun Text(
     val directed = if (LocalTextDirectionHandled.current) text else androidx.compose.ui.text.buildAnnotatedString {
         append(text.text)
         text.spanStyles.forEach { addStyle(it.item, it.start, it.end) }
-        text.paragraphStyles.forEach { addParagraphStyle(it.item, it.start, it.end) }
+        text.paragraphStyles.forEach { addStyle(it.item, it.start, it.end) }
         if (text.isNotEmpty()) {
-            addParagraphStyle(ParagraphStyle(textDirection = TextDirection.Content), 0, text.length)
+            addStyle(ParagraphStyle(textDirection = TextDirection.Content), 0, text.length)
         }
-        text.linkAnnotations.forEach { addLinkAnnotation(it.item, it.start, it.end) }
+        text.linkAnnotations.forEach { ann ->
+            when (val link = ann.item) {
+                is androidx.compose.ui.text.LinkAnnotation.Clickable -> addLink(link, ann.start, ann.end)
+                is androidx.compose.ui.text.LinkAnnotation.Url -> addLink(link, ann.start, ann.end)
+                else -> Unit
+            }
+        }
     }
     androidx.compose.material3.Text(
         text = directed,
