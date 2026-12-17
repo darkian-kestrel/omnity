@@ -133,14 +133,14 @@ class RssParserTest {
 
     @Test fun findImageSkipsTrackersAndUsesLazySources() {
         assertEquals(
-            "https://cdn.example.org/lazy.jpg",
+            "https://news.example.org/lazy.jpg",
             RssParser.findImage(
                 """<img width="1" height="1" src="/pixel.gif"/><img data-src="/lazy.jpg"/>""",
                 "https://news.example.org/story",
             ),
         )
         assertEquals(
-            "https://cdn.example.org/wide.jpg",
+            "https://news.example.org/wide.jpg",
             RssParser.findImage(
                 """<img srcset="/wide.jpg 800w, /small.jpg 400w"/>""",
                 "https://news.example.org/story",
