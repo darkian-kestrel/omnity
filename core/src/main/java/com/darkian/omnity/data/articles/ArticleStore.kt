@@ -91,6 +91,20 @@ object ArticleStore {
         save()
     }
 
+    /**
+     * Drops a feed's kept articles the feed no longer carries, before its fresh set is
+     * upserted: a refresh replaces the feed's articles instead of shoving new ones on top
+     * of stale ones. Bookmarked copies stay — saving an article is keeping it.
+     */
+    fun removeStaleFeedArticles(feedId: String, keepIds: Set<String>) {
+        synchronized(lock) {
+            _articles.value = _articles.value.filter { article ->
+                article.feedId != feedId || article.id in keepIds || article.bookmarked
+            }
+        }
+        save()
+    }
+
     fun removeFeed(id: String) {
         synchronized(lock) {
             _feeds.value = _feeds.value.filterNot { it.id == id }

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkian.omnity.data.articles.Article
 import com.darkian.omnity.data.articles.ArticleCache
+import com.darkian.omnity.data.articles.ArticleContent
 import com.darkian.omnity.data.articles.ArticleCatalogue
 import com.darkian.omnity.data.articles.ArticleStore
 import com.darkian.omnity.data.articles.CatalogueFeed
@@ -241,6 +242,12 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
             else -> items(visible, key = { it.id }) { article ->
                 ArticleRow(article, feedTitles[article.feedId].orEmpty(), onOpenArticle, onBookmark = { on ->
                     ArticleStore.setBookmarked(article.id, on)
+                    // Bookmarking is also the download action (there is no other):
+                    // fetch the full text if the feed sent a teaser, then cache it whole.
+                    if (on) scope.launch {
+                        if ((article.contentHtml?.length ?: 0) < 400) ArticleContent.ensureContent(article)
+                        ArticleCache.cacheArticle(ArticleStore.article(article.id) ?: article)
+                    }
                 })
             }
         }
@@ -394,6 +401,32 @@ private fun ArticleRow(
     // Read articles sit on a gray wash with gray text; unread keep the plain surface.
     val readTitleColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
     val readBodyColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else Color.Unspecified
+    // One action either way: swiping the row toggles its bookmark, then settles back.
+    val rowScope = rememberCoroutineScope()
+    val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState()
+    androidx.compose.material3.SwipeToDismissBox(
+        state = swipeState,
+        backgroundContent = {
+            val direction = swipeState.targetValue
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 20.dp),
+                contentAlignment = if (direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(
+                    ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
+                    if (article.bookmarked) "Remove bookmark" else "Bookmark article",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        },
+        onDismiss = { direction ->
+            if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                onBookmark(!article.bookmarked)
+                rowScope.launch { swipeState.reset() }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -437,6 +470,7 @@ private fun ArticleRow(
                 if (article.bookmarked) "Remove bookmark" else "Bookmark article",
             )
         }
+    }
     }
 }
 

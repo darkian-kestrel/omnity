@@ -98,6 +98,10 @@ object ArticleSync {
             val now = System.currentTimeMillis()
             val changed = staged(feed, parsed, now, existing)
             val added = changed.count { existing[it.id] == null }
+            // The refresh replaces this feed's articles: ones the feed dropped go,
+            // instead of lingering under the new arrivals forever.
+            val incomingIds = parsed.articles.map { ArticleIds.article(feed.id, it.guid) }.toSet()
+            ArticleStore.removeStaleFeedArticles(feed.id, incomingIds)
             ArticleStore.upsertArticles(changed)
             ArticleStore.updateFeed(feed.id, lastSyncMs = now, lastError = null)
             added
