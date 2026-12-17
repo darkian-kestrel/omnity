@@ -619,6 +619,28 @@ private fun settingsSections(
     var cacheBytes by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { AudioCache.usedBytes(context) } }
+    var articleCacheBytes by remember { mutableLongStateOf(0L) }
+    var articleRetentionDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        articleCacheBytes = withContext(Dispatchers.IO) { com.darkian.omnity.data.articles.ArticleCache.usedBytes() }
+    }
+    if (articleRetentionDialog) {
+        ChoiceSheet(
+            title = "Keep read articles offline for",
+            options = listOf(3, 7),
+            selected = if (lib.articleRetentionDays == 3) 3 else 7,
+            label = { if (it == 3) "3 days" else "7 days" },
+            onSelect = { days ->
+                AppSettings.updateLibrary { it.copy(articleRetentionDays = days) }
+                scope.launch {
+                    withContext(Dispatchers.IO) { com.darkian.omnity.data.articles.ArticleCache.enforceLimits(activeId = null) }
+                    articleCacheBytes = withContext(Dispatchers.IO) { com.darkian.omnity.data.articles.ArticleCache.usedBytes() }
+                }
+                articleRetentionDialog = false
+            },
+            onDismiss = { articleRetentionDialog = false },
+        )
+    }
     var playlistCacheBytes by remember { mutableLongStateOf(0L) }
     LaunchedEffect(lib.cachePlaylists) {
         playlistCacheBytes = if (lib.cachePlaylists) withContext(Dispatchers.IO) { com.darkian.omnity.data.library.LibraryCache.playlistBytes() } else 0L
@@ -2177,6 +2199,21 @@ private fun settingsSections(
                         }
                     }, summary = if (playlistCacheBytes > 0) com.darkian.omnity.i18n.Tr.f("Using {0}", Formatter.formatShortFileSize(context, playlistCacheBytes)) else "None kept",
                         icon = ImageVector.vectorResource(AppIcons.DeleteSweep), enabled = lib.cachePlaylists)
+                },
+                Entry("Keep read articles for", "articles offline retention days read cache") {
+                    NavRow("Keep read articles for", { articleRetentionDialog = true },
+                        summary = "Articles and their pictures kept offline for ${lib.articleRetentionDays} days (up to 256 MB)",
+                        icon = ImageVector.vectorResource(AppIcons.Article))
+                },
+                Entry("Clear article cache", "articles offline free space") {
+                    NavRow("Clear article cache", {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { com.darkian.omnity.data.articles.ArticleCache.clearAll() }
+                            articleCacheBytes = 0
+                            message = "Article cache cleared."
+                        }
+                    }, summary = if (articleCacheBytes > 0) com.darkian.omnity.i18n.Tr.f("Using {0}", Formatter.formatShortFileSize(context, articleCacheBytes)) else "None kept",
+                        icon = ImageVector.vectorResource(AppIcons.DeleteSweep))
                 },
                 Entry("Delete downloaded updates", "apk update installer free space") {
                     NavRow("Delete downloaded updates", {

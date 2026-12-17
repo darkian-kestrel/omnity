@@ -53,6 +53,8 @@ fun ArticleArtwork(
     heightPx: Int = 0,
     /** Size the box to the picture's own aspect (reader images) instead of the caller's size. */
     fitAspectToImage: Boolean = false,
+    /** The offline copy cached beside remote loads; preferred when present. */
+    localFile: java.io.File? = null,
 ) {
     var attempt by remember(url) { mutableIntStateOf(0) }
     var loading by remember(url) { mutableStateOf(true) }
@@ -71,9 +73,9 @@ fun ArticleArtwork(
     }
 
     val context = LocalContext.current
-    val model = remember(url, attempt, widthPx, heightPx) {
-        if (url.isNullOrBlank()) null else ImageRequest.Builder(context)
-            .data(url)
+    val model = remember(url, attempt, widthPx, heightPx, localFile) {
+        if (url.isNullOrBlank() && localFile == null) null else ImageRequest.Builder(context)
+            .data(localFile ?: url)
             .size(
                 if (widthPx > 0) Dimension.Pixels(widthPx) else Dimension.Original,
                 if (heightPx > 0) Dimension.Pixels(heightPx) else Dimension.Original,

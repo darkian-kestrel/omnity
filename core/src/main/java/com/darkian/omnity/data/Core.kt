@@ -84,6 +84,7 @@ object Core {
         java.io.File(app.filesDir, "waveforms").takeIf { it.exists() }?.let { dir -> Thread { dir.deleteRecursively() }.start() }
         com.darkian.omnity.data.podcasts.Podcasts.init(app)
         com.darkian.omnity.data.articles.ArticleStore.init(app)
+        com.darkian.omnity.data.articles.ArticleCache.init(app)
         com.darkian.omnity.data.library.ResumePoints.init(app)
         com.darkian.omnity.data.innertube.VideoAvailability.init(app)
         AlbumCovers.init(app)
@@ -120,6 +121,7 @@ object Core {
         LibraryStore.flush()
         History.flush()
         com.darkian.omnity.data.articles.ArticleStore.flush()
+        com.darkian.omnity.data.articles.ArticleCache.flush()
         com.darkian.omnity.data.history.ListenedCollections.flush()
         Downloads.flush()
         com.darkian.omnity.data.telegram.Telegram.flush()

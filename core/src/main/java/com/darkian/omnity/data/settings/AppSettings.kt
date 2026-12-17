@@ -994,6 +994,8 @@ data class LibrarySettings(
      * and are only checked for changes; see [com.darkian.omnity.data.library.LibraryCache].
      */
     val cachePlaylists: Boolean = true,
+    /** Days a read article is kept offline (3 or 7); reopening an article renews the count. */
+    val articleRetentionDays: Int = 7,
 )
 
 /**

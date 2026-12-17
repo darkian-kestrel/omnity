@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkian.omnity.data.articles.Article
+import com.darkian.omnity.data.articles.ArticleCache
 import com.darkian.omnity.data.articles.ArticleCatalogue
 import com.darkian.omnity.data.articles.ArticleStore
 import com.darkian.omnity.data.articles.CatalogueFeed
@@ -403,12 +404,15 @@ private fun ArticleRow(
     ) {
         if (!article.imageUrl.isNullOrBlank()) {
             val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+            val cacheTick by ArticleCache.revision.collectAsState()
+            val localThumb = remember(cacheTick, article.imageUrl) { ArticleCache.imageFile(article.imageUrl) }
             ArticleArtwork(
                 article.imageUrl,
                 Modifier.size(width = 120.dp, height = 96.dp),
                 shape = RoundedCornerShape(12.dp),
                 widthPx = thumbPx,
                 heightPx = thumbPx,
+                localFile = localThumb,
             )
         }
         Column(Modifier.weight(1f)) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.darkian.omnity.data.articles.ArticleBlock
+import com.darkian.omnity.data.articles.ArticleCache
 import com.darkian.omnity.data.articles.ArticleContent
 import com.darkian.omnity.data.articles.ArticleRun
 import com.darkian.omnity.data.articles.ArticleStore
@@ -52,6 +53,7 @@ import com.darkian.omnity.ui.theme.Text
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Reads one article, using the same page chrome and type as the rest of Omnity. */
 @Composable
@@ -98,6 +100,11 @@ fun ArticleReaderScreen(
             if (full != null) body = full
             loading = false
         }
+        // Keep this article (and its pictures) for offline reading. Opening renewed its
+        // retention at once; the download itself runs beside reading, never blocking it,
+        // and this article is shielded from eviction while it is on screen.
+        ArticleCache.renew(id)
+        launch { ArticleCache.cacheArticle(ArticleStore.article(id) ?: current) }
     }
 
     if (article == null) {
@@ -151,6 +158,8 @@ fun ArticleReaderScreen(
                 if (!article.imageUrl.isNullOrBlank() && !usingSummary) {
                     Spacer(Modifier.height(12.dp))
                     val heroPx = with(LocalDensity.current) { 1200.dp.roundToPx() }
+                    val cacheTick by ArticleCache.revision.collectAsState()
+                    val heroFile = remember(cacheTick, article.imageUrl) { ArticleCache.imageFile(article.imageUrl) }
                     ArticleArtwork(
                         article.imageUrl,
                         Modifier.fillMaxWidth(),
@@ -158,6 +167,7 @@ fun ArticleReaderScreen(
                         contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
                         widthPx = heroPx,
                         fitAspectToImage = true,
+                        localFile = heroFile,
                     )
                 }
             }
@@ -188,6 +198,7 @@ fun ArticleReaderScreen(
 
 @Composable
 private fun ArticleBlockView(block: ArticleBlock, openLink: (String) -> Unit) {
+    val cacheTick by ArticleCache.revision.collectAsState()
     when (block) {
         is ArticleBlock.Heading -> Text(
             block.runs.styled(openLink),
@@ -211,6 +222,7 @@ private fun ArticleBlockView(block: ArticleBlock, openLink: (String) -> Unit) {
         )
         is ArticleBlock.Image -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             val bodyPx = with(LocalDensity.current) { 1200.dp.roundToPx() }
+            val localFile = remember(cacheTick, block.url) { ArticleCache.imageFile(block.url) }
             ArticleArtwork(
                 block.url,
                 Modifier.fillMaxWidth(),
@@ -219,6 +231,7 @@ private fun ArticleBlockView(block: ArticleBlock, openLink: (String) -> Unit) {
                 contentDescription = block.caption.ifBlank { null },
                 widthPx = bodyPx,
                 fitAspectToImage = true,
+                localFile = localFile,
             )
             if (block.caption.isNotBlank()) Text(block.caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
