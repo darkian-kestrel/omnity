@@ -308,6 +308,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         com.darkian.omnity.data.AppInUse.started.value = true
         super.onCreate()
+        watchLocalEnrichment()
         val context: Context = this
         PlaybackHooks.notificationProvider?.invoke(context)?.let { setMediaNotificationProvider(it) }
         // The app died last time while the phone's DAC or jack was being opened exclusively
@@ -1647,6 +1648,25 @@ class PlaybackService : MediaLibraryService() {
                     AudioCache.enforceLimit(applicationContext)
                 }
             }
+            // A local file's missing words and sleeve are fetched beside playback (never
+            // before it): wait briefly for the player's exact length, then hand over.
+            // Finishing after the song has changed is fine — the enricher persists its
+            // finds and the watcher below patches whichever queue entry they belong to.
+            mediaItem?.toSong()?.takeIf { com.darkian.omnity.data.local.LocalMusic.isLocal(it.videoId) }?.let { song ->
+                scope.launch(Dispatchers.IO) {
+                    val player = mediaSession?.player
+                    var duration = player?.duration?.takeIf { it > 0 } ?: 0L
+                    var waited = 0L
+                    while (duration <= 0 && waited < 10_000) {
+                        kotlinx.coroutines.delay(250)
+                        waited += 250
+                        duration = player?.duration?.takeIf { it > 0 } ?: 0L
+                    }
+                    com.darkian.omnity.data.local.LocalMetadataEnricher.enrich(
+                        song, if (duration > 0) duration else song.durationMillis(),
+                    )
+                }
+            }
             // The same song put onto its better stream: the swap that did it is
             // still running, waiting to bring the volume back up. A new upgrade
             // check here used to cancel it and leave every song after silent.
@@ -2104,6 +2124,31 @@ class PlaybackService : MediaLibraryService() {
 
     private val artistCredits = LinkedHashMap<String, com.darkian.omnity.data.model.Song>()
     private var artistCreditJob: Pair<String, Job>? = null
+
+    /**
+     * When background enrichment lands a cover for a queued local song, patch that entry's
+     * artwork in place — the same queue-sparing replacement [refreshArtistCredit] uses, so
+     * playback position and the rest of the queue are untouched.
+     */
+    private fun watchLocalEnrichment() {
+        scope.launch {
+            com.darkian.omnity.data.local.LocalMetadataEnricher.updated.collect { update ->
+                val (id, _) = update ?: return@collect
+                val player = mediaSession?.player ?: return@collect
+                val index = (0 until player.mediaItemCount)
+                    .firstOrNull { player.getMediaItemAt(it).mediaId == id } ?: return@collect
+                val item = player.getMediaItemAt(index)
+                val cover = com.darkian.omnity.data.covers.AlbumCovers.cached(item.toSong()) ?: return@collect
+                val uri = cover.artworkAt(com.darkian.omnity.data.model.NOTIFICATION_ART_PX)
+                    ?.let(android.net.Uri::parse) ?: return@collect
+                if (item.mediaMetadata.artworkUri == uri) return@collect
+                val patched = item.buildUpon().setMediaMetadata(
+                    item.mediaMetadata.buildUpon().setArtworkUri(uri).build(),
+                ).build()
+                player.replaceMediaItem(index, patched)
+            }
+        }
+    }
 
     /** Repair compilation placeholders using the watch entry for the same video, never a title guess. */
     private fun refreshArtistCredit(item: MediaItem?) {

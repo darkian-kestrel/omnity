@@ -177,6 +177,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            // A cover found in the background for the song now playing replaces the
+            // placeholder once it is decoded, the same as a cover found on screen.
+            com.darkian.omnity.data.local.LocalMetadataEnricher.updated.collect { update ->
+                val (id, _) = update ?: return@collect
+                val song = player.currentSong.value?.takeIf { it.videoId == id } ?: return@collect
+                if (!AppSettings.ui.value.albumCovers) return@collect
+                com.darkian.omnity.data.covers.AlbumCovers.cached(song)?.let {
+                    if (warmArtwork(it) && player.currentSong.value?.videoId == id) betterCover.value = id to it
+                }
+            }
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             // Reading the cookie starts the WebView engine: off the main thread, and not at app start.
             com.darkian.omnity.ui.spotify.SpotifyConnection.refresh()
@@ -277,7 +289,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             // A new title on the same id (a song from an add-on matched to an upload) is a new song too.
             currentSong.distinctUntilChangedBy { it?.let { s -> Triple(s.videoId, s.title, s.artist) } },
             AppSettings.lyrics.map { Triple(it.ordered, it.preferWordSynced, it.chosen) }.distinctUntilChanged(),
-        ) { song, _ -> song }.collectLatest { song ->
+            // A local song enriched in the background while it plays: re-read what's kept.
+            com.darkian.omnity.data.local.LocalMetadataEnricher.updated,
+        ) { song, _, _ -> song }.collectLatest { song ->
             if (song == null) return@collectLatest
             // A station has no fixed song to look lyrics up for.
             if (com.darkian.omnity.data.radio.Radio.isRadio(song.videoId)) {
