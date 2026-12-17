@@ -459,7 +459,7 @@ class PlayerSwipeDownTest {
         assertEquals(1, closes)
     }
 
-    @Test fun aTapOnATimedLyricAlignsWithoutSeekingAndALongPressStillPicksIt() {
+    @Test fun aTapOnATimedLyricAlignsWithoutSeeking() {
         show()
         toLyrics()
         touch.tap(requireNotNull(lineBounds(24)).center)
@@ -467,6 +467,12 @@ class PlayerSwipeDownTest {
         assertEquals(5_000L, AppSettings.lyrics.value.offsets[song.videoId])
         assertEquals(emptyList<Long>(), seeks)
         assertEquals(92_000L, playAt)
+        assertEquals(0, closes)
+    }
+
+    @Test fun aLongPressOnALyricLineStillPicksIt() {
+        show()
+        toLyrics()
         touch.longPress(requireNotNull(lineBounds(25)).center)
         compose.mainClock.advanceTimeBy(600)
         org.junit.Assert.assertTrue(compose.onAllNodesWithText("1 line selected").fetchSemanticsNodes().isNotEmpty())
