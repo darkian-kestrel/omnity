@@ -72,6 +72,17 @@
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config">
 
+        <!-- LyricGlow: a dim, full-screen lyrics activity shown over the keyguard on screen-off. -->
+        <activity
+            android:name=".lyrics.LyricGlowActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Omnity" />
+
         <activity android:name=".AddonApprovalActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
