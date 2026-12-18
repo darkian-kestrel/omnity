@@ -621,8 +621,7 @@ describe('handovers over real-world relays', () => {
     const again = restart(a!);
     await wait(300);
     await eventually('they meet again', () => again.view?.devices.length === 1 && b!.view?.devices.length === 1);
-    expect(b!.view?.activeId).toBe('b');
-    expect(again.view?.activeId).toBe('b');
+    await eventually('the paused device stays active', () => b!.view?.activeId === 'b' && again.view?.activeId === 'b');
     again.session.stop();
     stop();
   });
