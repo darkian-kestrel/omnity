@@ -211,7 +211,7 @@ describe('sessions', () => {
     await eventually('b sees a', () => b!.view?.activeId === 'a');
     a!.s.playing = false;
     a!.session.localChanged();
-    await new Promise((r) => setTimeout(r, 50));
+    await eventually('b sees a paused', () => b!.view?.devices.find((d) => d.id === 'a')?.state?.playing === false);
     b!.session.transferTo('b');
     await eventually('b has it', () => b!.s.track?.id === track('x').id && !b!.s.playing);
     // a, told to pause (it already is), says so again: that doesn't take the music back.
