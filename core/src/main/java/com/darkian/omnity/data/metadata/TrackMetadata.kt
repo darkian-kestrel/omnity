@@ -67,9 +67,63 @@ object AppleRecordingProvider : RecordingMetadataProvider {
     }
 }
 
+/** Deezer is an independent recording signal when MusicBrainz is unavailable. */
+object DeezerRecordingProvider : RecordingMetadataProvider {
+    override val id = "deezer"
+
+    override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> {
+        if (query.artist.isNullOrBlank() || query.durationMs <= 0 || query.title.isBlank()) return emptyList()
+        return candidates(query, Deezer.search("${query.title} ${query.artist}", limit = 25))
+    }
+
+    internal fun candidates(query: RecordingSearchQuery, rows: List<Deezer.Track>): List<TrackMetadata> {
+        val artist = query.artist?.takeIf(String::isNotBlank) ?: return emptyList()
+        if (query.durationMs <= 0 || query.title.isBlank()) return emptyList()
+        val valid = rows
+            .filter { row ->
+                similarity(row.title, query.title) >= 0.92 &&
+                    similarity(row.artist, artist) >= 0.82 &&
+                    row.durationS > 0 && kotlin.math.abs(row.durationS * 1000 - query.durationMs) <= 5_000
+            }
+        // Deezer returns the same recording on several releases. A supplied album
+        // breaks that tie; otherwise keep the result whose length best fits the file.
+        val recordings = valid.groupBy { it.isrc?.takeIf(String::isNotBlank) ?: "id:${it.id}" }
+        return recordings.values.mapNotNull { editions ->
+            val album = query.album?.takeIf(String::isNotBlank)
+            val pool = if (album == null) editions else editions.filter {
+                it.album?.let { name -> similarity(name, album) >= 0.82 } == true
+            }
+            pool.minByOrNull { kotlin.math.abs(it.durationS * 1000 - query.durationMs) }
+                ?.let { row -> TrackMetadata(
+                    recordingId = row.isrc?.takeIf(String::isNotBlank)?.let { "deezer:$it" } ?: "deezer:${row.id}",
+                    title = row.title, credits = row.artist, isrcs = listOfNotNull(row.isrc),
+                    album = row.album, releaseDate = null, durationMs = row.durationS * 1000, provider = id,
+                ) }
+        }
+    }
+
+    private fun similarity(left: String, right: String): Double {
+        val a = left.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+        val b = right.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        val previous = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            var diagonal = previous[0]
+            previous[0] = i + 1
+            for (j in b.indices) {
+                val old = previous[j + 1]
+                previous[j + 1] = minOf(previous[j + 1] + 1, previous[j] + 1,
+                    diagonal + if (a[i] == b[j]) 0 else 1)
+                diagonal = old
+            }
+        }
+        return 1.0 - previous[b.length].toDouble() / maxOf(a.length, b.length)
+    }
+}
+
 object RecordingMetadataProviders {
     /** Public, non-paid providers with distinct matching evidence; artwork licensing is handled separately. */
-    val all: List<RecordingMetadataProvider> = listOf(MusicBrainzRecordingProvider, AppleRecordingProvider)
+    val all: List<RecordingMetadataProvider> = listOf(MusicBrainzRecordingProvider, AppleRecordingProvider, DeezerRecordingProvider)
 }
 
 object TrackMetadataRepository {

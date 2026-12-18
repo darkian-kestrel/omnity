@@ -50,4 +50,42 @@ class TrackMetadataTest {
         }
         assertEquals(RecordingIdentification.NoCandidate, result)
     }
+
+    @Test fun deezerGroupsSameIsrcEditionsAndRejectsWrongVersionsAndLengths() {
+        val query = RecordingSearchQuery("I'll Be There", "Jess Glynne", durationMs = 193_000)
+        val rows = listOf(
+            Deezer.Track(1, "I'll Be There", "Jess Glynne", 193, "GBAHS1800322", null, "I'll Be There"),
+            Deezer.Track(2, "I'll Be There", "Jess Glynne", 194, "GBAHS1800322", null, "Always in Between"),
+            Deezer.Track(3, "I'll Be There (Acoustic)", "Jess Glynne", 195, "GBAHS1800402", null, "Acoustic"),
+            Deezer.Track(4, "I'll Be There", "Another Artist", 193, "GBOTHER000001", null, "Single"),
+            Deezer.Track(5, "I'll Be There", "Jess Glynne", 220, "GBOTHER000002", null, "Single"),
+        )
+        val candidates = DeezerRecordingProvider.candidates(query, rows)
+        assertEquals(1, candidates.size)
+        assertEquals("GBAHS1800322", candidates.single().isrcs.single())
+        assertEquals(193_000L, candidates.single().durationMs)
+    }
+
+    @Test fun deezerKeepsDistinctIsrcsAmbiguousForIdentifierToReject() {
+        val query = RecordingSearchQuery("I'll Be There", "Jess Glynne", durationMs = 193_000)
+        val rows = listOf(
+            Deezer.Track(1, "I'll Be There", "Jess Glynne", 193, "GBAHS1800322", null),
+            Deezer.Track(2, "I'll Be There", "Jess Glynne", 193, "GBOTHER000001", null),
+        )
+        assertEquals(2, DeezerRecordingProvider.candidates(query, rows).size)
+    }
+
+    @Test fun providersAgreeingOnIsrcResolveDifferentReleaseEditionsAsOneRecording() = kotlinx.coroutines.runBlocking {
+        val query = RecordingHypothesis("I'll Be There", "Jess Glynne", null)
+        val candidates = listOf(
+            TrackMetadata("mb:one", "I'll Be There", "Jess Glynne", listOf("GBAHS1800322"), "I'll Be There", null, 193_000),
+            TrackMetadata("deezer:GBAHS1800322", "I'll Be There", "Jess Glynne", listOf("GBAHS1800322"), "Always in Between", null, 194_000, "deezer"),
+        )
+        val result = RecordingIdentifier(listOf(object : RecordingMetadataProvider {
+            override val id = "isrc-fixture"
+            override suspend fun search(query: RecordingSearchQuery) = candidates
+        })).identify(listOf(query), 193_000)
+        assertTrue(result is RecordingIdentification.Identified)
+        assertEquals("GBAHS1800322", (result as RecordingIdentification.Identified).metadata.isrcs.single())
+    }
 }

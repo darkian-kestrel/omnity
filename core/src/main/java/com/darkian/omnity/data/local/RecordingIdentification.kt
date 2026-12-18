@@ -80,10 +80,13 @@ internal class RecordingIdentifier(
         return components.sumOf { it.first * it.second } / components.sumOf { it.first }
     }
 
-    private fun identity(metadata: TrackMetadata) = listOf(
-        normalize(metadata.title), normalize(metadata.credits), normalize(metadata.album.orEmpty()),
-        (metadata.durationMs / 2_000).toString(),
-    ).joinToString("|")
+    private fun identity(metadata: TrackMetadata): String = metadata.isrcs
+        .map { it.uppercase(Locale.ROOT) }.distinct().sorted().takeIf { it.isNotEmpty() }
+        ?.let { "isrc:${it.joinToString(",")}" }
+        ?: listOf(
+            normalize(metadata.title), normalize(metadata.credits), normalize(metadata.album.orEmpty()),
+            (metadata.durationMs / 2_000).toString(),
+        ).joinToString("|")
 
     private fun similarity(a: String, b: String): Double {
         val left = normalize(a)

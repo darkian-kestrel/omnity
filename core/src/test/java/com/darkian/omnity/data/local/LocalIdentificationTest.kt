@@ -75,6 +75,13 @@ class LocalIdentificationTest {
 
     @Test fun filenameOnlyTitlesAreSupportedButGenericNamesAreNot() {
         assertEquals(listOf(LocalIdentification.FilenameMatch("Ngowani", null)), LocalIdentification.filenameMatches("Ngowani(360p).mp3"))
+        assertEquals(
+            setOf(
+                LocalIdentification.FilenameMatch("i ll be there", "jess glynne"),
+                LocalIdentification.FilenameMatch("jess glynne", "i ll be there"),
+            ),
+            LocalIdentification.filenameMatches("jess_glynne_-_i_ll_be_there___lyrics(128k)").toSet(),
+        )
         assertTrue(LocalIdentification.filenameMatches("Audio1234.mp3").isEmpty())
     }
 

@@ -21,7 +21,7 @@ object Deezer {
     private const val API = "https://api.deezer.com"
     private val json = Json { ignoreUnknownKeys = true }
 
-    data class Track(val id: Long, val title: String, val artist: String, val durationS: Long, val isrc: String?, val coverUrl: String?)
+    data class Track(val id: Long, val title: String, val artist: String, val durationS: Long, val isrc: String?, val coverUrl: String?, val album: String? = null)
 
     suspend fun search(query: String, limit: Int = 10): List<Track> {
         val url = "$API/search".toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("limit", limit.toString()).build().toString()
@@ -45,7 +45,8 @@ object Deezer {
         val title = o["title"]?.jsonPrimitive?.contentOrNull ?: return null
         val artist = (o["artist"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty()
         val cover = (o["album"] as? JsonObject)?.get("cover_xl")?.jsonPrimitive?.contentOrNull
-        return Track(id, title, artist, o["duration"]?.jsonPrimitive?.longOrNull ?: 0, o["isrc"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }, cover)
+        val album = (o["album"] as? JsonObject)?.get("title")?.jsonPrimitive?.contentOrNull
+        return Track(id, title, artist, o["duration"]?.jsonPrimitive?.longOrNull ?: 0, o["isrc"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }, cover, album)
     }
 
     private suspend fun get(url: String): String? = runInterruptible(Dispatchers.IO) {

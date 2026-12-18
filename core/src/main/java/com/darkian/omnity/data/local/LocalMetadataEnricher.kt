@@ -70,7 +70,7 @@ internal object LocalIdentification {
             .replace(Regex("(?i)\\.(mp3|m4a|aac|flac|ogg|opus|wav|wma|aiff?)$"), "")
         var cleaned = stem.trim()
         val noise = Regex(
-            "(?i)(?:\\s*[(\\[][^)\\]]*(?:official|lyrics?|lyric\\s+video|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|\\d{3,4}p)[^)\\]]*[)\\]])+$|(?:[_\\s-]+)(?:official[ _-]*(?:audio|video)|lyrics?|lyric[ _-]*video|visuali[sz]er|hd|hq|4k|\\d{3,4}p)$",
+            "(?i)(?:\\s*[(\\[][^)\\]]*[)\\]])+$|(?:[_\\s-]+)(?:official[ _-]*(?:audio|video)|lyrics?|lyric[ _-]*video|visuali[sz]er|hd|hq|4k|\\d{3,4}p|\\d{2,4}k(?:bps)?)$",
         )
         while (true) {
             val next = noise.replace(cleaned, "").trim().trimEnd('_', '-', ' ')

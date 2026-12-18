@@ -1,0 +1,2 @@
+• Local songs now get a duration-checked Deezer metadata fallback, with duplicate editions grouped by ISRC.
+• Filename cleanup strips trailing parenthetical upload labels before lookup.
