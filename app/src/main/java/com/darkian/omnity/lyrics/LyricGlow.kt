@@ -70,6 +70,8 @@ object LyricGlow : LyricsOutlet {
         activity = WeakReference(screen)
         activityVisible = true
         suppressedUntilScreenOn = false
+        // The activity may have turned the display back on; resume the line clock immediately.
+        LyricsOutside.poke()
     }
 
     internal fun onActivityStopped(screen: LyricGlowActivity) {
