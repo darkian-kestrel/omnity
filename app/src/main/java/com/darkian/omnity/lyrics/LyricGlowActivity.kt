@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -25,6 +27,24 @@ import kotlinx.coroutines.launch
 class LyricGlowActivity : ComponentActivity() {
     private lateinit var currentLine: TextView
     private lateinit var nextLine: TextView
+    private lateinit var content: LinearLayout
+    private val shiftHandler = Handler(Looper.getMainLooper())
+    private var shiftStep = 0
+    private val antiBurnInShift = object : Runnable {
+        override fun run() {
+            if (!::content.isInitialized) return
+            // Move the static text by a few physical pixels periodically on OLED displays.
+            val offsets = arrayOf(
+                0f to 0f, 1.5f to 0f, 1.5f to 1.5f, 0f to 1.5f,
+                -1.5f to 1.5f, -1.5f to 0f, -1.5f to -1.5f, 0f to -1.5f, 1.5f to -1.5f,
+            )
+            val (x, y) = offsets[shiftStep++ % offsets.size]
+            val density = resources.displayMetrics.density
+            content.translationX = x * density
+            content.translationY = y * density
+            shiftHandler.postDelayed(this, 30_000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +80,7 @@ class LyricGlowActivity : ComponentActivity() {
             isFocusableInTouchMode = true
             setOnClickListener { finish() }
         }
-        val content = LinearLayout(this).apply {
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
@@ -109,9 +129,11 @@ class LyricGlowActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         LyricGlow.onActivityStarted(this)
+        shiftHandler.postDelayed(antiBurnInShift, 30_000L)
     }
 
     override fun onStop() {
+        shiftHandler.removeCallbacks(antiBurnInShift)
         LyricGlow.onActivityStopped(this)
         super.onStop()
     }
