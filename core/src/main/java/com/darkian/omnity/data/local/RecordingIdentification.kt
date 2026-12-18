@@ -27,13 +27,18 @@ internal class RecordingIdentifier(
         durationMs: Long,
     ): RecordingIdentification = coroutineScope {
         if (hypotheses.isEmpty()) return@coroutineScope RecordingIdentification.NoCandidate
-        val outcomes = hypotheses.flatMap { hypothesis ->
+        val requests = hypotheses.flatMap { hypothesis ->
             val query = RecordingSearchQuery(hypothesis.title, hypothesis.artist, hypothesis.album, durationMs)
-            providers.map { provider -> async {
+            providers.filter { it.supports(query) }.map { provider -> async {
                 runCatching { provider.search(query) }
             } }
-        }.awaitAll()
+        }
+        // No provider can answer these hypotheses; this is not a provider outage.
+        if (requests.isEmpty()) return@coroutineScope RecordingIdentification.NoCandidate
+        val outcomes = requests.awaitAll()
         val answers = outcomes.flatMap { it.getOrDefault(emptyList()) }
+        // Only applicable providers count. For a title-only filename Apple and Deezer are
+        // intentionally inapplicable; their empty lists must not mask a MusicBrainz outage.
         if (answers.isEmpty()) return@coroutineScope if (outcomes.all { it.isFailure }) RecordingIdentification.ProviderUnavailable else RecordingIdentification.NoCandidate
 
         val scored = answers.mapNotNull { candidate ->
