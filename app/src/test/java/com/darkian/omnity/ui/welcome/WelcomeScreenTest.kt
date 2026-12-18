@@ -2,11 +2,11 @@ package com.darkian.omnity.ui.welcome
 
 import android.Manifest
 import android.app.LocaleManager
-import android.content.Intent
 import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +21,6 @@ import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.WelcomeState
 import com.darkian.omnity.i18n.Tr
 import com.darkian.omnity.ui.components.Opening
-import com.darkian.omnity.ui.components.Support
 import com.darkian.omnity.ui.theme.AppLanguage
 import com.darkian.omnity.ui.theme.AppLanguages
 import java.util.Locale
@@ -150,15 +149,11 @@ class WelcomeScreenTest {
         assertTrue(NewReleases.isFollowed("UC_welcome_b"))
         tap("Continue")
         showing("Sign in to YouTube Music")
-        tap("Not now")
-        showing("Made together")
         back()
+        showing("Make it yours")
+        tap("Continue")
         showing("Sign in to YouTube Music")
         tap("Not now")
-        assertEquals(0, done)
-        assertEquals(WelcomeState.DUE, AppSettings.ui.value.welcome)
-        tap("Start listening")
-        // Finishing marks the welcome seen, for good.
         assertEquals(1, done)
         assertEquals(WelcomeState.SEEN, AppSettings.ui.value.welcome)
     }
@@ -169,33 +164,19 @@ class WelcomeScreenTest {
         tap("Skip")
         tap("Continue")
         tap("Not now")
-        tap("Skip")
         assertEquals(1, done)
         assertEquals(WelcomeState.SEEN, AppSettings.ui.value.welcome)
     }
 
-    @Test fun communityLinksOpenTheConfiguredPages() {
+    @Test fun notNowFinishesWithoutAnExtraCommunityStep() {
         show()
         tap("Skip")
         tap("Skip")
         tap("Continue")
+        showing("Sign in to YouTube Music")
         tap("Not now")
-        showing("Made together")
-        val shadow = shadowOf(compose.activity)
-        while (shadow.nextStartedActivity != null) Unit
-
-        tap("Star Omnity on GitHub")
-        val github = shadow.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, github.action)
-        assertEquals(Support.REPO, github.dataString)
-        assertTrue(github.hasCategory(Intent.CATEGORY_BROWSABLE))
-
-        tap("Join the Discord")
-        val discord = shadow.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, discord.action)
-        assertEquals(Support.DISCORD, discord.dataString)
-        // Opening a link is all it does: the welcome stays until it's done.
-        assertEquals(0, done)
-        showing("Made together")
+        assertEquals(1, done)
+        assertEquals(WelcomeState.SEEN, AppSettings.ui.value.welcome)
+        compose.onNodeWithText("Made together").assertDoesNotExist()
     }
 }
