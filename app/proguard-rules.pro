@@ -34,6 +34,8 @@
 
 # Optional pieces of these libraries that Android doesn't have.
 -dontwarn java.beans.**
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
 -dontwarn javax.script.**
 -dontwarn javax.lang.model.**
 -dontwarn org.slf4j.**
