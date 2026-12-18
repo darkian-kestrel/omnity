@@ -83,7 +83,7 @@ object LyricsOutside {
         follower = f
         scope.launch {
             combine(
-                AppSettings.lyrics.map { Triple(it.onWidgets, it.floating, it.offsets) }.distinctUntilChanged(),
+                AppSettings.lyrics.map { Triple(it.onWidgets, it.floating, it.lyricGlow to it.offsets) }.distinctUntilChanged(),
                 NowPlayingLyrics.loaded,
                 // A mix starting or ending changes the song heard.
                 com.darkian.omnity.playback.MixState.showing,
