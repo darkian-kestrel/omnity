@@ -2,7 +2,6 @@ package com.darkian.omnity.ui.articles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,13 +43,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -78,9 +76,12 @@ import com.darkian.omnity.ui.theme.Text
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Shelf { ALL, UNREAD, SAVED }
+
+private val ARTICLE_COVER_RETRY_DELAYS_MS = listOf(1_000L, 3_000L, 8_000L)
 
 /** The native articles tab: subscriptions, a chronological list, and the reader's own bookmarks. */
 @Composable
@@ -217,7 +218,7 @@ fun ArticlesScreen(contentPadding: PaddingValues, onOpenArticle: (String) -> Uni
         onRefresh = { refreshAll() },
         modifier = Modifier.fillMaxSize(),
     ) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxSize()) {
         if (refreshing) item(key = "refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) }
 
@@ -429,9 +430,45 @@ private fun ArticleRow(
     // Read articles sit on a gray wash with gray text; unread keep the plain surface.
     val readTitleColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
     val readBodyColor = if (article.read) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else Color.Unspecified
+    val currentBookmarked by rememberUpdatedState(article.bookmarked)
+    val bookmarkAction by rememberUpdatedState(onBookmark)
     // One action either way: swiping the row toggles its bookmark, then settles back.
-    val rowScope = rememberCoroutineScope()
     val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState()
+    val dismissCallback = remember(article.id) {
+        { _: androidx.compose.material3.SwipeToDismissBoxValue -> Unit }
+    }
+    var handledDismiss by rememberSaveable(article.id) { mutableStateOf(false) }
+    LaunchedEffect(article.id, swipeState.settledValue) {
+        if (swipeState.settledValue == androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+            handledDismiss = false
+        } else {
+            if (!handledDismiss) {
+                handledDismiss = true
+                bookmarkAction(!currentBookmarked)
+            }
+            swipeState.reset()
+        }
+    }
+
+    // Feeds often omit a thumbnail. Try their cached body first, then the article page in
+    // the background; retry transient failures so a slow publisher does not leave a blank row.
+    LaunchedEffect(article.id, article.imageUrl, article.url) {
+        if (article.imageUrl.isNullOrBlank() && !article.url.isNullOrBlank()) {
+            val embedded = ArticleContent.firstImage(article.contentHtml, article.url)
+            if (embedded != null) {
+                ArticleStore.setImageUrl(article.id, embedded)
+            } else {
+                for ((index, waitMs) in ARTICLE_COVER_RETRY_DELAYS_MS.withIndex()) {
+                    val current = ArticleStore.article(article.id) ?: break
+                    if (!current.imageUrl.isNullOrBlank()) break
+                    ArticleContent.ensureContent(current)
+                    if (!ArticleStore.article(article.id)?.imageUrl.isNullOrBlank()) break
+                    if (index < ARTICLE_COVER_RETRY_DELAYS_MS.lastIndex) delay(waitMs)
+                }
+            }
+        }
+    }
+
     androidx.compose.material3.SwipeToDismissBox(
         state = swipeState,
         backgroundContent = {
@@ -447,35 +484,30 @@ private fun ArticleRow(
                 )
             }
         },
-        onDismiss = { direction ->
-            if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
-                onBookmark(!article.bookmarked)
-                rowScope.launch { swipeState.reset() }
-            }
-        },
+        onDismiss = dismissCallback,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+                .background(if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.background)
                 .clickable { onOpen(article.id) }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!article.imageUrl.isNullOrBlank()) {
-                val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
-                val cacheTick by ArticleCache.revision.collectAsState()
-                val localThumb = remember(cacheTick, article.imageUrl) { ArticleCache.imageFile(article.imageUrl) }
-                ArticleArtwork(
-                    article.imageUrl,
-                    Modifier.size(width = 120.dp, height = 96.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    widthPx = thumbPx,
-                    heightPx = thumbPx,
-                    localFile = localThumb,
-                )
-            }
+            val thumbUrl = article.imageUrl?.takeIf(String::isNotBlank)
+            val thumbPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+            val cacheTick by ArticleCache.revision.collectAsState()
+            val localThumb = remember(cacheTick, thumbUrl) { thumbUrl?.let(ArticleCache::imageFile) }
+            ArticleArtwork(
+                thumbUrl,
+                Modifier.size(width = 120.dp, height = 96.dp),
+                shape = RoundedCornerShape(12.dp),
+                placeholder = ImageVector.vectorResource(AppIcons.Image),
+                widthPx = thumbPx,
+                heightPx = thumbPx,
+                localFile = localThumb,
+            )
             Column(Modifier.weight(1f)) {
                 Text(article.title, style = MaterialTheme.typography.titleMedium, color = readTitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val whenText = if (article.publishedMs > 0) {
@@ -491,12 +523,6 @@ private fun ArticleRow(
                 if (article.summary.isNotBlank()) {
                     Text(article.summary, style = MaterialTheme.typography.bodySmall, color = readBodyColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-            }
-            IconButton(onClick = { onBookmark(!article.bookmarked) }) {
-                Icon(
-                    ImageVector.vectorResource(if (article.bookmarked) AppIcons.BookmarkRemove else AppIcons.BookmarkAdd),
-                    if (article.bookmarked) "Remove bookmark" else "Bookmark article",
-                )
             }
         }
     }

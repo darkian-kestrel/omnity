@@ -46,7 +46,7 @@ fun ArticleArtwork(
     shape: Shape = MaterialTheme.shapes.small,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
-    placeholder: ImageVector = ImageVector.vectorResource(AppIcons.Article),
+    placeholder: ImageVector = ImageVector.vectorResource(AppIcons.Image),
     /** Decode bound in pixels; 0 leaves that dimension unbounded. */
     widthPx: Int = 0,
     heightPx: Int = 0,

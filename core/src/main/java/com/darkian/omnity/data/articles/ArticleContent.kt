@@ -36,8 +36,14 @@ object ArticleContent {
      */
     suspend fun ensureContent(article: Article): String? {
         val current = article.contentHtml
-        if (current != null && plainLength(current) >= MIN_FULL_TEXT) return null
-        val address = article.url?.takeIf { it.startsWith("http") } ?: return null
+        val address = article.url?.takeIf { it.startsWith("http") }
+        if (article.imageUrl.isNullOrBlank()) {
+            firstImage(current, address.orEmpty())?.let { ArticleStore.setImageUrl(article.id, it) }
+        }
+        val hasText = current != null && plainLength(current) >= MIN_FULL_TEXT
+        val hasImage = !article.imageUrl.isNullOrBlank() || firstImage(current, address.orEmpty()) != null
+        if (hasText && hasImage) return null
+        if (address == null) return null
         return runCatching {
             withContext(Dispatchers.IO) {
                 val request = Request.Builder().url(address).header("User-Agent", "Omnity/1.0 (Android; RSS reader)").build()
@@ -46,13 +52,13 @@ object ArticleContent {
                     val source = response.body?.source() ?: throw IOException("The article was empty")
                     source.request(MAX_PAGE_BYTES + 1)
                     if (source.buffer.size > MAX_PAGE_BYTES) throw IOException("The article is too large")
-                    val html = extract(Jsoup.parse(source.inputStream(), null, address))
+                    val document = Jsoup.parse(source.inputStream(), null, address)
+                    if (article.imageUrl.isNullOrBlank()) {
+                        RssParser.findImage(document.html(), address)?.let { ArticleStore.setImageUrl(article.id, it) }
+                    }
+                    val html = extract(document)
                     if (plainLength(html) > plainLength(current.orEmpty())) {
                         ArticleStore.setContent(article.id, html)
-                        // The fuller page often carries the picture the feed never sent.
-                        if (article.imageUrl.isNullOrBlank()) {
-                            RssParser.findImage(html, address)?.let { ArticleStore.setImageUrl(article.id, it) }
-                        }
                         html
                     } else null
                 }
