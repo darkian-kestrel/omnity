@@ -97,8 +97,8 @@ class AZLyricsTest {
         val upload = "Lost In The Dark place Video Lyrics (Unreleased)"
         assertTrue(AZLyrics.titleSlugVariants(upload).contains("lostinthedarkplace"))
         assertTrue(
-            AZLyrics.titleScore(upload, "Dark Place (Demo)") >= 0.85,
             "expected the demo to match, got ${AZLyrics.titleScore(upload, "Dark Place (Demo)")}",
+            AZLyrics.titleScore(upload, "Dark Place (Demo)") >= 0.85,
         )
         // …and it stays well ahead of the merely similar songs.
         assertTrue(AZLyrics.titleScore(upload, "Lost Her") < 0.75)

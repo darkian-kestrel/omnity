@@ -55,6 +55,7 @@ val sharedFromCore = listOf(
     "com/darkian/omnity/data/covers/ArtistSignatures.kt",
     // Lyrics from every source the phone asks, without the romanizer (Android's ICU).
     "com/darkian/omnity/data/lyrics/LyricsRepository.kt",
+    "com/darkian/omnity/data/lyrics/AZLyrics.kt",
     // Lyrics kept between launches, and the one-time tips (the dock's Search orb points one out).
     "com/darkian/omnity/data/lyrics/LyricsDisk.kt",
     "com/darkian/omnity/data/tips/Tips.kt",

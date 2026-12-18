@@ -306,7 +306,7 @@ class LyricsQualityTest {
         assertEquals(withExtra, aligned.lines.map { it.text })
         val extra = aligned.lines[3]
         // Between the lines before and after it in the reference (18 s and 22 s).
-        assertTrue(extra.startMs in 18_000L..22_000L, "extra line at ${extra.startMs}")
+        assertTrue("extra line at ${extra.startMs}", extra.startMs in 18_000L..22_000L)
         assertEquals(10_000L, aligned.lines.first().startMs)
         assertEquals(54_000L, aligned.lines.last().startMs)
     }
@@ -316,10 +316,10 @@ class LyricsQualityTest {
         val plain = Lyrics.Plain(extended.joinToString("\n"), "PlainSrc")
         val aligned = LyricsQuality.alignPlain(plain, timedVerse(), 200_000)!!
         assertEquals(extended, aligned.lines.map { it.text })
-        assertTrue(aligned.lines.first().startMs < 10_000L, "intro at ${aligned.lines.first().startMs}")
+        assertTrue("intro at ${aligned.lines.first().startMs}", aligned.lines.first().startMs < 10_000L)
         assertTrue(aligned.lines.first().startMs >= 0L)
         assertEquals(10_000L, aligned.lines[1].startMs)
-        assertTrue(aligned.lines.last().startMs > 54_000L, "outro at ${aligned.lines.last().startMs}")
+        assertTrue("outro at ${aligned.lines.last().startMs}", aligned.lines.last().startMs > 54_000L)
     }
 
     @Test fun plainLyricsAreNotTimedToADifferentSong() {
