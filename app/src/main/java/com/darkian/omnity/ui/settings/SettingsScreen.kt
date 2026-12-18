@@ -1994,19 +1994,20 @@ private fun settingsSections(
                 },
                 Entry("LyricGlow", "lyrics lock screen always-on display screen off dim black") {
                     var allowed by remember { mutableStateOf(com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)) }
+                    val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                        allowed = com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)
+                        if (allowed) AppSettings.updateLyrics { it.copy(lyricGlow = true) }
+                    }
                     LifecycleResumeEffect(Unit) {
                         allowed = com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)
+                        if (!allowed && lyricsSettings.lyricGlow) AppSettings.updateLyrics { it.copy(lyricGlow = false) }
                         onPauseOrDispose { }
                     }
-                    ToggleRow("LyricGlow", lyricsSettings.lyricGlow && allowed, { v ->
+                    ToggleRow("LyricGlow", lyricsSettings.lyricGlow, { v ->
                         if (v && !allowed) {
-                            // Save the intent; the outlet stays inactive until Android grants overlay access.
-                            AppSettings.updateLyrics { it.copy(lyricGlow = true) }
-                            runCatching {
-                                context.startActivity(com.darkian.omnity.lyrics.FloatingLyrics.permissionIntent(context))
-                            }
+                            overlayPermission.launch(com.darkian.omnity.lyrics.FloatingLyrics.permissionIntent(context))
                         } else AppSettings.updateLyrics { it.copy(lyricGlow = v) }
-                    }, summary = "Shows synced lyrics on a dim, black screen over the lock screen when you press power. Uses more battery than the phone's native AOD.", icon = ImageVector.vectorResource(AppIcons.Subtitles))
+                    }, summary = if (allowed) "Shows synced lyrics on a dim, black screen over the lock screen when you press power. Uses more battery than the phone's native AOD." else "Requires Display over other apps permission. The screen stays on at very low brightness, so battery use is higher than native AOD.", icon = ImageVector.vectorResource(AppIcons.Subtitles))
                 },
                 Entry("Floating lyrics", "overlay bubble pill float over other apps display") {
                     // Shown on only while the app may still draw over others; turning it on asks first.
