@@ -1156,6 +1156,8 @@ data class LyricsSettings(
     val onWidgets: Boolean = false,
     /** A small pill over other apps with the sung line, while music plays and the app is in the background. */
     val floating: Boolean = false,
+    /** Show synced lyrics on a dim, black lock-screen display when the screen is turned off. */
+    val lyricGlow: Boolean = false,
 ) {
     /**
      * The saved order, with any source added since appended at the end; lrc.red
