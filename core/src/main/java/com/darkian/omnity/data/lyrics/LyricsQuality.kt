@@ -473,7 +473,10 @@ internal object LyricsQuality {
             val total = weights.sum().takeIf { it > 0 } ?: between.size.toDouble()
             var done = 0.0
             for ((idx, w) in between.mapIndexed { n, idx -> idx to weights[n] }) {
-                starts[idx] = anchor.value + (span * done / total).toLong()
+                // Place each line at the midpoint of its share of the gap. Starting
+                // the first one at the anchor would make tidy() merge it with that
+                // anchor because both lines would have the same timestamp.
+                starts[idx] = anchor.value + (span * (done + w / 2) / total).toLong()
                 done += w
             }
             // Any rounding remainder lands on the last in-between line's end, not its start.
