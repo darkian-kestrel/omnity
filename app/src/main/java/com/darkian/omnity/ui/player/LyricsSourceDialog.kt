@@ -63,10 +63,20 @@ internal fun LyricsSourceDialog(song: Song, durationMs: Long, onDismiss: () -> U
                 LyricsSource.entries.forEach { source ->
                     val answer = answers[source]
                     val found = answer?.getOrNull()
-                    SourceRow(source.label, describe(answer, durationMs), picked = chosen == source, enabled = found != null, waiting = answer == null) {
-                        AppSettings.setLyricsSource(song.videoId, source)
-                        onDismiss()
+                    if (found != null) {
+                        SourceRow(source.label, describe(answer, durationMs), picked = chosen == source, enabled = true, waiting = false) {
+                            AppSettings.setLyricsSource(song.videoId, source)
+                            onDismiss()
+                        }
                     }
+                }
+                if (answers.size == LyricsSource.entries.size && answers.values.none { it.getOrNull() != null }) {
+                    Text(
+                        "No other sources have lyrics for this song.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
                 }
             }
         },

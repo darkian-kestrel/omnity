@@ -187,9 +187,11 @@ object LyricsRepository {
         videoId: String, title: String, credited: String, durationMs: Long,
         videoTimed: (Lyrics) -> Lyrics = { it }, fresh: Boolean = false,
     ): Found {
+        val settings = AppSettings.lyrics.value
+        val chosen = settings.chosen[videoId]
         // Locally enriched lyrics live in app-private persistent metadata, not LyricsDisk's
         // bounded disposable cache. The stable local URI/media id prevents a filename collision.
-        if (com.darkian.omnity.data.local.LocalMusic.isLocal(videoId)) {
+        if (chosen == null && com.darkian.omnity.data.local.LocalMusic.isLocal(videoId)) {
             com.darkian.omnity.data.local.LocalMetadataStore.lyrics(videoId, durationMs)?.let {
                 return Found(it, true)
             }
@@ -197,11 +199,9 @@ object LyricsRepository {
         // Songs saved before the fix carry a card's "Song" or "Video" as their artist: looked up
         // under it, the lyrics found were another song's.
         val artist = credited.takeUnless { it.trim().lowercase() in NOT_AN_ARTIST }.orEmpty()
-        withContext(Dispatchers.IO) { readOffline(videoId, durationMs) }?.let { return Found(it, true) }
+        if (chosen == null) withContext(Dispatchers.IO) { readOffline(videoId, durationMs) }?.let { return Found(it, true) }
         // A podcast episode has no lyrics anywhere, and its title can match a song's: its words are its transcript.
-        if (isYouTubeId(videoId) && Podcasts.isEpisode(videoId)) return transcriptOf(videoId, durationMs)
-        val settings = AppSettings.lyrics.value
-        val chosen = settings.chosen[videoId]
+        if (chosen == null && isYouTubeId(videoId) && Podcasts.isEpisode(videoId)) return transcriptOf(videoId, durationMs)
         // The duration is in the key: lyrics found for one length aren't reused for another.
         val tail = "|${settings.ordered.filter { it.enabled }.joinToString(",") { it.source.name }}|${settings.preferWordSynced}|$chosen"
         val seconds = durationMs / 1000

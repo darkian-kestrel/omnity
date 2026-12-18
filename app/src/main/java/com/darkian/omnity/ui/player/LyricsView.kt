@@ -134,6 +134,8 @@ fun LyricsView(
     onSyncLine: ((Long) -> Unit)? = null,
     /** The song, for sharing its lines as a lyric card; no share button without it. */
     shareSong: com.darkian.omnity.data.model.Song? = null,
+    /** Opens the per-song source picker; omitted in compact lyrics surfaces. */
+    onChooseSource: (() -> Unit)? = null,
     /** The intent to play (true through a buffer stall), so the sync clock coasts rather than snapping back. */
     playing: () -> Boolean = { true },
     /** Rises on each seek or skip, so the sync clock takes those jumps cleanly. */
@@ -236,6 +238,12 @@ fun LyricsView(
                                 sharingTimed = (found as? Lyrics.Synced)?.lines?.filter { it.text.isNotBlank() }?.takeIf { synced }
                                 sharing = shareSong to lines
                             }
+                        }
+                    }
+                    if (onChooseSource != null) {
+                        LyricActionButton(ImageVector.vectorResource(AppIcons.Lyrics), "Change lyrics source") {
+                            haptics.tick()
+                            onChooseSource()
                         }
                     }
                 }
