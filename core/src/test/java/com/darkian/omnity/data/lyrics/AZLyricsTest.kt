@@ -89,4 +89,18 @@ class AZLyricsTest {
         assertTrue(AZLyrics.titleScore("Cold Shoulder", "Cold Shoulder") == 1.0)
         assertTrue(AZLyrics.titleScore("zzzzqqqq", "Hello") < 0.65)
     }
+
+    @Test fun findsAnUnreleasedSongUnderItsCatalogName() {
+        // The upload is titled after its first line; AZLyrics files the
+        // same song as "Dark Place (Demo)". Packaging words and (…) notes
+        // on both sides come off before comparing.
+        val upload = "Lost In The Dark place Video Lyrics (Unreleased)"
+        assertTrue(AZLyrics.titleSlugVariants(upload).contains("lostinthedarkplace"))
+        assertTrue(
+            AZLyrics.titleScore(upload, "Dark Place (Demo)") >= 0.85,
+            "expected the demo to match, got ${AZLyrics.titleScore(upload, "Dark Place (Demo)")}",
+        )
+        // …and it stays well ahead of the merely similar songs.
+        assertTrue(AZLyrics.titleScore(upload, "Lost Her") < 0.75)
+    }
 }

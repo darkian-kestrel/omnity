@@ -54,11 +54,17 @@ object AZLyrics {
             lyricsTextAt(songUrl(artistSlug, titleSlug))?.let { return Lyrics.Plain(it, SOURCE) }
         }
 
+        // Highest score wins; on a tie (a plain title and its "(Demo)" both
+        // score 1.0 once notes are stripped) an exact slug match beats a
+        // stripped one, so the studio version is fetched when both exist.
+        // (titleScore is pure and cheap; the catalog is at most a few hundred songs.)
         val best = catalogSongs(artistUrl(artistSlug))
-            ?.maxByOrNull { titleScore(cleaned.title, it.title) }
+            ?.maxWithOrNull(
+                compareBy<Song> { titleScore(cleaned.title, it.title) }
+                    .thenBy { slugify(it.title) == slugify(cleaned.title) },
+            )
             ?.takeIf { titleScore(cleaned.title, it.title) >= CATALOG_MIN_SCORE }
             ?: return null
-        // (titleScore is pure and cheap; the catalog is at most a few hundred songs.)
         return lyricsTextAt(best.url)?.let { Lyrics.Plain(it, SOURCE) }
     }
 
@@ -125,12 +131,35 @@ object AZLyrics {
         ).filter { it.isNotEmpty() }.distinct()
     }
 
-    /** Candidate song slugs: as titled, without a "(feat. …)" tail, without a trailing (…) note. */
-    internal fun titleSlugVariants(title: String): List<String> = listOf(
-        slugify(title),
-        slugify(title.replace(Regex("""\s*[\(\[]feat\..*?[\)\]]\s*$""", RegexOption.IGNORE_CASE), "")),
-        slugify(title.replace(Regex("""\s*[\(\[][^\(\)\[\]]*[\)\]]\s*$"""), "")),
-    ).filter { it.isNotEmpty() }.distinct()
+    /** Packaging words an upload title trails ("… Video Lyrics (Unreleased)"), never part of the song's name. */
+    private val TRAILING_JUNK = Regex(
+        """\s+(?:official\s+|music\s+)?(?:video|audio|lyrics?|lyric\s+video|visualizer|unreleased|m/v|mv)\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A title with (…) notes taken out, for comparing names: "Dark Place (Demo)" → "Dark Place". */
+    private fun withoutParentheticals(text: String): String =
+        text.replace(Regex("""\s*[\(\[][^\(\)\[\]]*[\)\]]"""), " ")
+
+    /**
+     * Candidate song slugs: as titled, without a "(feat. …)" tail, without a trailing (…) note,
+     * and without trailing packaging words ("… Video Lyrics (Unreleased)" → the bare title).
+     */
+    internal fun titleSlugVariants(title: String): List<String> {
+        val noTail = title.replace(Regex("""\s*[\(\[][^\(\)\[\]]*[\)\]]\s*$"""), "").trim()
+        var bare = noTail
+        repeat(3) {
+            val stripped = TRAILING_JUNK.replace(bare, "").trim()
+            if (stripped == bare) return@repeat
+            bare = stripped
+        }
+        return listOf(
+            slugify(title),
+            slugify(title.replace(Regex("""\s*[\(\[]feat\..*?[\)\]]\s*$""", RegexOption.IGNORE_CASE), "")),
+            slugify(noTail),
+            slugify(bare),
+        ).filter { it.isNotEmpty() }.distinct()
+    }
 
     internal fun bucketForSlug(slug: String): String =
         if (slug.isNotEmpty() && slug[0] in 'a'..'z') slug[0].toString() else "19"
@@ -187,25 +216,30 @@ object AZLyrics {
 
     // ---- Matching ----
 
-    /** 0..1 how likely a catalog [songTitle] is the song [queryTitle] asked for. */
+    /**
+     * 0..1 how likely a catalog [songTitle] is the song [queryTitle] asked for.
+     * Both sides lose their (…) notes first: an unreleased song whose upload
+     * title is a lyric line ("Lost In The Dark place Video Lyrics
+     * (Unreleased)") is catalogued as "Dark Place (Demo)", and its words
+     * are inside the query's once both are bare.
+     */
     internal fun titleScore(queryTitle: String, songTitle: String): Double {
-        val target = slugify(songTitle)
-        if (target.isEmpty()) return 0.0
-        val queryWords = wordsOf(queryTitle)
-        val songWords = wordsOf(songTitle)
+        val queryWords = wordsOf(withoutParentheticals(queryTitle))
+        val songWords = wordsOf(withoutParentheticals(songTitle))
         var best = 0.0
+        if (queryWords.isNotEmpty() && songWords.isNotEmpty() &&
+            (queryWords.all { it in songWords } || songWords.all { it in queryWords })
+        ) {
+            // A title that just adds words ("Hello" / "Hello Again") is the same song.
+            best = maxOf(best, 0.88)
+        }
         for (q in titleSlugVariants(queryTitle)) {
-            if (q == target) return 1.0
-            var score = editRatio(q, target)
-            if (target.startsWith(q) || q.startsWith(target)) score = maxOf(score, 0.9)
-            if (queryWords.isNotEmpty() && songWords.isNotEmpty() &&
-                (queryWords.all { it in songWords } || songWords.all { it in queryWords })
-            ) {
-                // "(feat. …)" tails already went in the variants; a title that
-                // just adds words ("Hello" / "Hello Again") is the same song.
-                score = maxOf(score, 0.88)
+            for (target in titleSlugVariants(songTitle)) {
+                if (q == target) return 1.0
+                var score = editRatio(q, target)
+                if (target.startsWith(q) || q.startsWith(target)) score = maxOf(score, 0.9)
+                best = maxOf(best, score)
             }
-            best = maxOf(best, score)
         }
         return best
     }
