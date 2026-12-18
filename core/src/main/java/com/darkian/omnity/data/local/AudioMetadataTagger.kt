@@ -319,7 +319,7 @@ internal object AudioMetadataTagger {
             pictureType = PictureTypes.DEFAULT_ID
         }
         if (!artwork.setImageFromData()) return false
-        tag.setField(FieldKey.COVER_ART, artwork)
+        tag.setField(artwork)
         return true
     }
 
