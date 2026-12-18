@@ -1992,6 +1992,22 @@ private fun settingsSections(
                     ToggleRow("Lyrics on widgets", lyricsSettings.onWidgets, { v -> AppSettings.updateLyrics { it.copy(onWidgets = v) } },
                         summary = "The sung line and the next on the larger home-screen widgets", icon = ImageVector.vectorResource(AppIcons.Lyrics))
                 },
+                Entry("LyricGlow", "lyrics lock screen always-on display screen off dim black") {
+                    var allowed by remember { mutableStateOf(com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)) }
+                    LifecycleResumeEffect(Unit) {
+                        allowed = com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)
+                        onPauseOrDispose { }
+                    }
+                    ToggleRow("LyricGlow", lyricsSettings.lyricGlow && allowed, { v ->
+                        if (v && !allowed) {
+                            // Save the intent; the outlet stays inactive until Android grants overlay access.
+                            AppSettings.updateLyrics { it.copy(lyricGlow = true) }
+                            runCatching {
+                                context.startActivity(com.darkian.omnity.lyrics.FloatingLyrics.permissionIntent(context))
+                            }
+                        } else AppSettings.updateLyrics { it.copy(lyricGlow = v) }
+                    }, summary = "Shows synced lyrics on a dim, black screen over the lock screen when you press power. Uses more battery than the phone's native AOD.", icon = ImageVector.vectorResource(AppIcons.Subtitles))
+                },
                 Entry("Floating lyrics", "overlay bubble pill float over other apps display") {
                     // Shown on only while the app may still draw over others; turning it on asks first.
                     var allowed by remember { mutableStateOf(com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)) }
