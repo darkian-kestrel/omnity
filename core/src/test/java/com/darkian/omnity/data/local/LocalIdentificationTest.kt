@@ -120,4 +120,45 @@ class LocalIdentificationTest {
         )
         assertEquals(RecordingIdentification.Ambiguous, result)
     }
+
+
+    @Test fun inapplicableProvidersDoNotHideTheOnlyApplicableProviderOutage() = runBlocking {
+        val titleOnlyProvider = object : RecordingMetadataProvider {
+            override val id = "musicbrainz"
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> =
+                throw java.io.IOException("MusicBrainz unavailable")
+        }
+        val artistRequiredProvider = object : RecordingMetadataProvider {
+            override val id = "artist-required"
+            override fun supports(query: RecordingSearchQuery) = !query.artist.isNullOrBlank()
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> =
+                error("An inapplicable provider must not be called")
+        }
+
+        val result = RecordingIdentifier(listOf(titleOnlyProvider, artistRequiredProvider)).identify(
+            listOf(RecordingHypothesis("Ngowani", null, null)), 210_000,
+        )
+
+        assertEquals(RecordingIdentification.ProviderUnavailable, result)
+    }
+
+    @Test fun successfulEmptyApplicableSearchIsStillANoCandidate() = runBlocking {
+        val provider = object : RecordingMetadataProvider {
+            override val id = "musicbrainz"
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> = emptyList()
+        }
+        val artistRequiredProvider = object : RecordingMetadataProvider {
+            override val id = "artist-required"
+            override fun supports(query: RecordingSearchQuery) = !query.artist.isNullOrBlank()
+            override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> =
+                error("An inapplicable provider must not be called")
+        }
+
+        val result = RecordingIdentifier(listOf(provider, artistRequiredProvider)).identify(
+            listOf(RecordingHypothesis("Ngowani", null, null)), 210_000,
+        )
+
+        assertEquals(RecordingIdentification.NoCandidate, result)
+    }
+
 }
