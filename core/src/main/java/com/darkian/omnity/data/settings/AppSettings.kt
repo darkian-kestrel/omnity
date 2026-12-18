@@ -1130,6 +1130,7 @@ enum class LyricsSource(val label: String, val summary: String) {
     UNISON("Unison", "Better Lyrics' community lyrics, written and timed by its users, often word by word"),
     YOUTUBE_CAPTIONS("YouTube captions", "A music video's own hand-made subtitles, timed line by line to the video"),
     YOUTUBE_MUSIC("YouTube Music", "YouTube Music's own lyrics, as plain text"),
+    AZLYRICS("AZLyrics", "Plain-text lyrics from AZLyrics' catalogue, matched by artist and title"),
 }
 
 @Serializable

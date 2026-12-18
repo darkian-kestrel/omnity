@@ -119,7 +119,7 @@ private val Group.keywords: String get() = when (this) {
         "bit-perfect lossless exclusive flac speed tempo sleep timer"
     Group.SOURCES -> "audio sources youtube jiosaavn lossless add-ons addons flac manifest source quality nep tune bridge"
     Group.SOUND -> "equalizer eq preset bands bass treble preamp balance sound"
-    Group.LYRICS -> "lyrics word-by-word synced karaoke sources lrclib lrc kugou netease musixmatch better lyrics simpmusic paxsenix youtube captions"
+    Group.LYRICS -> "lyrics word-by-word synced karaoke sources lrclib lrc kugou netease musixmatch better lyrics simpmusic paxsenix youtube captions azlyrics"
     Group.ACCOUNTS -> "accounts integrations connect devices handoff phone pair youtube music sign in sign out google discord rich presence application id listen button " +
         "lead with the song last.fm lastfm scrobble scrobbling api key shared secret"
     Group.SERVER -> "your music server subsonic navidrome gonic airsonic address user password connect disconnect"

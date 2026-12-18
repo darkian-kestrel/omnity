@@ -44,7 +44,8 @@ import okhttp3.Request
  * by word; from Better Lyrics and its Portato (see [BetterLyrics]), word by
  * word; from SimpMusic (see [SimpMusic]), matched by YouTube video;
  * from KuGou (see [KuGou]) and NetEase (see
- * [NetEase]), line-synced; and from YouTube Music, unsynced.
+ * [NetEase]), line-synced; and from YouTube Music and AZLyrics (see
+ * [AZLyrics]), unsynced.
  *
  * Every enabled source is asked at once. Each answer is tidied and checked
  * against the track (see [LyricsQuality]): one timed for another length,
@@ -267,8 +268,8 @@ object LyricsRepository {
             // Past the budget, only answers already in are read.
             val outcome = if (answer.isCompleted || wait > 0) withTimeoutOrNull(wait.coerceAtLeast(1)) { answer.await() } else null
             if (outcome == null || outcome.isFailure) {
-                // YouTube Music only ever has plain text: it can't make up for anything.
-                if (source != LyricsSource.YOUTUBE_MUSIC) failed = true
+                // YouTube Music and AZLyrics only ever have plain text: they can't make up for anything.
+                if (source != LyricsSource.YOUTUBE_MUSIC && source != LyricsSource.AZLYRICS) failed = true
                 outcome?.exceptionOrNull()?.let { Log.w(TAG, "${source.label} lookup failed for $videoId", it) }
                 continue
             }
@@ -433,6 +434,7 @@ object LyricsRepository {
             LyricsSource.UNISON -> if (!isYouTubeId(videoId)) null else runInterruptible { Unison.lookup(videoId, title, artist, durationMs) }
             LyricsSource.YOUTUBE_CAPTIONS -> if (!isYouTubeId(videoId)) null else YouTubeCaptions.lookup(videoId, durationMs)
             LyricsSource.YOUTUBE_MUSIC -> if (!isYouTubeId(videoId)) null else youTubeMusic(videoId)
+            LyricsSource.AZLYRICS -> runInterruptible { AZLyrics.lookup(title, artist, durationMs) }
         }?.let(LyricsQuality::unescaped)
     }
 
