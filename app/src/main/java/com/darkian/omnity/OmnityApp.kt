@@ -83,7 +83,7 @@ class OmnityApp : Application(), SingletonImageLoader.Factory {
         com.darkian.omnity.widget.RecognizeWidget.refresh(this)
         // Lyrics on widgets and floating over other apps; each does nothing until turned on.
         com.darkian.omnity.lyrics.FloatingLyrics.install(this)
-        com.darkian.omnity.lyrics.LyricsOutside.install(this, com.darkian.omnity.widget.WidgetLyrics, com.darkian.omnity.lyrics.FloatingLyrics)
+        com.darkian.omnity.lyrics.LyricsOutside.install(this, com.darkian.omnity.widget.WidgetLyrics, com.darkian.omnity.lyrics.FloatingLyrics, com.darkian.omnity.lyrics.LyricGlow)
         // Spotify's personal song radio, when Spotify is connected; the cookie stays with the WebView.
         com.darkian.omnity.data.spotify.SpotifyWebPlayer.account = {
             if (com.darkian.omnity.ui.spotify.SpotifyConnection.connected.value) com.darkian.omnity.ui.spotify.SpotifyConnection.cookie() else null
