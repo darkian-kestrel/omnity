@@ -18,7 +18,7 @@ class UpdateCheckTest {
 
     private val release = Json.parseToJsonElement(
         """
-        {"tag_name":"v0.3.0","html_url":"https://github.com/2kDarki/Omnity/releases/tag/v0.3.0","body":"Notes",
+        {"tag_name":"omnity-v0.3.0","html_url":"https://github.com/darkian-studio/releases/releases/tag/omnity-v0.3.0","body":"Notes",
          "assets":[
           {"name":"Omnity-v0.3.0-armeabi-v7a.apk","browser_download_url":"https://x/v7a.apk","size":9000000},
           {"name":"Omnity-v0.3.0-arm64-v8a.apk","browser_download_url":"https://x/arm64.apk","size":9300000},
@@ -61,15 +61,32 @@ class UpdateCheckTest {
         assertNull(Updater.expectedSum(sums, "Omnity-v0.3.0-x86_64.apk"))
     }
 
-    @Test fun readsTheLatestReleaseFromWhereTheReleasesPageLeads() {
-        val r = UpdateCheck.fromPage("https://github.com/2kDarki/Omnity/releases/tag/v1.2.0", listOf("arm64-v8a", "armeabi-v7a"))!!
+    @Test fun readsTheNewestOmnityReleaseFromAFeed() {
+        val r = UpdateCheck.fromTagUrl("https://github.com/darkian-studio/releases/releases/tag/omnity-v1.2.0", listOf("arm64-v8a", "armeabi-v7a"))!!
         assertEquals("1.2.0", r.version)
         assertEquals("Omnity-v1.2.0-arm64-v8a.apk", r.apk?.name)
-        assertEquals("https://github.com/2kDarki/Omnity/releases/download/v1.2.0/Omnity-v1.2.0-arm64-v8a.apk", r.apk?.url)
-        assertEquals("https://github.com/2kDarki/Omnity/releases/download/v1.2.0/SHA256SUMS.txt", r.sums?.url)
+        assertEquals("https://github.com/darkian-studio/releases/releases/download/omnity-v1.2.0/Omnity-v1.2.0-arm64-v8a.apk", r.apk?.url)
+        assertEquals("https://github.com/darkian-studio/releases/releases/download/omnity-v1.2.0/SHA256SUMS.txt", r.sums?.url)
         // A processor releases have no APK of their own for gets the universal one.
-        assertEquals("Omnity-v1.2.0-universal.apk", UpdateCheck.fromPage("https://github.com/2kDarki/Omnity/releases/tag/v1.2.0", listOf("riscv64"))!!.apk?.name)
-        // No release yet: the page stays on the release list.
-        assertNull(UpdateCheck.fromPage("https://github.com/2kDarki/Omnity/releases", listOf("arm64-v8a")))
+        assertEquals("Omnity-v1.2.0-universal.apk", UpdateCheck.fromTagUrl("https://github.com/darkian-studio/releases/releases/tag/omnity-v1.2.0", listOf("riscv64"))!!.apk?.name)
+        // No Omnity release named: null (other apps share the mirror).
+        assertNull(UpdateCheck.fromTagUrl("https://github.com/darkian-studio/releases/releases", listOf("arm64-v8a")))
+        assertNull(UpdateCheck.fromTagUrl("https://github.com/darkian-studio/releases/releases/tag/v1.0.0-beta.9", listOf("arm64-v8a")))
+    }
+
+    @Test fun picksTheNewestOmnityReleaseFromTheMirrorList() {
+        // The mirror carries other apps' releases too (a Darkian Studio apk
+        // named v9.9.9): only omnity-v tags count, newest version wins.
+        val list = """
+            [{"tag_name":"v9.9.9","assets":[{"name":"darkian-studio-v9.9.9.apk","browser_download_url":"https://x/ds.apk","size":1}]},
+             {"tag_name":"omnity-v1.2.0","html_url":"https://m/omnity-v1.2.0","body":"old","assets":[{"name":"Omnity-v1.2.0-arm64-v8a.apk","browser_download_url":"https://x/old.apk","size":2}]},
+             {"tag_name":"omnity-v1.10.0","html_url":"https://m/omnity-v1.10.0","body":"new","assets":[{"name":"Omnity-v1.10.0-arm64-v8a.apk","browser_download_url":"https://x/new.apk","size":3}]}]
+        """.trimIndent()
+        val r = UpdateCheck.parseList(list, listOf("arm64-v8a"))!!
+        assertEquals("1.10.0", r.version)
+        assertEquals("https://x/new.apk", r.apk?.url)
+        // Nothing Omnity-shaped, or not JSON at all: no release.
+        assertNull(UpdateCheck.parseList("""[{"tag_name":"v1.0.0"}]""", listOf("arm64-v8a")))
+        assertNull(UpdateCheck.parseList("not json", listOf("arm64-v8a")))
     }
 }

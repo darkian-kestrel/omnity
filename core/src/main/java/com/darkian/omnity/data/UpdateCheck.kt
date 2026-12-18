@@ -29,7 +29,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Request
 
@@ -37,16 +36,23 @@ import okhttp3.Request
  * Whether a newer Omnity is published on GitHub Releases, and which of its
  * APKs fits this phone.
  *
- * GitHub's API allows 60 requests an hour from one address, and on mobile
- * data many phones share one, so it often says no. Then the latest release
- * is read from where github.com/…/releases/latest redirects to, which has no
- * such limit, and the APK's address is built from the release's file names.
+ * Releases are mirrored to the public darkian-studio/releases repo (the
+ * source repos are private; the mirror carries only built releases,
+ * tagged `omnity-v…` beside other apps' tags). GitHub's API allows 60
+ * requests an hour from one address, and on mobile data many phones share
+ * one, so it often says no. Then the newest Omnity tag is read from the
+ * repo's Atom feed, which has no such limit, and the APK's address is
+ * built from the release's file names.
  */
 object UpdateCheck {
-    private const val LATEST = "https://api.github.com/repos/2kDarki/Omnity/releases/latest"
-    private const val LATEST_PAGE = "https://github.com/2kDarki/Omnity/releases/latest"
-    private const val DOWNLOADS = "https://github.com/2kDarki/Omnity/releases/download"
-    const val RELEASES_PAGE = "https://github.com/2kDarki/Omnity/releases"
+    /** The public repo every release is mirrored to (tags: `omnity-v…`). */
+    private const val REPO = "darkian-studio/releases"
+    /** This app's tag prefix in that repo; other apps publish beside it. */
+    private const val TAG_PREFIX = "omnity-v"
+    private const val API_LIST = "https://api.github.com/repos/$REPO/releases?per_page=30"
+    private const val ATOM = "https://github.com/$REPO/releases.atom"
+    private const val DOWNLOADS = "https://github.com/$REPO/releases/download"
+    const val RELEASES_PAGE = "https://github.com/$REPO/releases"
     /** How often the automatic check goes online, at most. */
     private const val AUTO_EVERY_MS = 6L * 60 * 60 * 1000
     /**
@@ -57,7 +63,7 @@ object UpdateCheck {
     private const val RECHECK_FOUND_MS = 20L * 60 * 1000
     /** The processors releases carry their own APK for; anything else gets the universal one. */
     private val BUILT_FOR = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-    private val TAG_IN_URL = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")
+    private val TAG_IN_URL = Regex("""/releases/tag/omnity-v([0-9][0-9A-Za-z.\-]*)""")
 
     /** One file attached to a release. */
     data class Asset(val name: String, val url: String, val bytes: Long)
@@ -83,25 +89,37 @@ object UpdateCheck {
         val abis = Build.SUPPORTED_ABIS.toList()
         val viaApi = runCatching {
             Http.client.newCall(
-                Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build(),
+                Request.Builder().url(API_LIST).header("Accept", "application/vnd.github+json").build(),
             ).execute().use { r ->
                 if (r.code == 404) return@use Result.NoReleases
                 if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
-                val release = parse(Json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject, abis)
+                val release = parseList(r.body?.string().orEmpty(), abis)
                     ?: return@use Result.NoReleases
                 compare(release)
             }
         }.getOrElse { Result.Failed(it.message ?: "No connection") }
         if (viaApi !is Result.Failed) return@withContext viaApi
-        // The API said no (usually its hourly limit); the release page's redirect has none.
-        Log.w(TAG, "Release API failed (${viaApi.reason}); reading the releases page")
+        // The API said no (usually its hourly limit); the mirror's Atom
+        // feed lists recent tags with no such limit. It is every app's
+        // tags mixed together, so the first Omnity one is the newest.
+        Log.w(TAG, "Release API failed (${viaApi.reason}); reading the releases feed")
         runCatching {
-            Http.client.newCall(Request.Builder().url(LATEST_PAGE).build()).execute().use { r ->
+            Http.client.newCall(Request.Builder().url(ATOM).build()).execute().use { r ->
                 if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
-                val release = fromPage(r.request.url.toString(), abis) ?: return@use Result.NoReleases
+                val release = fromTagUrl(r.body?.string().orEmpty(), abis) ?: return@use Result.NoReleases
                 compare(release)
             }
         }.getOrElse { viaApi }
+    }
+
+    /** The newest Omnity release in a GitHub releases-array body, or null when there is none. */
+    internal fun parseList(body: String, abis: List<String>): Release? {
+        val array = runCatching { Json.parseToJsonElement(body) as? JsonArray }.getOrNull() ?: return null
+        return array.mapNotNull { entry ->
+            val obj = entry as? JsonObject ?: return@mapNotNull null
+            if (!obj.str("tag_name").orEmpty().startsWith(TAG_PREFIX)) return@mapNotNull null
+            parse(obj, abis)?.takeIf { it.apk != null }
+        }.maxWithOrNull { a, b -> if (isNewer(a.version, b.version)) 1 else -1 }
     }
 
     private fun compare(release: Release): Result =
@@ -148,20 +166,22 @@ object UpdateCheck {
     }
 
     /**
-     * The release that github.com/…/releases/latest led to ([finalUrl] ends
-     * in /releases/tag/vX.Y.Z), with its files' addresses built from the
-     * names every release uses. Sizes and notes aren't known this way.
+     * The newest Omnity release named in [text] (a release URL, or the
+     * mirror's Atom feed, whose other apps' tags are skipped), with its
+     * files' addresses built from the names every release uses. Sizes and
+     * notes aren't known this way.
      */
-    internal fun fromPage(finalUrl: String, abis: List<String>): Release? {
-        val version = TAG_IN_URL.find(finalUrl.substringBefore('?'))?.groupValues?.get(1) ?: return null
+    internal fun fromTagUrl(text: String, abis: List<String>): Release? {
+        val version = TAG_IN_URL.find(text.substringBefore('?'))?.groupValues?.get(1) ?: return null
         val abi = abis.firstOrNull { it in BUILT_FOR } ?: "universal"
         val name = "Omnity-v$version-$abi.apk"
+        val tag = "$TAG_PREFIX$version"
         return Release(
             version = version,
-            page = "$RELEASES_PAGE/tag/v$version",
+            page = "$RELEASES_PAGE/tag/$tag",
             notes = "",
-            apk = Asset(name, "$DOWNLOADS/v$version/$name", 0),
-            sums = Asset("SHA256SUMS.txt", "$DOWNLOADS/v$version/SHA256SUMS.txt", 0),
+            apk = Asset(name, "$DOWNLOADS/$tag/$name", 0),
+            sums = Asset("SHA256SUMS.txt", "$DOWNLOADS/$tag/SHA256SUMS.txt", 0),
         )
     }
 
@@ -287,7 +307,7 @@ object UpdateCheck {
 
     /** A GitHub release object, with the APK picked for [abis] (most preferred first). */
     internal fun parse(obj: JsonObject, abis: List<String>): Release? {
-        val tag = obj.str("tag_name")?.removePrefix("v") ?: return null
+        val tag = obj.str("tag_name")?.removePrefix(TAG_PREFIX)?.removePrefix("v") ?: return null
         val assets = (obj["assets"] as? JsonArray).orEmpty().mapNotNull { a ->
             val o = a as? JsonObject ?: return@mapNotNull null
             Asset(

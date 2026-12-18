@@ -133,6 +133,30 @@ jobs:
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Omnity $TAG" --generate-notes
           fi
 
+      # The source repos are private, so installs can't check them for
+      # updates. Every release is mirrored to the public
+      # darkian-studio/releases repo (tag omnity-v<version>, beside other
+      # apps' tags) plus its releases.json, which the in-app updater reads.
+      # RELEASES_MIRROR_TOKEN: a fine-grained PAT for that one repo with
+      # Contents read/write. Without it the mirror is skipped, not failed.
+      - name: Mirror to the public releases repo
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_MIRROR_TOKEN }}
+          SOURCE_GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::RELEASES_MIRROR_TOKEN is not set; skipping the public mirror."
+            exit 0
+          fi
+          notes="docs/releases/${TAG#v}.md"
+          if [ -f "$notes" ]; then
+            python3 scripts/release/mirror-release.py --tag "$TAG" --notes-file "$notes" dist/*
+          else
+            python3 scripts/release/mirror-release.py --tag "$TAG" dist/*
+          fi
+
       - name: Remove signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"

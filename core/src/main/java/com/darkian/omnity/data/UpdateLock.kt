@@ -24,8 +24,10 @@ import okhttp3.Request
  * updated. Two releases behind is still fine; the ordinary update prompt
  * offers those.
  *
- * The releases come from the list the website publishes (releases.json),
- * which has no rate limit, with GitHub's API as the fallback.
+ * The releases come from the list the public releases mirror publishes
+ * (releases.json on darkian-studio/releases), which has no rate limit,
+ * with GitHub's API list as the fallback. The mirror also carries other
+ * apps' releases, so only `omnity-v…` tags count here.
  * What a check found is kept, so the lock holds offline; a check that can't
  * reach either changes nothing, and a phone that has never checked is never
  * locked.
@@ -33,8 +35,8 @@ import okhttp3.Request
 object UpdateLock {
     /** How many releases the installed version may trail the newest one by. */
     const val MAX_BEHIND = 2
-    private const val SITE_LIST = "https://2kdarki.github.io/Omnity/releases.json"
-    private const val API_LIST = "https://api.github.com/repos/2kDarki/Omnity/releases?per_page=20"
+    private const val MIRROR_LIST = "https://raw.githubusercontent.com/darkian-studio/releases/main/releases.json"
+    private const val API_LIST = "https://api.github.com/repos/darkian-studio/releases/releases?per_page=30"
     private const val EVERY_MS = 60L * 60 * 1000
     private const val PREFS = "update-lock"
     private const val K_VERSIONS = "versions"
@@ -69,10 +71,11 @@ object UpdateLock {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong(K_CHECKED, 0) < EVERY_MS) return@withContext
-        val list = runCatching { fetch(SITE_LIST) }.getOrNull()
+        val list = runCatching { fetch(MIRROR_LIST) }.getOrNull()
             ?: runCatching { fetch(API_LIST) }.onFailure { Log.w(TAG, "Couldn't read the releases: ${it.message}") }.getOrNull()
             ?: return@withContext
         val releases = list.mapNotNull { it as? JsonObject }
+            .filter { r -> r.str("tag_name").orEmpty().startsWith("omnity-v") }
             .filter { r -> r.bool("draft") != true && r.bool("prerelease") != true }
             .mapNotNull { r -> UpdateCheck.parse(r, Build.SUPPORTED_ABIS.toList())?.let { it to r } }
             // Only Android releases count: a tag with no APK (the iPhone build's) isn't one.
@@ -114,6 +117,8 @@ object UpdateLock {
     }
 
     private fun JsonObject.bool(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
+
+    private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
     private const val TAG = "UpdateLock"
 }
