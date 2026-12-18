@@ -6,9 +6,9 @@ import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -177,6 +177,6 @@ class WelcomeScreenTest {
         tap("Not now")
         assertEquals(1, done)
         assertEquals(WelcomeState.SEEN, AppSettings.ui.value.welcome)
-        compose.onNodeWithText("Made together").assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("Made together").fetchSemanticsNodes().isEmpty())
     }
 }
