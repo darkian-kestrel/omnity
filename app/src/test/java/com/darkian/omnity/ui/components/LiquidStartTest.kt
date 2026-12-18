@@ -187,6 +187,8 @@ class LiquidStartTest {
         assertNull(LiquidStart.flight)
         assertNull(LiquidStart.dropletFor)
         advance(2_000)
+        // Let tap ripples and other transient draw effects finish before comparing full frames.
+        advance(1_000)
         val cancelled = shot()
         // The same taps with the setting off: the screen must be the very same.
         settings(on = false)
@@ -195,6 +197,7 @@ class LiquidStartTest {
         frames(10)
         play(songs[2])
         advance(2_000)
+        advance(1_000)
         assertSame(shot(), cancelled)
     }
 
