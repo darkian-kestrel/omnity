@@ -122,7 +122,12 @@ internal class LyricsFollower(private val context: Context, private val outlets:
     }
 
     private val screen = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = tick()
+        override fun onReceive(context: Context, intent: Intent) {
+            // A screen transition matters even when the current lyric line did not change:
+            // LyricGlow must open on screen-off and stop reopening after the user turns it off.
+            throttles.values.forEach { it.reset() }
+            tick()
+        }
     }
 
     fun onPlayer(player: Player?) = onMain {
