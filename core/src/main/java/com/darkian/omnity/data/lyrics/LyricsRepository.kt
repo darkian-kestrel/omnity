@@ -56,7 +56,9 @@ import okhttp3.Request
  * the search, and while it's all there is, sources that were down are asked
  * again a little later (see [lyricsUpdates]). When the other sources agree
  * the chosen lyrics run early or late by a steady amount, that's corrected
- * through [Lyrics.Synced.autoOffsetMs]. What's found is kept (see
+ * through [Lyrics.Synced.autoOffsetMs]. Plain-text lyrics a timed candidate
+ * confidently matches are timed from it ([LyricsQuality.alignPlain]).
+ * What's found is kept (see
  * [LyricsDisk]); kept lyrics short of word sync are asked again in the
  * background as their song plays, now and then (see [lyricsUpdates]). Within
  * LRCLIB: an exact match on title, artist and duration; then a search on
@@ -304,6 +306,20 @@ object LyricsRepository {
                 .firstOrNull { trusted(it, all) }
             Log.d(TAG, "${result.source} word timing for $videoId not trusted; ${other?.source?.label ?: "showing lines"}")
             result = other?.let(::shifted) ?: LyricsQuality.asLines(result)
+        }
+        // Plain words that a timed candidate can be shown to be the same
+        // song as are timed from it (see [LyricsQuality.alignPlain]): the
+        // words stay the plain source's, only the times come across.
+        val plainResult = result as? Lyrics.Plain
+        if (plainResult != null) {
+            val aligned = all.asSequence()
+                .filter { it.lyrics is Lyrics.Synced }
+                .sortedBy { it.order }
+                .firstNotNullOfOrNull { LyricsQuality.alignPlain(plainResult, it.lyrics as Lyrics.Synced, durationMs) }
+            if (aligned != null) {
+                Log.d(TAG, "${aligned.source} lyrics for $videoId timed from a synced source")
+                result = aligned
+            }
         }
         // Only remember answers matched on the song's length (without it any
         // version's lyrics can match, timed for another cut), and only ones

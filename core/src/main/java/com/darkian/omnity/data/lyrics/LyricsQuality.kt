@@ -375,6 +375,144 @@ internal object LyricsQuality {
         },
     )
 
+    // ---- Timing plain lyrics from a timed reference ----
+
+    /** Lines a plain text needs before timing it from another source is worth trying. */
+    private const val ALIGN_MIN_LINES = 4
+    /** Share of the plain lines that must match the reference, in order, to trust its times. */
+    private const val ALIGN_MIN_FRACTION = 0.6
+    /** How alike two lines' words must be to count as the same line (exact matches aside). */
+    private const val ALIGN_FUZZY_OVERLAP = 0.6
+
+    /**
+     * [plain] timed onto [reference]'s clock: each plain line that matches a
+     * reference line in order takes that line's start, and the rest are
+     * spread between anchors by how long they take to sing
+     * ([LrcParser.singingMs]). The words shown are the plain source's; only
+     * the times come from the reference.
+     *
+     * Null when the two texts aren't enough the same song to trust the
+     * mapping — fewer than [ALIGN_MIN_LINES] lines matched, or under
+     * [ALIGN_MIN_FRACTION] of the plain lines matched — so correct words
+     * are never timed to a wrong song's skeleton.
+     */
+    internal fun alignPlain(plain: Lyrics.Plain, reference: Lyrics.Synced, durationMs: Long): Lyrics.Synced? {
+        val lines = plain.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val refLines = reference.lines
+        if (lines.size < ALIGN_MIN_LINES || refLines.size < ALIGN_MIN_LINES) return null
+
+        val matched = matchInOrder(lines, refLines)
+        if (matched.size < ALIGN_MIN_LINES || matched.size < lines.size * ALIGN_MIN_FRACTION) return null
+
+        val starts = timesFor(lines, matched, refLines, durationMs) ?: return null
+        val timed = lines.mapIndexed { i, text ->
+            val start = starts[i]
+            val end = starts.getOrNull(i + 1) ?: endEstimate(text, start, durationMs)
+            LyricLine(start, maxOf(end, start + 300), text, LrcParser.spreadWords(text, start, maxOf(end, start + 300)), wordSynced = false)
+        }
+        return Lyrics.Synced(tidy(timed, durationMs), plain.source, recordingMs = reference.recordingMs)
+    }
+
+    /** Longest in-order matching of plain lines to reference lines: plain index → reference startMs. */
+    private fun matchInOrder(lines: List<String>, refLines: List<LyricLine>): Map<Int, Long> {
+        val n = lines.size
+        val m = refLines.size
+        val plainKeys = lines.map(::key)
+        val refKeys = refLines.map { key(it.text) }
+        val plainWords = lines.map(::words)
+        val refWords = refLines.map { words(it.text) }
+        fun matchable(i: Int, j: Int): Boolean {
+            if (plainKeys[i].isEmpty() || refKeys[j].isEmpty()) return false
+            if (plainKeys[i] == refKeys[j]) return true
+            if (plainWords[i].isEmpty() || refWords[j].isEmpty()) return false
+            return overlap(plainWords[i], refWords[j]) >= ALIGN_FUZZY_OVERLAP
+        }
+        // LCS over matchable pairs, keeping the full table for the walk back.
+        val dp = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) {
+            for (j in m - 1 downTo 0) {
+                dp[i][j] = if (matchable(i, j)) maxOf(dp[i + 1][j], dp[i][j + 1], dp[i + 1][j + 1] + 1)
+                else maxOf(dp[i + 1][j], dp[i][j + 1])
+            }
+        }
+        val matched = LinkedHashMap<Int, Long>()
+        var i = 0
+        var j = 0
+        while (i < n && j < m) {
+            when {
+                matchable(i, j) && dp[i][j] == dp[i + 1][j + 1] + 1 -> {
+                    matched[i] = refLines[j].startMs
+                    i++; j++
+                }
+                dp[i + 1][j] >= dp[i][j + 1] -> i++
+                else -> j++
+            }
+        }
+        return matched
+    }
+
+    /** A start time for every plain line: anchors exact, the rest spread by singing time. */
+    private fun timesFor(
+        lines: List<String>,
+        matched: Map<Int, Long>,
+        refLines: List<LyricLine>,
+        durationMs: Long,
+    ): List<Long>? {
+        val anchors = matched.entries.sortedBy { it.key }
+        if (anchors.isEmpty()) return null
+        val starts = LongArray(lines.size)
+        // Between anchors: spread the lines in between by singing time.
+        for ((k, anchor) in anchors.withIndex()) {
+            starts[anchor.key] = anchor.value
+            val next = anchors.getOrNull(k + 1) ?: continue
+            val span = next.value - anchor.value
+            if (span <= 0) continue
+            val between = (anchor.key + 1 until next.key).toList()
+            if (between.isEmpty()) continue
+            val weights = between.map { LrcParser.singingMs(lines[it]).toDouble() }
+            val total = weights.sum().takeIf { it > 0 } ?: between.size.toDouble()
+            var done = 0.0
+            for ((idx, w) in between.mapIndexed { n, idx -> idx to weights[n] }) {
+                starts[idx] = anchor.value + (span * done / total).toLong()
+                done += w
+            }
+            // Any rounding remainder lands on the last in-between line's end, not its start.
+        }
+        // Before the first anchor: work backwards at the first interval's pace.
+        val first = anchors.first()
+        val pace = paceBetween(lines, anchors.getOrNull(1), first) ?: 1.0
+        var at = first.value
+        for (i in first.key - 1 downTo 0) {
+            at -= (LrcParser.singingMs(lines[i]) * pace).toLong().coerceAtLeast(300L)
+            starts[i] = at.coerceAtLeast(0L)
+        }
+        // After the last anchor: forwards at the last interval's pace.
+        val last = anchors.last()
+        val lastPace = paceBetween(lines, last, anchors.getOrNull(anchors.size - 2)) ?: pace
+        at = last.value
+        for (i in last.key + 1 until lines.size) {
+            at += (LrcParser.singingMs(lines[i]) * lastPace).toLong().coerceAtLeast(300L)
+            starts[i] = if (durationMs > 0) minOf(at, durationMs) else at
+        }
+        // Starts must run forwards; a cramped interpolation can tie, never rewind.
+        for (i in 1 until starts.size) if (starts[i] < starts[i - 1]) starts[i] = starts[i - 1]
+        return starts.toList()
+    }
+
+    /** Milliseconds of song per millisecond of singing, over one anchor interval; null without one. */
+    private fun paceBetween(lines: List<String>, a: Map.Entry<Int, Long>?, b: Map.Entry<Int, Long>?): Double? {
+        if (a == null || b == null) return null
+        val (from, to) = if (a.key < b.key) a to b else b to a
+        val singing = (from.key..to.key).sumOf { LrcParser.singingMs(lines[it]) }
+        if (singing <= 0L || to.value <= from.value) return null
+        return (to.value - from.value).toDouble() / singing
+    }
+
+    private fun endEstimate(text: String, start: Long, durationMs: Long): Long {
+        val end = start + LrcParser.singingMs(text).coerceAtLeast(1_000L)
+        return if (durationMs > start) minOf(end, durationMs) else end
+    }
+
     /** Lines placed further than this from the steady shift, typically, aren't timed closely enough for words. */
     private const val WORD_SPREAD_MS = 450L
     private const val OUT_OF_ORDER_MS = 50L

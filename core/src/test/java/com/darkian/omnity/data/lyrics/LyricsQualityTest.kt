@@ -286,4 +286,53 @@ class LyricsQualityTest {
         assertEquals("You'll", tidied.lines[0].text)
         assertEquals("You'll", tidied.lines[0].words[0].text)
     }
+
+    // ---- Timing plain lyrics from a reference ----
+
+    @Test fun plainLyricsTakeTheirTimesFromAMatchingReference() {
+        val plain = Lyrics.Plain(verse.joinToString("\n\n"), "PlainSrc")
+        val aligned = LyricsQuality.alignPlain(plain, timedVerse(recordingMs = 200_000), 200_000)!!
+        assertEquals("PlainSrc", aligned.source)
+        assertEquals(200_000L, aligned.recordingMs)
+        assertEquals(verse, aligned.lines.map { it.text })
+        assertEquals(verse.mapIndexed { i, _ -> 10_000L + i * 4_000L }, aligned.lines.map { it.startMs })
+        assertTrue(aligned.lines.all { it.words.isNotEmpty() })
+    }
+
+    @Test fun unmatchedPlainLinesAreSpreadBetweenAnchors() {
+        val withExtra = verse.toMutableList().apply { add(3, "an extra line about maples") }
+        val plain = Lyrics.Plain(withExtra.joinToString("\n"), "PlainSrc")
+        val aligned = LyricsQuality.alignPlain(plain, timedVerse(), 200_000)!!
+        assertEquals(withExtra, aligned.lines.map { it.text })
+        val extra = aligned.lines[3]
+        // Between the lines before and after it in the reference (18 s and 22 s).
+        assertTrue(extra.startMs in 18_000L..22_000L, "extra line at ${extra.startMs}")
+        assertEquals(10_000L, aligned.lines.first().startMs)
+        assertEquals(54_000L, aligned.lines.last().startMs)
+    }
+
+    @Test fun plainLyricsAroundTheReferenceAreEstimatedOutwards() {
+        val extended = listOf("a spoken intro over nothing") + verse + listOf("a trailing hum to close")
+        val plain = Lyrics.Plain(extended.joinToString("\n"), "PlainSrc")
+        val aligned = LyricsQuality.alignPlain(plain, timedVerse(), 200_000)!!
+        assertEquals(extended, aligned.lines.map { it.text })
+        assertTrue(aligned.lines.first().startMs < 10_000L, "intro at ${aligned.lines.first().startMs}")
+        assertTrue(aligned.lines.first().startMs >= 0L)
+        assertEquals(10_000L, aligned.lines[1].startMs)
+        assertTrue(aligned.lines.last().startMs > 54_000L, "outro at ${aligned.lines.last().startMs}")
+    }
+
+    @Test fun plainLyricsAreNotTimedToADifferentSong() {
+        val other = listOf(
+            "copper wires hum in the basement", "a ferry horn across the bay", "ticket stubs and coffee rings",
+            "the basement floods each spring", "we bail it out with pails", "and hum along to nothing",
+        )
+        assertNull(LyricsQuality.alignPlain(Lyrics.Plain(other.joinToString("\n"), "PlainSrc"), timedVerse(), 200_000))
+    }
+
+    @Test fun aSprinklingOfMatchingLinesIsNotEnoughToTimePlainLyrics() {
+        // Two of twelve lines match: the rest would be timed by guesswork.
+        val mostlyOther = verse.mapIndexed { i, t -> if (i == 2 || i == 7) t else "unrelated words number $i here now" }
+        assertNull(LyricsQuality.alignPlain(Lyrics.Plain(mostlyOther.joinToString("\n"), "PlainSrc"), timedVerse(), 200_000))
+    }
 }
