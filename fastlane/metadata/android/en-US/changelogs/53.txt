@@ -1,0 +1,3 @@
+• New AZLyrics lyrics source: plain-text lyrics matched by artist and title from its huge catalogue.
+• Quicker lyrics source switching from the player.
+• Fixed article list bookmarks, cover handling, and Android artwork tagging.
