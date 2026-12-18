@@ -1,0 +1,2 @@
+• AZLyrics now finds unreleased songs filed under another name (such as demos).
+• Update checks now read the public darkian-studio/releases mirror. On 1.7.0 or older, update manually once.
