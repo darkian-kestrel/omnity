@@ -43,6 +43,14 @@ data class RecordingSearchQuery(
 /** Provider boundary for normalized recording candidates; providers never choose a match. */
 interface RecordingMetadataProvider {
     val id: String
+
+    /**
+     * Whether this provider can meaningfully search [query]. An inapplicable provider must
+     * not be counted as a successful empty answer: doing so can turn the failure of the only
+     * usable provider (MusicBrainz for title-only filenames) into a long-lived "no match".
+     */
+    fun supports(query: RecordingSearchQuery): Boolean = true
+
     suspend fun search(query: RecordingSearchQuery): List<TrackMetadata>
 }
 
@@ -54,9 +62,12 @@ object MusicBrainzRecordingProvider : RecordingMetadataProvider {
 /** Apple is supplementary catalog evidence only; its artwork is deliberately not returned here. */
 object AppleRecordingProvider : RecordingMetadataProvider {
     override val id = "apple-search"
+    override fun supports(query: RecordingSearchQuery) =
+        !query.artist.isNullOrBlank() && query.durationMs > 0 && query.title.isNotBlank()
+
     override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> {
-        val artist = query.artist?.takeIf(String::isNotBlank) ?: return emptyList()
-        if (query.durationMs <= 0) return emptyList()
+        if (!supports(query)) return emptyList()
+        val artist = query.artist!!
         val song = Song("local-identification", query.title, artist, null, albumName = query.album)
         val result = AppleTrackMetadataRepository.lookup(song, query.durationMs) ?: return emptyList()
         return listOf(TrackMetadata(
@@ -71,8 +82,11 @@ object AppleRecordingProvider : RecordingMetadataProvider {
 object DeezerRecordingProvider : RecordingMetadataProvider {
     override val id = "deezer"
 
+    override fun supports(query: RecordingSearchQuery) =
+        !query.artist.isNullOrBlank() && query.durationMs > 0 && query.title.isNotBlank()
+
     override suspend fun search(query: RecordingSearchQuery): List<TrackMetadata> {
-        if (query.artist.isNullOrBlank() || query.durationMs <= 0 || query.title.isBlank()) return emptyList()
+        if (!supports(query)) return emptyList()
         return candidates(query, Deezer.search("${query.title} ${query.artist}", limit = 25))
     }
 
