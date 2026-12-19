@@ -1705,6 +1705,18 @@ fun PlayerLayout(
                                             )
                                         )
                                     }
+                                    // A cover tap is only meaningful when this exact online track has
+                                    // a resolved YouTube video. The callback is delayed by SeekTaps,
+                                    // then re-checks the current item so a quick track change cannot
+                                    // switch the next song accidentally.
+                                    val tapToVideo: (() -> Unit)? =
+                                        if (state.videoAvailable && !state.videoMode &&
+                                            com.darkian.omnity.data.isYouTubeId(current.videoId)
+                                        ) ({
+                                            if (vm.currentSong.value?.videoId == current.videoId &&
+                                                vm.videoAvailable.value && !vm.videoMode.value
+                                            ) actions.setVideoMode(true)
+                                        }) else null
                                     Box(
                                         Modifier.weight(1f).fillMaxWidth()
                                             .then(if (docked) Modifier.fitSquare() else Modifier)
@@ -1814,6 +1826,8 @@ fun PlayerLayout(
                                                         change = if (state.ui.reduceAnimation) com.darkian.omnity.data.settings.CoverChange.FADE else state.ui.coverChange,
                                                         index = state.currentIndex,
                                                         onSeekBy = seekBy.takeIf { state.ui.doubleTapSeek },
+                                                        onVideoTap = tapToVideo,
+                                                        videoTapKey = current.videoId,
                                                         glow = state.ui.coverGlow && !state.ui.reduceAnimation && !amoled && !apple,
                                                         position = position,
                                                         video = state.coverVideo,
@@ -1832,10 +1846,12 @@ fun PlayerLayout(
                                             },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            if (state.ui.doubleTapSeek && !ownTaps) SeekTaps(
-                                                seekBy,
+                                            if ((state.ui.doubleTapSeek && !ownTaps) || tapToVideo != null) SeekTaps(
+                                                seekBy.takeIf { state.ui.doubleTapSeek },
                                                 1f,
-                                                Modifier.matchParentSize()
+                                                Modifier.matchParentSize(),
+                                                onVideoTap = tapToVideo,
+                                                videoTapKey = current.videoId,
                                             ) { design() } else design()
                                         }
                                         // The video's pane: built as soon as the song has a video and
