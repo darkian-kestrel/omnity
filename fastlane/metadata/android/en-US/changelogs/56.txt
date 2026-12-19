@@ -1,0 +1,2 @@
+• Added LyricGlow: show synced lyrics on a dim, black lock-screen display when the screen is turned off during playback.
+• Added LyricGlow to Settings → Lyrics → Outside the app. It requires Display over other apps permission and uses more battery than native Always On Display.
