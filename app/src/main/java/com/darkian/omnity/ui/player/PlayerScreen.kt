@@ -1901,7 +1901,6 @@ fun PlayerLayout(
                                         isLiked,
                                         onLike = { LibraryStore.setLiked(current, !isLiked) },
                                         onMore = onMoreTap,
-                                        onMorePositioned = { moreButtonRect[0] = it },
                                         Modifier
                                             .swipeRegion(swipeRegions, "title", on = pane == Pane.COVER)
                                             .onGloballyPositioned {
@@ -1916,6 +1915,7 @@ fun PlayerLayout(
                                                 alpha =
                                                     if (flight.active && bigTitle != null) 0f else 1f
                                             },
+                                        onMorePositioned = { moreButtonRect[0] = it },
                                     )
                                     // With the controls away over a Canvas, the title sits a little up from the bottom edge —
                                     // unless the lyric line is staying behind under it (canvasLyricsLine): then the
