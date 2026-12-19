@@ -1,0 +1,5 @@
+• Reworked the player quick menu: Share, Download, Playlist, Repeat and More, with compact anchored layout.
+• Repeat now has distinct icons for off, repeat all and repeat one; unsupported actions are hidden.
+• Long-press the player cover to open Player Studio and preview all 8 styles; double-tap seeking is retained.
+• Redesigned LSS around a centered active lyric, palette-derived colour and restored animated glow.
+• Added compact lyric tips, track details and an animated equalizer to LSS.
