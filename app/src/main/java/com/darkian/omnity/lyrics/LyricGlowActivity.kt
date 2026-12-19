@@ -33,7 +33,7 @@ import kotlin.math.sin
 
 /** LSS (Lyrical Screen Saver): an OLED-friendly, lyric-led lock-screen display. */
 class LyricGlowActivity : ComponentActivity() {
-    private lateinit var content: LinearLayout
+    private lateinit var content: FrameLayout
     private lateinit var lyricsList: LinearLayout
     private lateinit var lyricsScroll: ScrollView
     private lateinit var tip: TextView
@@ -131,9 +131,7 @@ class LyricGlowActivity : ComponentActivity() {
             }
         })
 
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+        content = FrameLayout(this).apply {
             setPadding(dp(28), dp(22), dp(28), dp(12))
         }
         tip = TextView(this).apply {
@@ -175,10 +173,26 @@ class LyricGlowActivity : ComponentActivity() {
             letterSpacing = 0.10f
         }
         visualizer = EqualizerView().apply { setAccent(accent) }
-        content.addView(tip, LinearLayout.LayoutParams(-1, dp(30)))
-        content.addView(lyricsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        content.addView(metadata, LinearLayout.LayoutParams(-1, dp(30)))
-        content.addView(visualizer, LinearLayout.LayoutParams(-1, dp(58)))
+        // Keep the lyric viewport deliberately compact: the active line and its
+        // neighbours are the visual focus, while the full list remains swipe-scrollable.
+        content.addView(
+            tip,
+            FrameLayout.LayoutParams(-1, dp(30), Gravity.TOP or Gravity.CENTER_HORIZONTAL),
+        )
+        content.addView(
+            lyricsScroll,
+            FrameLayout.LayoutParams(-1, dp(270), Gravity.CENTER),
+        )
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        footer.addView(metadata, LinearLayout.LayoutParams(-1, dp(30)))
+        footer.addView(visualizer, LinearLayout.LayoutParams(-1, dp(58)))
+        content.addView(
+            footer,
+            FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
+        )
         root.addView(content, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         setContentView(root)
 
