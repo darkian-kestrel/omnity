@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,7 +88,6 @@ internal data class QuickItem(
 /** Mochy's ChevronMenuDim: how dark the cover goes under the pop-up. */
 private const val QUICK_MENU_DIM = 0.72f
 
-private val MenuItemBlurRoom = 20.dp
 
 /**
  * The pop-up itself. [visible] and [items] are read only in here, so opening it never
@@ -201,7 +199,7 @@ internal fun QuickActionOverlay(
                     .offset(x = anchorCenterDp - screenWidth / 2f)
                     .padding(bottom = menuBottomDp)
                     .then(
-                        if ((34.dp + MenuItemBlurRoom * 2 + 16.dp) * menuItems.size > screenHeight - menuBottomDp) {
+                        if (58.dp * menuItems.size > screenHeight - menuBottomDp) {
                             Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)
                         } else {
                             Modifier
