@@ -1,8 +1,10 @@
 package com.darkian.omnity.lyrics
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -49,6 +51,7 @@ class LyricGlowActivity : ComponentActivity() {
     private var tipIndex = 0
     private var glowPhase = 0f
     private var accent = 0xFFFFC857.toInt()
+    private var accentSecondary = 0xFFFF8A65.toInt()
     private val shiftHandler = Handler(Looper.getMainLooper())
     private val tips = listOf(
         "Double-tap the background to exit LSS",
@@ -117,6 +120,20 @@ class LyricGlowActivity : ComponentActivity() {
         ) {
             accent = accentValue.data
         }
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accent, hsv)
+        val hueShift = when (themeSettings.paletteStyle.name) {
+            "Expressive" -> 72f
+            "FruitSalad" -> 48f
+            "Vibrant" -> 28f
+            "Fidelity" -> 16f
+            "Neutral" -> 8f
+            "Monochrome" -> 0f
+            else -> 12f
+        }
+        hsv[0] = (hsv[0] + hueShift) % 360f
+        if (themeSettings.paletteStyle.name == "Monochrome") hsv[1] = 0.12f
+        accentSecondary = Color.HSVToColor(hsv)
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -284,6 +301,12 @@ class LyricGlowActivity : ComponentActivity() {
                 }
             }
             activeLine = active
+            active.setTextColor(Color.WHITE)
+            active.paint.shader = LinearGradient(
+                0f, 0f, maxOf(dp(90).toFloat(), active.paint.measureText(active.text.toString())),
+                0f, accent, accentSecondary, Shader.TileMode.CLAMP,
+            )
+            active.invalidate()
             shiftHandler.post(lyricGlowPulse)
             visualizer.setAccent(accent)
             if (!manualScroll) lyricsScroll.post {
