@@ -133,6 +133,7 @@ import com.darkian.omnity.ui.components.MarqueeText
 import com.darkian.omnity.ui.components.MenuRow
 import com.darkian.omnity.ui.components.SheetButton
 import com.darkian.omnity.ui.components.SongMenuSheet
+import com.darkian.omnity.ui.components.QuickSongActionHost
 import com.darkian.omnity.ui.components.glass
 import com.darkian.omnity.ui.theme.PlayerTheme
 import com.darkian.omnity.ui.theme.rememberArtworkSeed
