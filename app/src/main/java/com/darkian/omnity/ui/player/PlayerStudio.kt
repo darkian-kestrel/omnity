@@ -680,7 +680,8 @@ private fun VinylPreview(url: String?, spinning: Boolean) {
             val radius = size.minDimension / 2
             drawCircle(Color(0xFF141414), radius = radius, center = center)
             // grooves on the black ring the label doesn't cover
-            for (f in 0.68f..0.97f step 0.045f) {
+            for (i in 0..6) {
+                val f = 0.68f + i * 0.045f
                 drawCircle(
                     Color.White.copy(alpha = 0.09f),
                     radius = radius * f,
