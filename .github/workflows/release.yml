@@ -89,7 +89,11 @@ jobs:
           OMNITY_KEY_ALIAS: ${{ secrets.OMNITY_KEY_ALIAS }}
           OMNITY_KEY_PASSWORD: ${{ secrets.OMNITY_KEY_PASSWORD }}
         # Assembly only: CI runs the tests and lint on every push, so they are not repeated here.
-        run: ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true --max-workers=4 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease assembleRelease
+        run: ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true --max-workers=2 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease assembleRelease
+
+      - name: Disk and memory on failure
+        if: failure()
+        run: df -h; free -m; du -sh ~/.gradle app/build third_party/tdlib/out 2>/dev/null || true
 
       - name: Verify official APK signing identity and version
         if: steps.version.outputs.skip != 'true'
