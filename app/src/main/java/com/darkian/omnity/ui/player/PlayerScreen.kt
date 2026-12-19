@@ -569,6 +569,7 @@ fun PlayerLayout(
     // The customise sheet, opened by holding the cover (PlayerStudio.kt, ported from
     // Mochy's Player Studio) or from the full menu's Customise player row.
     var showStudio by remember { mutableStateOf(false) }
+    var quickSongAction by remember { mutableStateOf<QuickAction?>(null) }
     var showComments by remember { mutableStateOf(false) }
     var showOffset by remember { mutableStateOf(false) }
     var showLyricsSource by remember { mutableStateOf(false) }
@@ -2794,29 +2795,24 @@ fun PlayerLayout(
                 onDismiss = { showQuick = false },
                 items = {
                     buildList {
-                        if (openFullScreen != null) add(
-                            QuickItem(QuickAction.FULL_VIDEO, "Full video", AppIcons.Fullscreen)
-                        )
                         add(QuickItem(QuickAction.MORE, "More", AppIcons.MoreHoriz))
                         add(
                             QuickItem(
-                                QuickAction.SLEEP_TIMER, sleepLabel ?: "Sleep timer", AppIcons.BedtimeOutline,
-                                active = sleepLabel != null,
-                            )
-                        )
-                        if (state.videoAvailable) add(
-                            QuickItem(
-                                QuickAction.SEE_VIDEO, "See video", AppIcons.PlayCircle,
-                                active = state.videoMode,
-                            )
-                        )
-                        add(
-                            QuickItem(
-                                QuickAction.REPEAT, "Repeat", AppIcons.Repeat,
+                                QuickAction.REPEAT,
+                                when (state.repeatMode) {
+                                    androidx.media3.common.Player.REPEAT_MODE_OFF -> "Repeat off"
+                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
+                                    else -> "Repeat one"
+                                },
+                                if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
                                 active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
-                                badge = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) "1" else null,
                             )
                         )
+                        add(QuickItem(QuickAction.SHARE, "Share", AppIcons.Share))
+                        if (!current.videoId.startsWith("local:")) {
+                            add(QuickItem(QuickAction.DOWNLOAD, "Download", AppIcons.Download))
+                        }
+                        add(QuickItem(QuickAction.PLAYLIST, "Playlist", AppIcons.PlaylistAdd))
                     }
                 },
                 getAnchorRect = { activeMoreRect[0] },
@@ -2825,12 +2821,18 @@ fun PlayerLayout(
                     when (action) {
                         QuickAction.REPEAT -> actions.cycleRepeat()
                         QuickAction.MORE -> showMenu = true
-                        QuickAction.SLEEP_TIMER -> showSleep = true
-                        QuickAction.SEE_VIDEO -> actions.setVideoMode(!state.videoMode)
-                        QuickAction.FULL_VIDEO -> openFullScreen?.invoke()
+                        QuickAction.SHARE, QuickAction.DOWNLOAD, QuickAction.PLAYLIST -> quickSongAction = action
+                        else -> Unit
                     }
                 },
             )
+            quickSongAction?.let { action ->
+                QuickSongActionHost(
+                    song = current,
+                    action = action,
+                    onDismiss = { quickSongAction = null },
+                )
+            }
             if (showSleep) SleepTimerDialog(onDismiss = { showSleep = false })
             if (showStudio) PlayerStudioSheet(
                 onDismiss = { showStudio = false },
