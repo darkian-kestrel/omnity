@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A deliberately simple, OLED-friendly lyric display. This is an AOD-like lock-screen
- * activity; it is not Samsung's native AOD and keeps the display awake at very low brightness.
+ * activity; it is not Samsung's native AOD. The background is black, while foreground
+ * content uses the device's normal display brightness.
  */
 class LyricGlowActivity : ComponentActivity() {
     private lateinit var currentLine: TextView
@@ -61,7 +62,6 @@ class LyricGlowActivity : ComponentActivity() {
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
-        window.attributes = window.attributes.apply { screenBrightness = 0.015f }
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_FULLSCREEN or
@@ -86,7 +86,7 @@ class LyricGlowActivity : ComponentActivity() {
         }
         val brand = TextView(this).apply {
             text = "OMNITY  ·  LYRICGLOW"
-            setTextColor(0xFF777777.toInt())
+            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             letterSpacing = 0.18f
             gravity = Gravity.CENTER
@@ -101,7 +101,7 @@ class LyricGlowActivity : ComponentActivity() {
             maxLines = 4
         }
         nextLine = TextView(this).apply {
-            setTextColor(0xFF777777.toInt())
+            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             gravity = Gravity.CENTER
