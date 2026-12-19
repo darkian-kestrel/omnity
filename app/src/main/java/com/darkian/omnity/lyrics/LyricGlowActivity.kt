@@ -303,13 +303,15 @@ class LyricGlowActivity : ComponentActivity() {
             }
             activeLine = active
             active.setTextColor(Color.WHITE)
-            val activeTextWidth = active.paint.measureText(active.text.toString())
-            val activeTextLeft = ((active.width - activeTextWidth) / 2f).coerceAtLeast(0f)
-            active.paint.shader = LinearGradient(
-                activeTextLeft, 0f, activeTextLeft + maxOf(dp(90).toFloat(), activeTextWidth),
-                0f, accent, accentSecondary, Shader.TileMode.CLAMP,
-            )
-            active.invalidate()
+            active.post {
+                val activeTextWidth = active.paint.measureText(active.text.toString())
+                val activeTextLeft = ((active.width - activeTextWidth) / 2f).coerceAtLeast(0f)
+                active.paint.shader = LinearGradient(
+                    activeTextLeft, 0f, activeTextLeft + maxOf(dp(90).toFloat(), activeTextWidth),
+                    0f, accent, accentSecondary, Shader.TileMode.CLAMP,
+                )
+                active.invalidate()
+            }
             shiftHandler.post(lyricGlowPulse)
             visualizer.setAccent(accent)
             if (!manualScroll) lyricsScroll.post {
