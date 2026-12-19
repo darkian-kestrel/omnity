@@ -2808,8 +2808,8 @@ fun PlayerLayout(
                                 active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
                             )
                         )
-                        add(QuickItem(QuickAction.SHARE, "Share", AppIcons.Share))
                         if (!current.videoId.startsWith("local:")) {
+                            add(QuickItem(QuickAction.SHARE, "Share", AppIcons.Share))
                             add(QuickItem(QuickAction.DOWNLOAD, "Download", AppIcons.Download))
                         }
                         add(QuickItem(QuickAction.PLAYLIST, "Playlist", AppIcons.PlaylistAdd))
