@@ -674,6 +674,11 @@ fun PlayerLayout(
     val device = rememberOutputDeviceName()
     val outputRoute = rememberOutputRoute()
     val sleepLabel = sleepTimerLabel()
+    // The first lines of the synced lyrics, for the style selector's Lyrics first preview.
+    val studioLyricLines = remember(state.lyrics) {
+        ((state.lyrics as? LyricsState.Found)?.lyrics as? com.darkian.omnity.data.lyrics.Lyrics.Synced)
+            ?.lines?.take(3)?.map { it.text } ?: emptyList()
+    }
 
     // Drag down anywhere outside the lyrics and queue lists to close.
     // Plain state, written straight from the drag: the release spring then
@@ -2815,7 +2820,11 @@ fun PlayerLayout(
                 },
             )
             if (showSleep) SleepTimerDialog(onDismiss = { showSleep = false })
-            if (showStudio) PlayerStudioSheet(onDismiss = { showStudio = false })
+            if (showStudio) PlayerStudioSheet(
+                onDismiss = { showStudio = false },
+                song = current,
+                lyricLines = studioLyricLines,
+            )
             if (showComments && videoFull == null) CommentsSheet(current, onDismiss = { showComments = false })
             // Read in a scope of its own: the menu coming and going composes only itself.
             SheetSlot(menuOpen) {
