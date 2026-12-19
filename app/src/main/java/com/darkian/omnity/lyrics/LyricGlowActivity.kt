@@ -127,7 +127,7 @@ class LyricGlowActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, dp(24))
         }
-        lyricsScroll.addView(lyricsList, ScrollView.LayoutParams(-1, -2))
+        lyricsScroll.addView(lyricsList, FrameLayout.LayoutParams(-1, -2))
         var downY = 0f
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         lyricsScroll.setOnTouchListener { _, event ->
