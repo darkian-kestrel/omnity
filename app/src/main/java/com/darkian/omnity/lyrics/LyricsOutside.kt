@@ -178,7 +178,18 @@ internal class LyricsFollower(private val context: Context, private val outlets:
                 // A mix bends the incoming song's tempo, which the main player's speed doesn't say.
                 if (mixing != null) lineChangeInMs = minOf(lineChangeInMs, MIX_WAKE_MS)
             }
-            LyricsNow(videoId, moment.current, moment.next)
+            val mediaItem = mixing?.item ?: p.currentMediaItem
+            val metadata = mediaItem?.mediaMetadata
+            LyricsNow(
+                videoId = videoId,
+                current = moment.current,
+                next = moment.next,
+                lines = synced.lines,
+                currentIndex = moment.current?.let { current -> synced.lines.indexOfFirst { it.startMs == current.startMs } } ?: -1,
+                positionMs = heardMs,
+                title = metadata?.title?.toString().orEmpty(),
+                artist = metadata?.artist?.toString().orEmpty(),
+            )
         }
         val clock = SystemClock.elapsedRealtime()
         // Woken for the next line, or, for an outlet held back, when it may have the latest one.
