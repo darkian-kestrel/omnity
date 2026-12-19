@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -192,6 +193,7 @@ internal fun QuickActionOverlay(
         Box(
             Modifier
                 .fillMaxSize()
+                .testTag("quickActions")
                 .drawBehind { drawRect(Color.Black, alpha = bgAlpha.value) }
                 .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
         ) {
@@ -319,7 +321,7 @@ private fun QuickActionButton(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize().clip(CircleShape).background(containerColor),
             ) {
-                Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                Icon(ImageVector.vectorResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
             }
             // Outside the round clip, sitting on the rim: inside it the mark would be cut.
             if (badgeText != null) {

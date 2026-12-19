@@ -1961,10 +1961,11 @@ fun PlayerLayout(
                                                 current,
                                                 isLiked,
                                                 onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                                onMore = { showMenu = true },
+                                                onMore = onMoreTap,
                                                 compact = true,
                                                 wrapTitle = docked,
                                                 onTap = { expandCover() },
+                                                onMorePositioned = { moreButtonRect[0] = it },
                                             )
                                         }
                                     }
@@ -2643,7 +2644,8 @@ fun PlayerLayout(
                                     q = { flight.progress.let { if (flight.toSmall) it else 1f - it }.coerceIn(0f, 1f) },
                                     origin = origin,
                                     onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                    onMore = { showMenu = true },
+                                    onMore = onMoreTap,
+                                    onMorePositioned = { moreButtonRect[0] = it },
                                 )
                             } }
                             // The Song | Video switch belongs to the cover page and fades out
@@ -3204,6 +3206,7 @@ internal fun TitleFlight(
     big: androidx.compose.ui.geometry.Rect, small: androidx.compose.ui.geometry.Rect,
     q: () -> Float, origin: androidx.compose.ui.geometry.Offset,
     onLike: () -> Unit, onMore: () -> Unit,
+    onMorePositioned: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val sideGap = with(LocalDensity.current) { 14.dp.toPx() }
     val under = bigTitle.top - big.bottom
@@ -3238,13 +3241,13 @@ internal fun TitleFlight(
                 .graphicsLayer { alpha = 1f - side(q()) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TitleRow(song, liked, onLike = onLike, onMore = onMore, compact = false)
+            TitleRow(song, liked, onLike = onLike, onMore = onMore, compact = false, onMorePositioned = onMorePositioned)
         }
         Row(
             Modifier.fillMaxWidth().align(Alignment.CenterStart)
                 .graphicsLayer { alpha = side(q()) }, verticalAlignment = Alignment.CenterVertically
         ) {
-            TitleRow(song, liked, onLike = onLike, onMore = onMore, compact = true)
+            TitleRow(song, liked, onLike = onLike, onMore = onMore, compact = true, onMorePositioned = onMorePositioned)
         }
     }
 }

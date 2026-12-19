@@ -55,8 +55,9 @@ class LyricFollowMotionTest {
         assertEquals(20f, trail.lag(33.333f), 0.2f)
         assertEquals(10f, trail.lag(16.667f), 0.2f)
         assertTrue(!trail.settled())
-        // Then it stops: the rows catch up, and the trail settles.
-        repeat(12) { now += frame; trail.tick(now) }
+        // Then it stops: the rows catch up, and the trail settles. Settling takes the
+        // trail's full reach (55ms a row over 9 rows now), so tick well past it.
+        repeat(40) { now += frame; trail.tick(now) }
         assertEquals(0f, trail.lag(100f), 0.01f)
         assertTrue(trail.settled())
     }

@@ -71,7 +71,9 @@ class PlayerMenuRepeatTest {
         // The lite menu is the full sheet ("Repeat all"); the regular "…" first fans up
         // the quick actions, where Repeat cycles in place.
         if (lite) compose.onNodeWithText("Repeat all").performScrollTo().performClick()
-        else compose.onNodeWithText("Repeat").performClick()
+        else compose.onAllNodesWithContentDescription("Repeat")
+            .filter(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("quickActions")))[0]
+            .performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnIdle { assertEquals(1, cycles) }
         AppSettings.updateUi { it.copy(liteThreeDotMenu = false) }

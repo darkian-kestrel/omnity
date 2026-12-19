@@ -45,7 +45,10 @@ class LyricKaraokeMotionTest {
         val head = karaokeHeadFor("hold")
         repeat(120) { head.advance(ranges, positionSec = 0.85, dt = 0.016f, wordMotion = true) }
         assertTrue("held note should glow", head.glow.floatValue > 0.5f)
-        assertTrue("letters should have risen", head.rise.all { it > 0.4f })
+        // Halfway through the word the first letter is well up; the last letters are
+        // still on their way (Mochy's rise blends a whole-word rise with a per-letter one).
+        assertTrue("first letter should have risen", head.rise.first() > 0.4f)
+        assertTrue("every letter should be partly up", head.rise.all { it > 0.15f })
         assertTrue("held note should swell", head.swell.any { it > 0.2f })
     }
 
