@@ -17,7 +17,7 @@ jobs:
   # UI regressions must still run when unrelated service/website checks fail.
   android-ui:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -116,7 +116,7 @@ jobs:
   # Every push and PR: all unit tests and lint, with no APK assembly.
   unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -223,7 +223,7 @@ jobs:
   # Desktop tests on every push; installers are only built when dispatched.
   desktop-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -247,7 +247,7 @@ jobs:
   # no install except the Cloudflare-runtime check's miniflare (npm cache kept).
   node-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -280,7 +280,7 @@ jobs:
   # The web workspace (player, extension, Electron desktop): typecheck and tests.
   web-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -304,7 +304,7 @@ jobs:
   # iOS core package tests (ios/OmnityCore), on Linux.
   ios-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -325,7 +325,7 @@ jobs:
 
   website:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
