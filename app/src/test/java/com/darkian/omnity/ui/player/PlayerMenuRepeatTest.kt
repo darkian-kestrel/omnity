@@ -7,8 +7,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import com.darkian.omnity.data.library.LibraryStore
@@ -74,8 +76,9 @@ class PlayerMenuRepeatTest {
         // The lite menu is the full sheet ("Repeat all"); the regular "…" first fans up
         // the quick actions, where Repeat cycles in place.
         if (lite) compose.onNodeWithText("Repeat all").performScrollTo().performClick()
+        // A real touch on the button, as a finger would (see PlayerMenuOpenTest).
         else compose.onAllNodes(hasContentDescription("Repeat") and hasAnyAncestor(hasTestTag("quickActions")))[0]
-            .performClick()
+            .performTouchInput { click(center) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnIdle { assertEquals(1, cycles) }
         AppSettings.updateUi { it.copy(liteThreeDotMenu = false) }
