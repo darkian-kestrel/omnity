@@ -357,10 +357,14 @@ class PlayerConnection(private val context: Context) {
         // is the picture-only one, so both video addresses count.
         _videoMode.value = (mixing?.item ?: player.currentMediaItem)?.localConfiguration?.uri
             ?.let { isVideoUri(it) || isVideoOnlyUri(it) } == true
-        _videoAvailable.value = AppSettings.playback.value.videoModeEnabled && id?.let { StreamResolver.hasVideo(it) } == true
+        val youtubeTrack = id?.let(com.darkian.omnity.data::isYouTubeId) == true
+        _videoAvailable.value = AppSettings.playback.value.videoModeEnabled &&
+            youtubeTrack && id?.let { StreamResolver.hasVideo(it) } == true
         // A song served without its response ever being parsed (from the cache,
         // a download) has no answer yet: ask, and light the toggle if it has one.
-        if (id != null && !_videoAvailable.value && videoCheckId != id && AppSettings.playback.value.videoModeEnabled) {
+        if (youtubeTrack && id != null && !_videoAvailable.value &&
+            videoCheckId != id && AppSettings.playback.value.videoModeEnabled
+        ) {
             videoCheckId = id
             scope.launch {
                 // A song restored paused after a relaunch can be asked about
