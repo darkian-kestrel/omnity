@@ -35,6 +35,7 @@ class LyricGlowActivity : ComponentActivity() {
     private lateinit var lyricsScroll: ScrollView
     private lateinit var tip: TextView
     private lateinit var metadata: TextView
+    private lateinit var backgroundGestures: GestureDetector
     private var renderedLines: List<LyricLine> = emptyList()
     private var latestNow: LyricsNow? = null
     private var lastCurrentIndex = -1
@@ -95,14 +96,13 @@ class LyricGlowActivity : ComponentActivity() {
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        val backgroundGestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+        backgroundGestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 finish()
                 return true
             }
         })
-        root.setOnTouchListener { _, event -> backgroundGestures.onTouchEvent(event) }
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -156,6 +156,25 @@ class LyricGlowActivity : ComponentActivity() {
                 LyricGlow.now.collect { render(it) }
             }
         }
+    }
+
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (!isOnLyricLine(event.rawX, event.rawY)) backgroundGestures.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun isOnLyricLine(x: Float, y: Float): Boolean {
+        if (!::lyricsList.isInitialized) return false
+        for (index in 0 until lyricsList.childCount) {
+            val line = lyricsList.getChildAt(index)
+            val location = IntArray(2)
+            line.getLocationOnScreen(location)
+            if (x >= location[0] && x <= location[0] + line.width &&
+                y >= location[1] && y <= location[1] + line.height
+            ) return true
+        }
+        return false
     }
 
     private fun render(now: LyricsNow?) {
