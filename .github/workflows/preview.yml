@@ -51,6 +51,9 @@ jobs:
           OMNITY_KEY_ALIAS: ${{ secrets.OMNITY_KEY_ALIAS }}
           OMNITY_KEY_PASSWORD: ${{ secrets.OMNITY_KEY_PASSWORD }}
         run: ./gradlew --no-daemon -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true --max-workers=2 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease assembleRelease
+      - name: Disk and memory on failure
+        if: failure()
+        run: df -h; free -m; du -sh ~/.gradle app/build third_party/tdlib/out 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: Omnity-preview-signed
