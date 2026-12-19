@@ -28,7 +28,16 @@ object NowPlayingLyrics {
 }
 
 /** The line being sung in [videoId] and the next, as the widgets and floating lyrics show them. */
-data class LyricsNow(val videoId: String, val current: LyricLine?, val next: LyricLine?) {
+data class LyricsNow(
+    val videoId: String,
+    val current: LyricLine?,
+    val next: LyricLine?,
+    val lines: List<LyricLine> = emptyList(),
+    val currentIndex: Int = -1,
+    val positionMs: Long = 0L,
+    val title: String = "",
+    val artist: String = "",
+) {
     /** Changes only when what's shown does. */
     val key: String get() = "$videoId@${current?.startMs}:${next?.startMs}"
 }
