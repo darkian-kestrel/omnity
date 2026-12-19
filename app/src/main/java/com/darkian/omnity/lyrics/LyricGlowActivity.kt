@@ -107,8 +107,14 @@ class LyricGlowActivity : ComponentActivity() {
                 View.SYSTEM_UI_FLAG_LOW_PROFILE
             )
 
+        val themeSettings = AppSettings.theme.value
+        // Use the user's configured accent seed by default; when Material You is
+        // enabled, the activity theme's resolved accent follows the wallpaper palette.
+        accent = themeSettings.seedColor
         val accentValue = TypedValue()
-        if (theme.resolveAttribute(android.R.attr.colorAccent, accentValue, true)) {
+        if (themeSettings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            theme.resolveAttribute(android.R.attr.colorAccent, accentValue, true)
+        ) {
             accent = accentValue.data
         }
 
