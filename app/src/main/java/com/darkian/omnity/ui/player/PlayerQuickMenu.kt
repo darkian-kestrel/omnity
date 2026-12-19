@@ -62,6 +62,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -314,14 +316,18 @@ private fun QuickActionButton(
                 role = Role.Button,
                 onClickLabel = label,
                 onClick = onClick,
-            ),
+            )
+            // The button itself carries its name: an icon's description alone doesn't
+            // merge into this clickable's node, so screen readers (and tests) would
+            // find a label with no action behind it.
+            .semantics { contentDescription = label },
     ) {
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize().clip(CircleShape).background(containerColor),
             ) {
-                Icon(ImageVector.vectorResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+                Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
             }
             // Outside the round clip, sitting on the rim: inside it the mark would be cut.
             if (badgeText != null) {
