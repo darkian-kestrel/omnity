@@ -357,7 +357,7 @@ class PlayerConnection(private val context: Context) {
         // is the picture-only one, so both video addresses count.
         _videoMode.value = (mixing?.item ?: player.currentMediaItem)?.localConfiguration?.uri
             ?.let { isVideoUri(it) || isVideoOnlyUri(it) } == true
-        val youtubeTrack = id?.let(com.darkian.omnity.data::isYouTubeId) == true
+        val youtubeTrack = id?.let { com.darkian.omnity.data.isYouTubeId(it) } == true
         _videoAvailable.value = AppSettings.playback.value.videoModeEnabled &&
             youtubeTrack && id?.let { StreamResolver.hasVideo(it) } == true
         // A song served without its response ever being parsed (from the cache,
