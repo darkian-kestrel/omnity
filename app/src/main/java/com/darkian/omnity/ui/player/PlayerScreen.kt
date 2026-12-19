@@ -2813,7 +2813,7 @@ fun PlayerLayout(
                                 active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
                             )
                         )
-                        if (!current.videoId.startsWith("local:")) {
+                        if (com.darkian.omnity.data.isYouTubeId(current.videoId)) {
                             add(QuickItem(QuickAction.SHARE, "Share", AppIcons.Share))
                             add(QuickItem(QuickAction.DOWNLOAD, "Download", AppIcons.Download))
                         }
