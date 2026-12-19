@@ -1992,7 +1992,7 @@ private fun settingsSections(
                     ToggleRow("Lyrics on widgets", lyricsSettings.onWidgets, { v -> AppSettings.updateLyrics { it.copy(onWidgets = v) } },
                         summary = "The sung line and the next on the larger home-screen widgets", icon = ImageVector.vectorResource(AppIcons.Lyrics))
                 },
-                Entry("LyricGlow", "lyrics lock screen always-on display screen off dim black") {
+                Entry("LSS", "Lyrical Screen Saver lock screen lyrics screen off") {
                     var allowed by remember { mutableStateOf(com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)) }
                     val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                         allowed = com.darkian.omnity.lyrics.FloatingLyrics.allowed(context)
@@ -2003,7 +2003,7 @@ private fun settingsSections(
                         if (!allowed && lyricsSettings.lyricGlow) AppSettings.updateLyrics { it.copy(lyricGlow = false) }
                         onPauseOrDispose { }
                     }
-                    ToggleRow("LyricGlow", lyricsSettings.lyricGlow, { v ->
+                    ToggleRow("LSS", lyricsSettings.lyricGlow, { v ->
                         if (v && !allowed) {
                             overlayPermission.launch(com.darkian.omnity.lyrics.FloatingLyrics.permissionIntent(context))
                         } else AppSettings.updateLyrics { it.copy(lyricGlow = v) }
