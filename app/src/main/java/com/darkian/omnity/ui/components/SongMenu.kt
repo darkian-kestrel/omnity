@@ -669,7 +669,7 @@ internal fun QuickSongActionHost(
         com.darkian.omnity.ui.player.QuickAction.SHARE -> {
             androidx.compose.runtime.LaunchedEffect(song.videoId, action) {
                 val (at, length) = menuActions?.progressOf?.invoke(song) ?: (0L to 0L)
-                ShareCard.share(context, song, at, length)
+                com.darkian.omnity.ui.share.ShareCard.share(context, song, at, length)
                 onDismiss()
             }
         }
