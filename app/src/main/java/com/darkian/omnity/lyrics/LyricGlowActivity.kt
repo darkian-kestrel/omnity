@@ -298,12 +298,15 @@ class LyricGlowActivity : ComponentActivity() {
                     typeface = Typeface.create(if (selected) "sans-serif-black" else "sans-serif-medium", Typeface.NORMAL)
                     letterSpacing = if (selected) -0.015f else 0f
                     setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+                    paint.shader = null
                 }
             }
             activeLine = active
             active.setTextColor(Color.WHITE)
+            val activeTextWidth = active.paint.measureText(active.text.toString())
+            val activeTextLeft = ((active.width - activeTextWidth) / 2f).coerceAtLeast(0f)
             active.paint.shader = LinearGradient(
-                0f, 0f, maxOf(dp(90).toFloat(), active.paint.measureText(active.text.toString())),
+                activeTextLeft, 0f, activeTextLeft + maxOf(dp(90).toFloat(), activeTextWidth),
                 0f, accent, accentSecondary, Shader.TileMode.CLAMP,
             )
             active.invalidate()
