@@ -1,17 +1,11 @@
 package com.darkian.omnity.ui.player
 
 /*
- * The player's quick-actions pop-up: the labelled round buttons that fan up from the
- * "…" button over a dimmed cover (Full video, More, Sleep timer, See video, Repeat).
+ * The player's compact quick-actions pop-up, anchored to the active title row's "…"
+ * button. It exposes More, repeat cycling, sharing, downloading and playlist selection.
  *
- * Ported from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music),
- * GPL-3.0: PlayerExpandMenuOverlay.kt, its PressScaleActionButton and its chevron
- * label style, with the same animation numbers (scrim tween, staggered item springs,
- * transforms) and the same anchoring to the trigger button's rect. Omnity differences:
- * the trigger is its existing "…" button instead of a chevron, Mochy's "Other menu"
- * item is called "More" (it opens this player's full menu), the assignable Studio
- * slots are fixed to the screenshot's five actions, and the item blur uses a small
- * local cache instead of Mochy's BlurEffectCache.
+ * The animated glass-button treatment is adapted from Mochy Music by realidkroo
+ * (GPL-3.0); Omnity keeps its own action model, labels, anchor ownership and handlers.
  */
 
 import android.os.Build
