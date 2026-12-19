@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The quick actions, top to bottom as they stack above the "…" button. */
-internal enum class QuickAction { FULL_VIDEO, MORE, SLEEP_TIMER, SEE_VIDEO, REPEAT }
+internal enum class QuickAction { MORE, REPEAT, SHARE, DOWNLOAD, PLAYLIST }
 
 /** One row of the pop-up, built by the player from its own state. */
 internal data class QuickItem(
@@ -201,17 +201,9 @@ internal fun QuickActionOverlay(
         ) {
             Column(
                 modifier = Modifier
-                    .then(
-                        if (fromLeft) {
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = anchorStartDp + (anchorSizeDp - 34.dp) / 2, bottom = menuBottomDp)
-                        } else {
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = anchorEndDp, bottom = menuBottomDp)
-                        },
-                    )
+                    .align(Alignment.BottomStart)
+                    .offset(x = (with(density) { (anchorRect?.center?.x ?: 0f).toDp() } - 17.dp).coerceAtLeast(0.dp))
+                    .padding(bottom = menuBottomDp)
                     .then(
                         if ((34.dp + MenuItemBlurRoom * 2 + 16.dp) * menuItems.size > screenHeight - menuBottomDp) {
                             Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)
@@ -219,17 +211,17 @@ internal fun QuickActionOverlay(
                             Modifier
                         },
                     ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = if (fromLeft) Alignment.Start else Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 menuItems.forEachIndexed { index, item ->
                     val itemAnim = itemProgress[index]
                     // Each row in its own scope: its spring ticking recomposes only the row.
                     val itemShown by remember(itemAnim) { derivedStateOf { itemAnim.value > 0.005f } }
                     if (itemShown) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier
                                 .graphicsLayer {
                                     val progress = itemAnim.value.coerceIn(0f, 1.25f)
@@ -241,7 +233,7 @@ internal fun QuickActionOverlay(
                                     val blurPx = (1f - progress.coerceIn(0f, 1f)) * 20f
                                     renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blurCache.effect(blurPx) else null
                                 }
-                                .padding(MenuItemBlurRoom),
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         ) {
                             val label: @Composable () -> Unit = {
                                 Text(
@@ -257,12 +249,12 @@ internal fun QuickActionOverlay(
                                         letterSpacing = (-0.035).em,
                                         shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, with(density) { 1.dp.toPx() }), with(density) { 8.dp.toPx() }),
                                     ),
-                                    modifier = Modifier.padding(start = if (fromLeft) 4.dp else 0.dp, end = if (fromLeft) 0.dp else 4.dp),
+                                    modifier = Modifier.padding(horizontal = 2.dp),
                                 )
                             }
                             val tint = if (item.active) Color.White else Color.White.copy(alpha = 0.85f)
                             val containerColor = if (item.active) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.16f)
-                            if (!fromLeft) label()
+                            label()
                             QuickActionButton(
                                 icon = item.icon,
                                 label = item.label,
@@ -279,7 +271,6 @@ internal fun QuickActionOverlay(
                                     }
                                 },
                             )
-                            if (fromLeft) label()
                         }
                     }
                 }
