@@ -548,12 +548,22 @@ fun PlayerLayout(
     var showQuick by quickOpen
     // Where the "…" button sits, for the pop-up to fan up from: a plain holder, not
     // state, since it moves with the layout and nothing needs to compose for it.
-    val moreButtonRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
-    val onMoreTap: () -> Unit = {
-        // Read at tap time, not in composition, so this never subscribes the player.
-        // Docked beside the page the pop-up has no full cover to fan over, so the
-        // "…" goes straight to the full menu there too.
-        if (docked || AppSettings.ui.value.liteThreeDotMenu) showMenu = true else showQuick = !showQuick
+    // Each composed title row owns its own anchor. Lyrics/list headers can remain
+    // composed while hidden, so sharing one mutable rect lets an off-screen row
+    // overwrite the visible button's position.
+    val coverMoreRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val headerMoreRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val flightMoreRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val activeMoreRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    fun onMoreFor(rect: Array<androidx.compose.ui.geometry.Rect?>): () -> Unit = {
+        // Docked and simplified menus open the full sheet; the floating quick menu
+        // must anchor to the exact title row whose button was tapped.
+        if (docked || AppSettings.ui.value.liteThreeDotMenu) {
+            showMenu = true
+        } else {
+            activeMoreRect[0] = rect[0]
+            showQuick = !showQuick
+        }
     }
     var showSleep by remember { mutableStateOf(false) }
     // The customise sheet, opened by holding the cover (PlayerStudio.kt, ported from
@@ -1647,9 +1657,9 @@ fun PlayerLayout(
                                             current,
                                             isLiked,
                                             onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                            onMore = onMoreTap,
+                                            onMore = onMoreFor(headerMoreRect),
                                             compact = true,
-                                            onMorePositioned = { moreButtonRect[0] = it },
+                                            onMorePositioned = { headerMoreRect[0] = it },
                                         )
                                     }
                                     LyricsView(
@@ -1900,7 +1910,7 @@ fun PlayerLayout(
                                         current,
                                         isLiked,
                                         onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                        onMore = onMoreTap,
+                                        onMore = onMoreFor(coverMoreRect),
                                         Modifier
                                             .swipeRegion(swipeRegions, "title", on = pane == Pane.COVER)
                                             .onGloballyPositioned {
@@ -1915,7 +1925,7 @@ fun PlayerLayout(
                                                 alpha =
                                                     if (flight.active && bigTitle != null) 0f else 1f
                                             },
-                                        onMorePositioned = { moreButtonRect[0] = it },
+                                        onMorePositioned = { coverMoreRect[0] = it },
                                     )
                                     // With the controls away over a Canvas, the title sits a little up from the bottom edge —
                                     // unless the lyric line is staying behind under it (canvasLyricsLine): then the
@@ -1961,11 +1971,11 @@ fun PlayerLayout(
                                                 current,
                                                 isLiked,
                                                 onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                                onMore = onMoreTap,
+                                                onMore = onMoreFor(headerMoreRect),
                                                 compact = true,
                                                 wrapTitle = docked,
                                                 onTap = { expandCover() },
-                                                onMorePositioned = { moreButtonRect[0] = it },
+                                                onMorePositioned = { headerMoreRect[0] = it },
                                             )
                                         }
                                     }
@@ -2644,8 +2654,8 @@ fun PlayerLayout(
                                     q = { flight.progress.let { if (flight.toSmall) it else 1f - it }.coerceIn(0f, 1f) },
                                     origin = origin,
                                     onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                    onMore = onMoreTap,
-                                    onMorePositioned = { moreButtonRect[0] = it },
+                                    onMore = onMoreFor(flightMoreRect),
+                                    onMorePositioned = { flightMoreRect[0] = it },
                                 )
                             } }
                             // The Song | Video switch belongs to the cover page and fades out
@@ -2809,7 +2819,7 @@ fun PlayerLayout(
                         )
                     }
                 },
-                getAnchorRect = { moreButtonRect[0] },
+                getAnchorRect = { activeMoreRect[0] },
                 reduceAnimation = state.ui.reduceAnimation,
                 onAction = { action ->
                     when (action) {
