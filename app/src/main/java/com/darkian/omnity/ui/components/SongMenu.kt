@@ -646,3 +646,54 @@ fun AddToPlaylistDialog(song: Song, onDone: () -> Unit, onDismiss: () -> Unit) {
 /** Account playlists looked up at once, and at most, to mark the ones that already have the song. */
 private const val ACCOUNT_LOOKUPS = 4
 private const val MAX_ACCOUNT_CHECKED = 30
+
+
+/**
+ * Executes the three high-frequency song actions exposed by the player's quick menu.
+ * Keep these operations shared with SongMenuSheet so download and playlist semantics
+ * do not drift between entry points.
+ */
+@Composable
+internal fun QuickSongActionHost(
+    song: Song,
+    action: com.darkian.omnity.ui.player.QuickAction,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val menuActions = LocalSongMenu.current
+    val fromList = com.darkian.omnity.ui.library.LocalDownloadList.current
+    val downloads by Downloads.entries.collectAsState()
+    val download = downloads[song.videoId]
+
+    when (action) {
+        com.darkian.omnity.ui.player.QuickAction.SHARE -> {
+            androidx.compose.runtime.LaunchedEffect(song.videoId) {
+                val (at, length) = menuActions?.progressOf?.invoke(song) ?: (0L to 0L)
+                ShareCard.share(context, song, at, length)
+                onDismiss()
+            }
+        }
+        com.darkian.omnity.ui.player.QuickAction.DOWNLOAD -> {
+            androidx.compose.runtime.LaunchedEffect(song.videoId, download?.state) {
+                when (download?.state) {
+                    DownloadState.DONE, DownloadState.QUEUED, DownloadState.DOWNLOADING ->
+                        Downloads.remove(context, song.videoId)
+                    DownloadState.FAILED -> Downloads.retry(context, song.videoId)
+                    null -> {
+                        Downloads.enqueue(context, song)
+                        fromList?.keepPicked(listOf(song))
+                    }
+                }
+                onDismiss()
+            }
+        }
+        com.darkian.omnity.ui.player.QuickAction.PLAYLIST -> {
+            AddToPlaylistDialog(
+                song,
+                onDone = onDismiss,
+                onDismiss = onDismiss,
+            )
+        }
+        else -> onDismiss()
+    }
+}
