@@ -164,8 +164,11 @@ internal fun Modifier.holdAnywhere(enabled: () -> Boolean, onHold: () -> Unit): 
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!enabled()) return@awaitEachGesture
             // the same touch after everything under it has had it: taken means not background
+            // Do not reject a stationary hold merely because the cover's swipe/tap
+            // recognizer consumed the down event. Movement and release below still
+            // distinguish a hold from an actual swipe or a completed double tap.
             val seen = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
-            if (seen == null || seen.isConsumed) return@awaitEachGesture
+            if (seen == null || !seen.pressed) return@awaitEachGesture
             // null: the time ran out with the finger still down and still
             val ended = withTimeoutOrNull(timeout) {
                 var released = false
@@ -173,7 +176,7 @@ internal fun Modifier.holdAnywhere(enabled: () -> Boolean, onHold: () -> Unit): 
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id }
                     released = change == null || !change.pressed || event.changes.size > 1 ||
-                        (change.position - down.position).getDistance() > slop || change.isConsumed
+                        (change.position - down.position).getDistance() > slop
                 }
                 true
             }
