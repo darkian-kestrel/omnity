@@ -667,14 +667,14 @@ internal fun QuickSongActionHost(
 
     when (action) {
         com.darkian.omnity.ui.player.QuickAction.SHARE -> {
-            androidx.compose.runtime.LaunchedEffect(song.videoId) {
+            androidx.compose.runtime.LaunchedEffect(song.videoId, action) {
                 val (at, length) = menuActions?.progressOf?.invoke(song) ?: (0L to 0L)
                 ShareCard.share(context, song, at, length)
                 onDismiss()
             }
         }
         com.darkian.omnity.ui.player.QuickAction.DOWNLOAD -> {
-            androidx.compose.runtime.LaunchedEffect(song.videoId, download?.state) {
+            androidx.compose.runtime.LaunchedEffect(song.videoId, action) {
                 when (download?.state) {
                     DownloadState.DONE, DownloadState.QUEUED, DownloadState.DOWNLOADING ->
                         Downloads.remove(context, song.videoId)
