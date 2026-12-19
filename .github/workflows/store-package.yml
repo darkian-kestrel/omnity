@@ -57,6 +57,9 @@ jobs:
           esac
           cd dist/store
           find . -maxdepth 1 -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Disk and memory on failure
+        if: failure()
+        run: df -h; free -m; du -sh ~/.gradle app/build third_party/tdlib/out 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: Omnity-store-${{ inputs.format }}
