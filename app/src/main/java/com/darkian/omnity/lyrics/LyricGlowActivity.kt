@@ -1,6 +1,8 @@
 package com.darkian.omnity.lyrics
 
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -27,21 +29,26 @@ import com.darkian.omnity.data.lyrics.LyricLine
 import com.darkian.omnity.data.settings.AppSettings
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.sin
 
-/** LSS (Lyrical Screen Saver): an OLED-friendly lock-screen lyric display. */
+/** LSS (Lyrical Screen Saver): an OLED-friendly, lyric-led lock-screen display. */
 class LyricGlowActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
     private lateinit var lyricsList: LinearLayout
     private lateinit var lyricsScroll: ScrollView
     private lateinit var tip: TextView
     private lateinit var metadata: TextView
+    private lateinit var visualizer: EqualizerView
     private lateinit var backgroundGestures: GestureDetector
     private var renderedLines: List<LyricLine> = emptyList()
     private var latestNow: LyricsNow? = null
     private var lastCurrentIndex = -1
+    private var activeLine: TextView? = null
     private var manualScroll = false
     private var shiftStep = 0
     private var tipIndex = 0
+    private var glowPhase = 0f
+    private var accent = 0xFFFFC857.toInt()
     private val shiftHandler = Handler(Looper.getMainLooper())
     private val tips = listOf(
         "Double-tap the background to exit LSS",
@@ -70,6 +77,15 @@ class LyricGlowActivity : ComponentActivity() {
             shiftHandler.postDelayed(this, 30_000L)
         }
     }
+    private val lyricGlowPulse = object : Runnable {
+        override fun run() {
+            val line = activeLine ?: return
+            glowPhase += 0.10f
+            val wave = (sin(glowPhase) + 1f) / 2f
+            line.setShadowLayer(dp(10 + (wave * 13).toInt()).toFloat(), 0f, 0f, accent)
+            shiftHandler.postDelayed(this, 55L)
+        }
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
@@ -91,6 +107,11 @@ class LyricGlowActivity : ComponentActivity() {
                 View.SYSTEM_UI_FLAG_LOW_PROFILE
             )
 
+        val accentValue = TypedValue()
+        if (theme.resolveAttribute(android.R.attr.colorAccent, accentValue, true)) {
+            accent = accentValue.data
+        }
+
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             isFocusable = true
@@ -107,11 +128,11 @@ class LyricGlowActivity : ComponentActivity() {
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(28), dp(22), dp(28), dp(18))
+            setPadding(dp(28), dp(22), dp(28), dp(12))
         }
         tip = TextView(this).apply {
             text = tips.first()
-            setTextColor(0x99FFFFFF.toInt())
+            setTextColor(0x80FFFFFF.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
@@ -139,15 +160,19 @@ class LyricGlowActivity : ComponentActivity() {
         }
         metadata = TextView(this).apply {
             setTextColor(0x80FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
-            maxLines = 2
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             includeFontPadding = false
+            letterSpacing = 0.10f
         }
-        content.addView(tip, LinearLayout.LayoutParams(-1, dp(28)))
+        visualizer = EqualizerView().apply { setAccent(accent) }
+        content.addView(tip, LinearLayout.LayoutParams(-1, dp(30)))
         content.addView(lyricsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        content.addView(metadata, LinearLayout.LayoutParams(-1, dp(42)))
+        content.addView(metadata, LinearLayout.LayoutParams(-1, dp(30)))
+        content.addView(visualizer, LinearLayout.LayoutParams(-1, dp(58)))
         root.addView(content, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         setContentView(root)
 
@@ -157,7 +182,6 @@ class LyricGlowActivity : ComponentActivity() {
             }
         }
     }
-
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (!isOnLyricLine(event.rawX, event.rawY)) backgroundGestures.onTouchEvent(event)
@@ -184,6 +208,7 @@ class LyricGlowActivity : ComponentActivity() {
             renderedLines = lines
             lastCurrentIndex = -1
             lyricsList.removeAllViews()
+            activeLine = null
             if (lines.isEmpty()) {
                 lyricsList.addView(TextView(this).apply {
                     text = "Waiting for synced lyrics…"
@@ -197,14 +222,15 @@ class LyricGlowActivity : ComponentActivity() {
             lines.forEach { line ->
                 val lineView = TextView(this).apply {
                     text = line.text
-                    setTextColor(0x99FFFFFF.toInt())
+                    setTextColor(0x72FFFFFF)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     gravity = Gravity.CENTER
                     textAlignment = View.TEXT_ALIGNMENT_CENTER
                     includeFontPadding = false
-                    setPadding(0, dp(12), 0, dp(12))
-                    maxLines = 4
+                    setPadding(0, dp(13), 0, dp(13))
+                    maxLines = 3
+                    setLineSpacing(dp(2).toFloat(), 1f)
                     val lineGestures = GestureDetector(this@LyricGlowActivity, object : GestureDetector.SimpleOnGestureListener() {
                         override fun onDown(e: MotionEvent) = true
                         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
@@ -221,17 +247,25 @@ class LyricGlowActivity : ComponentActivity() {
                 lyricsList.addView(lineView, LinearLayout.LayoutParams(-1, -2))
             }
         }
+
         val currentIndex = now?.currentIndex ?: -1
         if (currentIndex != lastCurrentIndex && currentIndex >= 0 && currentIndex < lyricsList.childCount) {
+            shiftHandler.removeCallbacks(lyricGlowPulse)
+            activeLine = null
             val active = lyricsList.getChildAt(currentIndex) as TextView
             for (i in 0 until lyricsList.childCount) {
                 (lyricsList.getChildAt(i) as? TextView)?.apply {
                     val selected = i == currentIndex
-                    setTextColor(if (selected) Color.WHITE else 0x99FFFFFF.toInt())
+                    setTextColor(if (selected) accent else 0x72FFFFFF)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, if (selected) 27f else 21f)
-                    typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+                    typeface = Typeface.create(if (selected) "sans-serif-black" else "sans-serif-medium", Typeface.NORMAL)
+                    letterSpacing = if (selected) -0.015f else 0f
+                    setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                 }
             }
+            activeLine = active
+            shiftHandler.post(lyricGlowPulse)
+            visualizer.setAccent(accent)
             if (!manualScroll) lyricsScroll.post {
                 lyricsScroll.smoothScrollTo(0, (active.top - (lyricsScroll.height - active.height) / 2).coerceAtLeast(0))
             }
@@ -240,7 +274,7 @@ class LyricGlowActivity : ComponentActivity() {
         metadata.text = listOfNotNull(
             now?.title?.takeIf { it.isNotBlank() },
             now?.artist?.takeIf { it.isNotBlank() }
-        ).joinToString("  ·  ")
+        ).joinToString("  ·  ").uppercase()
     }
 
     private fun correctOffset(lineStartMs: Long) {
@@ -254,12 +288,45 @@ class LyricGlowActivity : ComponentActivity() {
         LyricGlow.onActivityStarted(this)
         shiftHandler.postDelayed(antiBurnInShift, 30_000L)
         shiftHandler.postDelayed(tipRotation, 7_000L)
+        shiftHandler.post(lyricGlowPulse)
     }
 
     override fun onStop() {
         shiftHandler.removeCallbacks(antiBurnInShift)
         shiftHandler.removeCallbacks(tipRotation)
+        shiftHandler.removeCallbacks(lyricGlowPulse)
         LyricGlow.onActivityStopped(this)
         super.onStop()
+    }
+
+    /** Animated, restrained equalizer bars; purely decorative and independent of playback timing. */
+    private inner class EqualizerView : View(this@LyricGlowActivity) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var phase = 0f
+        private var tint = accent
+
+        fun setAccent(color: Int) {
+            tint = color
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val count = 36
+            val gap = width.toFloat() / (count * 1.8f)
+            val barWidth = gap * 0.8f
+            val baseY = height.toFloat()
+            for (i in 0 until count) {
+                val envelope = sin((i.toFloat() / (count - 1)) * Math.PI).toFloat()
+                val movement = (sin(phase + i * 0.57f) + 1f) / 2f
+                val barHeight = dp(5) + (height * 0.78f * envelope * (0.18f + movement * 0.82f))
+                paint.color = tint
+                paint.alpha = (35 + envelope * 125).toInt()
+                val left = i * gap + (gap - barWidth) / 2f
+                canvas.drawRoundRect(left, baseY - barHeight, left + barWidth, baseY, barWidth / 2f, barWidth / 2f, paint)
+            }
+            phase += 0.11f
+            if (isShown) postInvalidateDelayed(65L)
+        }
     }
 }
