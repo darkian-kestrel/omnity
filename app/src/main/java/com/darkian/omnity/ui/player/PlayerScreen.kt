@@ -579,6 +579,8 @@ fun PlayerLayout(
     var showCredits by remember { mutableStateOf(false) }
     var showSignal by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val quickDownloads by com.darkian.omnity.data.download.Downloads.entries.collectAsState()
+    val currentQuickDownload = quickDownloads[current.videoId]
     val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
     // Lyrics run on their own clock, shifted by this song's offset, or the
     // one found by comparing lyrics sources when none is set.
@@ -2815,7 +2817,17 @@ fun PlayerLayout(
                         )
                         if (!current.videoId.startsWith("local:")) {
                             add(QuickItem(QuickAction.SHARE, "Share", AppIcons.Share))
-                            add(QuickItem(QuickAction.DOWNLOAD, "Download", AppIcons.Download))
+                            val downloadAction = when (currentQuickDownload?.state) {
+                                com.darkian.omnity.data.download.DownloadState.DONE ->
+                                    QuickItem(QuickAction.DOWNLOAD, "Remove download", AppIcons.DeleteOutline, active = true)
+                                com.darkian.omnity.data.download.DownloadState.QUEUED,
+                                com.darkian.omnity.data.download.DownloadState.DOWNLOADING ->
+                                    QuickItem(QuickAction.DOWNLOAD, "Cancel download", AppIcons.Close, active = true)
+                                com.darkian.omnity.data.download.DownloadState.FAILED ->
+                                    QuickItem(QuickAction.DOWNLOAD, "Retry download", AppIcons.Download)
+                                null -> QuickItem(QuickAction.DOWNLOAD, "Download", AppIcons.Download)
+                            }
+                            add(downloadAction)
                         }
                         add(QuickItem(QuickAction.PLAYLIST, "Playlist", AppIcons.PlaylistAdd))
                     }
