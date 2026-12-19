@@ -2805,7 +2805,11 @@ fun PlayerLayout(
                                     androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
                                     else -> "Repeat one"
                                 },
-                                if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
+                                when (state.repeatMode) {
+                                    androidx.media3.common.Player.REPEAT_MODE_OFF -> AppIcons.Repeat
+                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> AppIcons.Autorenew
+                                    else -> AppIcons.RepeatOne
+                                },
                                 active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
                             )
                         )
