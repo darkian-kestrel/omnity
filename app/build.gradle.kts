@@ -20,8 +20,8 @@ android {
         applicationId = "com.darkian.omnity"
         minSdk = 26
         targetSdk = 36
-        versionCode = 56
-        versionName = "1.8.0"
+        versionCode = 57
+        versionName = "1.9.0"
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
@@ -139,22 +139,20 @@ dependencies {
 
     // ---- QR codes: the Listen together invite and the TV's sign-in code, drawn and read. No Android parts. ----
     implementation("com.google.zxing:core:3.5.4")
-    // ---- The camera for scanning a QR code in the app (no Google services). ----
+    // ---- The camera for scanning a code in the app (no Google services). ----
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
 
     // ---- Images ----
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
-    // Artist signatures that come as SVG are drawn from the vector, crisp at any size.
-    implementation("io.coil-kt.coil3:coil-svg:3.0.4")
+    implementation("io.coil-kt.coil-network-okhttp:3.0.4")
+    implementation("io.coil-kt.coil-svg:3.0.4")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("androidx.test:core:1.7.0")
     testImplementation("io.coil-kt.coil3:coil-test:3.0.4")
-    // Rendering screens to images in unit tests, to check layouts.
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
@@ -162,14 +160,10 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }
 
-
-
-
-
 /*
  * An APK that ships has TDLib in it: a release package (and, on CI or with -PrequireTdlib=true,
- * any package) fails when a library is missing instead of going out without Telegram. Unit tests,
- * lint and local debug builds don't need them.
+ * any package) fails when a library is missing instead of going out without Telegram.
+ * Unit tests, lint and local debug builds don't need them.
  */
 val tdlibAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val requireTdlibEverywhere = providers.gradleProperty("requireTdlib").map { it.toBoolean() }.getOrElse(false) ||
@@ -184,7 +178,6 @@ val checkTdlib = tasks.register("checkTdlibLibraries") {
         )
     }
 }
-// The tasks that write an APK or a bundle, nothing that unit tests or lint run.
 val packagingTasks = setOf("packageRelease", "packageReleaseBundle") +
     (if (requireTdlibEverywhere) setOf("packageDebug", "packageDebugBundle") else emptySet())
 tasks.matching { it.name in packagingTasks }.configureEach { dependsOn(checkTdlib) }

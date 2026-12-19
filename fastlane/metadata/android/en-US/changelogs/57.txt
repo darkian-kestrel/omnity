@@ -1,0 +1,4 @@
+• Reworked LyricGlow as LSS: browse the full synced lyrics on a black screen while the phone is locked.
+• The current line follows playback; tap a lyric to correct timing, or double-tap the background to exit.
+• Added subtle screen movement, song details and rotating tips; restored normal display brightness.
+• Updated the media notification icon.
