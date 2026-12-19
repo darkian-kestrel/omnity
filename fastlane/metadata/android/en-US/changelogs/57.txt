@@ -1,4 +1,5 @@
-• Reworked LyricGlow as LSS: browse the full synced lyrics on a black screen while the phone is locked.
-• The current line follows playback; tap a lyric to correct timing, or double-tap the background to exit.
-• Added subtle screen movement, song details and rotating tips; restored normal display brightness.
-• Updated the media notification icon.
+• Hold the player cover to open Player Studio: preview 8 player styles and customise backgrounds, artwork, controls, seek bars and lyrics.
+• Added an animated quick-actions menu for Repeat, Sleep timer, video actions and the full player menu.
+• Upgraded timed lyrics with word-level karaoke motion, held-note effects and a moving vocal glow.
+• Reworked LyricGlow as LSS, with scrollable synced lyrics, timing correction, normal brightness, song details and rotating tips.
+• Updated the media notification icon and fixed quick-menu positioning.
