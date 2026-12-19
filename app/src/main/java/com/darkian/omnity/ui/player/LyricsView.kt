@@ -865,10 +865,14 @@ private const val SCROLL_LEAD_MS = 220L
 private const val MAX_STEP_S = 0.05f
 /** A target off screen is put this share of the height from the anchor, and glided the rest. */
 private const val APPROACH_SHARE = 0.32f
-/** Each row's pitch below the anchor lags this much more… */
-private const val TRAIL_STEP_MS = 26f
+/**
+ * Each row's pitch below the anchor lags this much more… Mochy Music's LyricsStagger holds
+ * each row below the active line back by 55ms more than the one above it, up to nine rows:
+ * the cascade that makes its lines settle one after another instead of as one block.
+ */
+private const val TRAIL_STEP_MS = 55f
 /** …for this many rows; the rest move with the last of them. */
-private const val TRAIL_ROWS = 4
+private const val TRAIL_ROWS = 9
 /** The height counted as one row for the wave. */
 private val TRAIL_PITCH = 64.dp
 
@@ -963,6 +967,9 @@ private const val DOT_SPAN = 0.4f
 /** Empty room round a blurred line inside its blur's buffer, so the blur fades out before the buffer's edge. */
 private val BLUR_BLEED = 28.dp
 
+/** How far a line-timed line sits below its place while it waits; it rises into place as it lights. */
+private val WAITING_DROP = 3.dp
+
 private class LineMotion(
     val activeScale: Float,
     val inactiveScale: Float,
@@ -972,7 +979,7 @@ private class LineMotion(
 )
 
 private fun motionOf(animation: LyricsAnimation) = when (animation) {
-    LyricsAnimation.FLUID -> LineMotion(1f, 0.97f, 1.8f, glow = false, inactiveAlpha = 0.8f)
+    LyricsAnimation.FLUID -> LineMotion(1f, 0.98f, 1.8f, glow = false, inactiveAlpha = 0.8f)
     LyricsAnimation.KARAOKE -> LineMotion(1f, 1f, 0f, glow = true, inactiveAlpha = 0.55f)
     // The active line stays at 1.0; the others shrink more, so it still reads as zoomed
     // without scaling the current line past its box, which chopped long lines.
@@ -1087,6 +1094,10 @@ internal fun LyricLineView(
                 scaleX = scale
                 scaleY = scale
                 this.alpha = alpha
+                // A line with no word timing rises as a whole into its place (Mochy's waiting
+                // drop, 3dp): it sits below where it will be sung and lifts as it lights.
+                // Word-timed lines get the same lift letter by letter instead (LineText).
+                translationY = if (line.wordSynced || minimal || picking) 0f else (1f - activation.value) * WAITING_DROP.toPx()
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 transformOrigin = TransformOrigin(origin, 0.5f)
             }
@@ -1204,11 +1215,40 @@ private fun LineText(
         val level by remember { derivedStateOf { kotlin.math.round(activation.value * GLOW_STEPS) / GLOW_STEPS } }
         if (level > 0f) base.copy(shadow = Shadow(bright.copy(alpha = 0.55f * level), blurRadius = 24f)) else base
     } else base
+    // Mochy Music's per-letter motion (LyricKaraokeMotion.kt): each letter rises into place
+    // as the sweep reaches it, a held note swells, and a bloom trails the head. Only on
+    // word-timed lines, and never under reduced motion (wash is false in MINIMAL, which the
+    // reduced-motion path forces). The head runs its own frame loop and sleeps off-window,
+    // and the motion records this line's swept drawing, so the dimming and the moving
+    // letters stay registered with each other.
+    val wordMotion = wash && line.wordSynced && line.words.isNotEmpty()
+    val layoutHolder = remember(text) { arrayOfNulls<TextLayoutResult?>(1) }
+    val head = if (wordMotion) rememberKaraokeHead(text, line.words, position) else null
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val bloomModifier = if (wordMotion && head != null) {
+        rememberBloomModifier(
+            layoutHolder, head, text.length,
+            amplitudeProvider = { activation.value },
+            highBloom = true,
+            bleed = GLOW_BLEED,
+            fallbackCharWidthPx = with(density) { base.fontSize.toPx() * 0.5f },
+        )
+    } else Modifier
+    val motionModifier = if (wordMotion && head != null) {
+        rememberWordMotionModifier(
+            layoutHolder, head,
+            riseAmplitudeProvider = { activation.value },
+            // Without AGSL (API < 33) there is no bloom pass; a soft light behind the held
+            // word stands in for it, as pre-33 Mochy does.
+            fakeGlowProvider = { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) activation.value else 0f },
+            bleed = GLOW_BLEED,
+        )
+    } else Modifier
     Text(
         text = text,
         style = style,
         color = bright,
-        onTextLayout = { layout.value = it },
+        onTextLayout = { layout.value = it; layoutHolder[0] = it },
         modifier = Modifier.fillMaxWidth()
             // The sung line's glow spreads past its words, and the buffer the sweep is drawn in
             // is only as big as the text: the glow stopped at its edge in a dark line. The
@@ -1226,11 +1266,17 @@ private fun LineText(
             // Only a line being swept needs a buffer of its own, for the sweep to dim its
             // words and nothing behind them; every other line draws straight through.
             .graphicsLayer { compositingStrategy = if (swept && activation.value > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+            // The bloom pass wraps the whole padded line (its shader works in layer
+            // coordinates, offset by the bleed); the letter motion sits inside the padding,
+            // where its boxes are the text's own coordinates.
+            .then(bloomModifier)
             .padding(GLOW_BLEED)
+            .then(motionModifier)
             .drawWithCache {
                 // Worked out once per layout: where the rows and words sit, the front's path
-                // through the line, and a brush per row. Per frame, only drawing.
-                val sweep = layout.value?.takeIf { swept }?.let { lineSweep(it, line, text, rtl, base.fontSize.toPx(), wash, GLOW_BLEED.toPx()) }
+                // through the line, and a brush per row. Per frame, only drawing. Inside the
+                // letter motion the text sits at the canvas origin, so the sweep needs no pad.
+                val sweep = layout.value?.takeIf { swept }?.let { lineSweep(it, line, text, rtl, base.fontSize.toPx(), wash, if (wordMotion) 0f else GLOW_BLEED.toPx()) }
                 onDrawWithContent {
                     drawContent()
                     if (sweep == null) return@onDrawWithContent
@@ -1265,8 +1311,12 @@ private fun lineSweep(layout: TextLayoutResult, line: LyricLine, text: String, r
     } else null
 }
 
-/** How much the part of the sung line not reached yet is held back: it shows at 60%. */
-private const val SWEEP_DIM = 0.4f
+/**
+ * How much the part of the sung line not reached yet is held back: it shows at 58%, the
+ * alpha Mochy Music draws its unsung copy at (ActiveUnsungAlpha), so the sung word is the
+ * full-strength copy and the boundary between them is the word being sung.
+ */
+private const val SWEEP_DIM = 0.42f
 /** The wash over a line-timed line is this many em wide, or a third of the line if that's more. */
 private const val WASH_FEATHER_EM = 3f
 /** Lines that aren't the sung one are drawn at this share of the colour, before their own fade by distance. */

@@ -4,6 +4,15 @@ Omnity is licensed under the GNU General Public License v3.0 (see
 [LICENSE](LICENSE)). It includes or uses the following code, libraries,
 fonts and data, under their own licences.
 
+Player features ported from [Mochy Music](https://github.com/realidkroo/mochy-music)
+by realidkroo, under GPLv3: the per-word karaoke motion (head advance, letter
+rise/swell springs and AGSL bloom, adapted in `ui/player/LyricKaraokeMotion.kt`
+from `LyricsGlowLine.kt` and `AgslShader.kt`), the quick-actions pop-up over the
+cover (`ui/player/PlayerQuickMenu.kt`, from `PlayerExpandMenuOverlay.kt`), and the
+hold-to-customise gesture with its rising haptic ramp (`ui/player/PlayerStudio.kt`,
+from `studio/StudioHaptics.kt`). Forked app from Mochy Music: original work stays
+Mochy's, and its credits (ViviMusic, built on Metrolist) are Mochy's to keep.
+
 The optional Echo motion effects are adapted from [Echo Music](https://github.com/EchoMusicApp/Echo-Music/tree/a31a72bd958f7cdc128db17d2ea6ae90c3489aa1),
 by the Echo Music contributors, under GPLv3. The sources are
 `ui/player/MiniPlayer.kt` (animated glow and wavy play button) and

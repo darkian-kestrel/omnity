@@ -315,5 +315,9 @@ private fun featherBrush(feather: Float, rtl: Boolean): Brush {
 
 private val FEATHER_STOPS = floatArrayOf(0f, 0.12f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.88f, 1f)
 
-/** The feather's width for words: about one and a quarter of the text's em. */
-internal const val WORD_FEATHER_EM = 1.25f
+/**
+ * The feather's width for words, in em. Mochy Music lights a word with a soft edge about
+ * one latin letter wide (its LatinLetterEm, 0.55em) over a dimmed copy, so word boundaries
+ * stay crisp; Omnity's wider feather read as one uniform wash over the whole line.
+ */
+internal const val WORD_FEATHER_EM = 0.55f

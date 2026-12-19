@@ -540,7 +540,25 @@ fun PlayerLayout(
     // The "…" menu: written by the buttons, read only by SheetSlot and the controls' countdown.
     val menuOpen = remember { mutableStateOf(false) }
     var showMenu by menuOpen
+    // The quick-actions pop-up over the cover (PlayerQuickMenu.kt, ported from Mochy):
+    // written by the "…" buttons, read only by QuickActionOverlay, so opening it
+    // composes only itself, like the menu above. With Lite three-dot menu on, the
+    // "…" goes straight to the full menu as before.
+    val quickOpen = remember { mutableStateOf(false) }
+    var showQuick by quickOpen
+    // Where the "…" button sits, for the pop-up to fan up from: a plain holder, not
+    // state, since it moves with the layout and nothing needs to compose for it.
+    val moreButtonRect = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val onMoreTap: () -> Unit = {
+        // Read at tap time, not in composition, so this never subscribes the player.
+        // Docked beside the page the pop-up has no full cover to fan over, so the
+        // "…" goes straight to the full menu there too.
+        if (docked || AppSettings.ui.value.liteThreeDotMenu) showMenu = true else showQuick = !showQuick
+    }
     var showSleep by remember { mutableStateOf(false) }
+    // The customise sheet, opened by holding the cover (PlayerStudio.kt, ported from
+    // Mochy's Player Studio) or from the full menu's Customise player row.
+    var showStudio by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
     var showOffset by remember { mutableStateOf(false) }
     var showLyricsSource by remember { mutableStateOf(false) }
@@ -603,7 +621,7 @@ fun PlayerLayout(
     // closing (the "…" menu) and every touch (the tap that opens it) composed this whole
     // player again, in the very frame the sheet began to move; see SheetSlot.
     val sheetOpen: () -> Boolean = {
-        showMenu || showRemix || showSpeed || showSleep || showCast || showOffset || showLyricsSource || songSheet != SongSheetOpen.CLOSED || showCredits || showSignal
+        showQuick || showMenu || showRemix || showSpeed || showSleep || showStudio || showCast || showOffset || showLyricsSource || songSheet != SongSheetOpen.CLOSED || showCredits || showSignal
     }
     // The view the countdown was started on: moving from the Canvas to the lyrics brings the
     // controls back, and they go again from there after their own few seconds.
@@ -662,6 +680,10 @@ fun PlayerLayout(
     // can't be cancelled by a drag step still on its way, which used to leave
     // the player parked part-way down after a short pull.
     var dragOffset by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // The quick pop-up belongs to the cover at rest: dragging the player down or
+    // moving to another pane puts it away (Mochy closes its menu the same way).
+    LaunchedEffect(dragOffset) { if (dragOffset > 0f) { showQuick = false; showStudio = false } }
+    LaunchedEffect(pane) { showQuick = false; showStudio = false }
     var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipe = remember { PlayerSwipe() }
     // Where the swipe started, and the player's parts by name, for its log line.
@@ -1620,8 +1642,9 @@ fun PlayerLayout(
                                             current,
                                             isLiked,
                                             onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                            onMore = { showMenu = true },
-                                            compact = true
+                                            onMore = onMoreTap,
+                                            compact = true,
+                                            onMorePositioned = { moreButtonRect[0] = it },
                                         )
                                     }
                                     LyricsView(
@@ -1670,7 +1693,16 @@ fun PlayerLayout(
                                             .then(if (docked) Modifier.fitSquare() else Modifier)
                                             .tipAnchor(playerTip)
                                             // Kept built under the lists, the cover page isn't what's under the finger there.
-                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER),
+                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER)
+                                            // Holding the cover (still, unconsumed) opens the customisation
+                                            // sheet, as Mochy's studio opens on a hold; a touch the cover's
+                                            // own gestures take (swipe, double-tap) never reaches it.
+                                            .holdAnywhere(
+                                                enabled = {
+                                                    paneName == Pane.COVER.name && !docked && !showMenu && !showQuick && !showStudio && dragOffset == 0f
+                                                },
+                                                onHold = { context.playHoldRamp(); showStudio = true },
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         // The cover region's place in the edge-to-edge layout: where the backdrop's
@@ -1863,7 +1895,8 @@ fun PlayerLayout(
                                         current,
                                         isLiked,
                                         onLike = { LibraryStore.setLiked(current, !isLiked) },
-                                        onMore = { showMenu = true },
+                                        onMore = onMoreTap,
+                                        onMorePositioned = { moreButtonRect[0] = it },
                                         Modifier
                                             .swipeRegion(swipeRegions, "title", on = pane == Pane.COVER)
                                             .onGloballyPositioned {
@@ -2736,7 +2769,53 @@ fun PlayerLayout(
                 onDevices = { showOutput = false; actions.openDevices() },
             )
             if (showCast) com.darkian.omnity.ui.cast.CastSheet(onDismiss = { showCast = false })
+            // The quick-actions pop-up, fanning up from the "…" button (its "More" item
+            // opens the full menu below). Repeat stays up to be cycled; the rest close
+            // it first, then act.
+            QuickActionOverlay(
+                visible = { quickOpen.value },
+                onDismiss = { showQuick = false },
+                items = {
+                    buildList {
+                        if (openFullScreen != null) add(
+                            QuickItem(QuickAction.FULL_VIDEO, "Full video", AppIcons.Fullscreen)
+                        )
+                        add(QuickItem(QuickAction.MORE, "More", AppIcons.MoreHoriz))
+                        add(
+                            QuickItem(
+                                QuickAction.SLEEP_TIMER, sleepLabel ?: "Sleep timer", AppIcons.BedtimeOutline,
+                                active = sleepLabel != null,
+                            )
+                        )
+                        if (state.videoAvailable) add(
+                            QuickItem(
+                                QuickAction.SEE_VIDEO, "See video", AppIcons.PlayCircle,
+                                active = state.videoMode,
+                            )
+                        )
+                        add(
+                            QuickItem(
+                                QuickAction.REPEAT, "Repeat", AppIcons.Repeat,
+                                active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
+                                badge = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) "1" else null,
+                            )
+                        )
+                    }
+                },
+                getAnchorRect = { moreButtonRect[0] },
+                reduceAnimation = state.ui.reduceAnimation,
+                onAction = { action ->
+                    when (action) {
+                        QuickAction.REPEAT -> actions.cycleRepeat()
+                        QuickAction.MORE -> showMenu = true
+                        QuickAction.SLEEP_TIMER -> showSleep = true
+                        QuickAction.SEE_VIDEO -> actions.setVideoMode(!state.videoMode)
+                        QuickAction.FULL_VIDEO -> openFullScreen?.invoke()
+                    }
+                },
+            )
             if (showSleep) SleepTimerDialog(onDismiss = { showSleep = false })
+            if (showStudio) PlayerStudioSheet(onDismiss = { showStudio = false })
             if (showComments && videoFull == null) CommentsSheet(current, onDismiss = { showComments = false })
             // Read in a scope of its own: the menu coming and going composes only itself.
             SheetSlot(menuOpen) {
@@ -2821,6 +2900,10 @@ fun PlayerLayout(
                                 AppSettings.updateLyrics { it.copy(romanize = !it.romanize) }
                             }
                         }
+                        MenuRow(
+                            ImageVector.vectorResource(AppIcons.Tune),
+                            "Customise player"
+                        ) { close(); showStudio = true }
                         MenuRow(
                             ImageVector.vectorResource(AppIcons.Equalizer),
                             "Equalizer"
@@ -2981,6 +3064,8 @@ private fun RowScope.TitleRow(
      * tap on the small cover beside it does.
      */
     onTap: (() -> Unit)? = null,
+    /** Reports where the "…" button sits, for the quick-actions pop-up to fan up from. */
+    onMorePositioned: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val apple = AppSettings.ui.collectAsState().value.playerStyle == PlayerStyle.APPLE_MUSIC
     // The Poster layout: the title heavy, who it's by in spaced capitals, the menu in clear glass.
@@ -3073,6 +3158,7 @@ private fun RowScope.TitleRow(
                     )
                 ),
             )
+            .onGloballyPositioned { onMorePositioned(it.boundsInRoot()) }
             .clickable(onClick = onMore),
         contentAlignment = Alignment.Center,
     ) {
@@ -3090,10 +3176,11 @@ private fun TitleRow(
     liked: Boolean,
     onLike: () -> Unit,
     onMore: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMorePositioned: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TitleRow(song, liked, onLike, onMore, compact = false)
+        TitleRow(song, liked, onLike, onMore, compact = false, onMorePositioned = onMorePositioned)
     }
 }
 

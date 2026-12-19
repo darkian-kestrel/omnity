@@ -68,7 +68,10 @@ class PlayerMenuRepeatTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onAllNodesWithContentDescription("More")[0].performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("Repeat all").performScrollTo().performClick()
+        // The lite menu is the full sheet ("Repeat all"); the regular "…" first fans up
+        // the quick actions, where Repeat cycles in place.
+        if (lite) compose.onNodeWithText("Repeat all").performScrollTo().performClick()
+        else compose.onNodeWithText("Repeat").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnIdle { assertEquals(1, cycles) }
         AppSettings.updateUi { it.copy(liteThreeDotMenu = false) }
