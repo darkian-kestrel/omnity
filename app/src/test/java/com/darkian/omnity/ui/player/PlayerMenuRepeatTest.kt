@@ -2,6 +2,9 @@ package com.darkian.omnity.ui.player
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,8 +74,7 @@ class PlayerMenuRepeatTest {
         // The lite menu is the full sheet ("Repeat all"); the regular "…" first fans up
         // the quick actions, where Repeat cycles in place.
         if (lite) compose.onNodeWithText("Repeat all").performScrollTo().performClick()
-        else compose.onAllNodesWithContentDescription("Repeat")
-            .filter(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("quickActions")))[0]
+        else compose.onAllNodes(hasContentDescription("Repeat") and hasAnyAncestor(hasTestTag("quickActions")))[0]
             .performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnIdle { assertEquals(1, cycles) }
