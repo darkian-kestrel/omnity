@@ -180,10 +180,20 @@ class LyricGlowActivity : ComponentActivity() {
     private fun render(now: LyricsNow?) {
         latestNow = now
         val lines = now?.lines.orEmpty()
-        if (lines != renderedLines) {
+        if (lines != renderedLines || (lines.isEmpty() && lyricsList.childCount == 0)) {
             renderedLines = lines
             lastCurrentIndex = -1
             lyricsList.removeAllViews()
+            if (lines.isEmpty()) {
+                lyricsList.addView(TextView(this).apply {
+                    text = "Waiting for synced lyrics…"
+                    setTextColor(0x99FFFFFF.toInt())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }, LinearLayout.LayoutParams(-1, -2))
+            }
             lines.forEach { line ->
                 val lineView = TextView(this).apply {
                     text = line.text
