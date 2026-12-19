@@ -53,6 +53,10 @@ jobs:
         run: third_party/tdlib/build-android.sh --jobs 4 --work "$RUNNER_TEMP/tdlib-work" --sdk "$ANDROID_SDK_ROOT"
 
       # The JsonClient.java checked in beside the script is TDLib's own, at the same commit.
+      - name: Disk and memory on failure
+        if: failure()
+        run: df -h; free -m; du -sh third_party/tdlib/out "$RUNNER_TEMP/tdlib-work" 2>/dev/null || true
+
       - name: Check JsonClient.java
         run: third_party/tdlib/build-android.sh --check-java --work "$RUNNER_TEMP/tdlib-check"
 
