@@ -182,14 +182,10 @@ internal fun QuickActionOverlay(
         } else {
             anchorBottomDp + 48.dp
         }
-        val fromLeft = anchorRect != null && anchorRect.center.x < with(density) { screenWidth.toPx() } / 2f
-        val anchorStartDp = with(density) { (anchorRect?.left ?: 0f).coerceAtLeast(0f).toDp() }
-        val anchorSizeDp = with(density) { (anchorRect?.width ?: 0f).toDp() }.coerceAtLeast(34.dp)
-        val anchorEndDp = if (anchorRect != null) {
-            val rightPx = (with(density) { screenWidth.toPx() } - anchorRect.right).coerceAtLeast(0f)
-            with(density) { rightPx.toDp() }
+        val anchorCenterDp = if (anchorRect != null) {
+            with(density) { anchorRect.center.x.toDp() }
         } else {
-            16.dp
+            screenWidth / 2f
         }
 
         Box(
@@ -201,8 +197,8 @@ internal fun QuickActionOverlay(
         ) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(x = (with(density) { (anchorRect?.center?.x ?: 0f).toDp() } - 17.dp).coerceAtLeast(0.dp))
+                    .align(Alignment.BottomCenter)
+                    .offset(x = anchorCenterDp - screenWidth / 2f)
                     .padding(bottom = menuBottomDp)
                     .then(
                         if ((34.dp + MenuItemBlurRoom * 2 + 16.dp) * menuItems.size > screenHeight - menuBottomDp) {
