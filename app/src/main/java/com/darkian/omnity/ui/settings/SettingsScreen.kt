@@ -2007,7 +2007,7 @@ private fun settingsSections(
                         if (v && !allowed) {
                             overlayPermission.launch(com.darkian.omnity.lyrics.FloatingLyrics.permissionIntent(context))
                         } else AppSettings.updateLyrics { it.copy(lyricGlow = v) }
-                    }, summary = if (allowed) "Shows synced lyrics on a dim, black screen over the lock screen when you press power. Uses more battery than the phone's native AOD." else "Requires Display over other apps permission. The screen stays on at very low brightness, so battery use is higher than native AOD.", icon = ImageVector.vectorResource(AppIcons.Subtitles))
+                    }, summary = if (allowed) "Shows synced lyrics on a black lock-screen display at your normal screen brightness when you press power. Uses more battery than the phone's native AOD." else "Requires Display over other apps permission. The screen stays on at very low brightness, so battery use is higher than native AOD.", icon = ImageVector.vectorResource(AppIcons.Subtitles))
                 },
                 Entry("Floating lyrics", "overlay bubble pill float over other apps display") {
                     // Shown on only while the app may still draw over others; turning it on asks first.
