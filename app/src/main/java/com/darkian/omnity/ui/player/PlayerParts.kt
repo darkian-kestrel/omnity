@@ -972,6 +972,7 @@ internal fun SeekTaps(
     var total by remember { mutableStateOf(0) }
     var lastTap by remember { mutableStateOf(0L) }
     val scope = rememberCoroutineScope()
+    var pendingVideoTap by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // The taps are watched once (pointerInput(Unit)); the jump they make is read afresh at each tap,
     // or it kept the song's length from when the player opened (0 then, or the last song's),
     // and every jump was clamped to the start.
@@ -990,15 +991,20 @@ internal fun SeekTaps(
                     // Compose only reports this after its double-tap recognition window has
                     // elapsed. The extra second gives a deliberate single tap time to settle;
                     // a double-tap never schedules this action and keeps seeking immediately.
+                    pendingVideoTap?.cancel()
+                    pendingVideoTap = null
                     if (videoTap != null) {
                         val tappedSong = videoTapKeyNow
-                        scope.launch {
+                        pendingVideoTap = scope.launch {
                             delay(1_000L)
                             if (videoTapKeyNow == tappedSong) videoTap?.invoke()
+                            pendingVideoTap = null
                         }
                     }
                 },
                 onDoubleTap = { o ->
+                    pendingVideoTap?.cancel()
+                    pendingVideoTap = null
                     val seek = seekBy ?: return@detectTapGestures
                     val inside = local()
                     // Off the picture (the empty band above or below a wide video): not a seek.
