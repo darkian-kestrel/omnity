@@ -829,6 +829,9 @@ fun ArtworkPane(
     index: Int = 0,
     /** Double-tapping the cover's left or right side jumps by this many milliseconds back or on. */
     onSeekBy: ((Long) -> Unit)? = null,
+    /** A delayed single tap switches to the playing song's YouTube music video. */
+    onVideoTap: (() -> Unit)? = null,
+    videoTapKey: String? = null,
     /** A soft light in the cover's colour under it, swelling with the bass. */
     glow: Boolean = false,
     /** Where the song has got to, so the glow reads the levels being heard. */
@@ -930,7 +933,9 @@ fun ArtworkPane(
                 }
             }
         }
-        if (onSeekBy != null) SeekTaps(onSeekBy, scale, Modifier.matchParentSize())
+        if (onSeekBy != null || onVideoTap != null) {
+            SeekTaps(onSeekBy, scale, Modifier.matchParentSize(), onVideoTap = onVideoTap, videoTapKey = videoTapKey)
+        }
     }
 }
 
@@ -941,9 +946,11 @@ fun ArtworkPane(
  */
 @Composable
 internal fun SeekTaps(
-    onSeekBy: (Long) -> Unit,
+    onSeekBy: ((Long) -> Unit)?,
     scale: Float,
     modifier: Modifier,
+    onVideoTap: (() -> Unit)? = null,
+    videoTapKey: String? = null,
     /**
      * Where the picture tapped is, in the window, when it's smaller than the taps' area (the music
      * video's box inside the square the cover takes): the taps and their ripple stay inside it.
@@ -969,6 +976,8 @@ internal fun SeekTaps(
     // or it kept the song's length from when the player opened (0 then, or the last song's),
     // and every jump was clamped to the start.
     val seekBy by androidx.compose.runtime.rememberUpdatedState(onSeekBy)
+    val videoTap by androidx.compose.runtime.rememberUpdatedState(onVideoTap)
+    val videoTapKeyNow by androidx.compose.runtime.rememberUpdatedState(videoTapKey)
     val areaNow by androidx.compose.runtime.rememberUpdatedState(area)
     // Its own place in the window, to read [area] in its own coordinates.
     val origin = remember { arrayOf(Offset.Zero) }
@@ -976,23 +985,38 @@ internal fun SeekTaps(
     fun local(): androidx.compose.ui.geometry.Rect? = areaNow?.invoke()?.translate(-origin[0])
     Box(
         modifier.onGloballyPositioned { origin[0] = it.boundsInRoot().topLeft; boxSize = it.size }.pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { o ->
-                val inside = local()
-                // Off the picture (the empty band above or below a wide video): not a seek.
-                if (inside != null && !inside.contains(o)) return@detectTapGestures
-                val s = if (o.x < (inside?.center?.x ?: (size.width / 2f))) -1 else 1
-                val now = android.os.SystemClock.uptimeMillis()
-                total = if (s == side && now - lastTap < 1_200) total + 10 else 10
-                side = s
-                at = o
-                lastTap = now
-                haptics.tick()
-                seekBy(s * 10_000L)
-                scope.launch {
-                    ripple.snapTo(0f)
-                    ripple.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
-                }
-            })
+            detectTapGestures(
+                onTap = {
+                    // Compose only reports this after its double-tap recognition window has
+                    // elapsed. The extra second gives a deliberate single tap time to settle;
+                    // a double-tap never schedules this action and keeps seeking immediately.
+                    if (videoTap != null) {
+                        val tappedSong = videoTapKeyNow
+                        scope.launch {
+                            delay(1_000L)
+                            if (videoTapKeyNow == tappedSong) videoTap?.invoke()
+                        }
+                    }
+                },
+                onDoubleTap = { o ->
+                    val seek = seekBy ?: return@detectTapGestures
+                    val inside = local()
+                    // Off the picture (the empty band above or below a wide video): not a seek.
+                    if (inside != null && !inside.contains(o)) return@detectTapGestures
+                    val s = if (o.x < (inside?.center?.x ?: (size.width / 2f))) -1 else 1
+                    val now = android.os.SystemClock.uptimeMillis()
+                    total = if (s == side && now - lastTap < 1_200) total + 10 else 10
+                    side = s
+                    at = o
+                    lastTap = now
+                    haptics.tick()
+                    seek(s * 10_000L)
+                    scope.launch {
+                        ripple.snapTo(0f)
+                        ripple.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+                    }
+                },
+            )
         },
         contentAlignment = Alignment.Center,
     ) {
