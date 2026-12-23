@@ -1730,7 +1730,9 @@ class PlaybackService : MediaLibraryService() {
             )
             ManagedMusic.onPlaybackTransition(
                 mediaItem?.mediaId,
-                mediaSession?.player?.nextMediaItem?.mediaId,
+                mediaSession?.player?.upcomingPlayOrder()?.getOrNull(1)?.let { idx ->
+                    mediaSession?.player?.getMediaItemAt(idx)?.mediaId
+                },
             )
             finishListen()
             startListen(mediaItem?.toSong(), mediaSession?.player?.isPlaying == true, mediaItem?.let(::analysisUri))

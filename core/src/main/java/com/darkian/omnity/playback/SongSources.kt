@@ -52,7 +52,10 @@ internal class SongSources(context: Context) {
     // buffer are the retention paths now; the cache below survives for add-on renditions,
     // whose own CacheDataSource in PlaybackService still writes there.
     private val routed = DataSource.Factory {
-        ManagedFileRoutingDataSource(http.createDataSource(), DefaultDataSource(context))
+        ManagedFileRoutingDataSource(
+            http.createDataSource(),
+            DefaultDataSource.Factory(context, http).createDataSource(),
+        )
     }
     private val resolving = ResolvingDataSource.Factory(routed, ::resolveTrack)
     // A FLAC from an external source is fetched in pieces, each as playback nears it (see

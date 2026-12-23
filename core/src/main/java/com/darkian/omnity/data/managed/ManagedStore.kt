@@ -294,7 +294,7 @@ class ManagedStore(
             return false
         }
         val file = paths.fileFor(entry)
-        if (fileOps.delete(file)) {
+        return if (fileOps.delete(file)) {
             entries.remove(songId)
             changed()
             true

@@ -64,7 +64,7 @@ class RealFileOps : FileOps {
     }
     override fun fsyncDir(dir: File) {
         runCatching {
-            val fd = android.system.Os.open(dir.absolutePath, android.system.OsdAndroidConstants.O_RDONLY, 0)
+            val fd = android.system.Os.open(dir.absolutePath, android.system.OsConstants.O_RDONLY, 0)
             try {
                 android.system.Os.fsync(fd)
             } finally {
