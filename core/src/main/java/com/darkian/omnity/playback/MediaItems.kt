@@ -111,6 +111,16 @@ fun videoHeightOf(uri: Uri): Int =
 fun isVideoOnlyUri(uri: Uri): Boolean =
     videoIdOf(uri) != null && uri.getQueryParameter("video") == "only"
 
+/**
+ * A stream URI whose managed-store lookup is bypassed: corruption fallback (§7)
+ * rebuilds the item this way so a quarantined file is never handed back.
+ */
+fun unmanagedStreamUri(videoId: String, upgraded: Boolean): Uri =
+    streamUri(videoId, upgraded).buildUpon().appendQueryParameter("unmanaged", "1").build()
+
+fun isUnmanagedUri(uri: Uri): Boolean =
+    videoIdOf(uri) != null && uri.getQueryParameter("unmanaged") == "1"
+
 /** The song cache key: the video id, kept apart for an upgraded or video copy. */
 fun cacheKeyOf(uri: Uri): String? = videoIdOf(uri)?.let { id ->
     externalStreamKeyOf(uri)?.let { "$id:external:$it" }

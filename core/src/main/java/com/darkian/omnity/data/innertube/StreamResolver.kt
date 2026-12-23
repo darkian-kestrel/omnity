@@ -572,6 +572,45 @@ object StreamResolver {
     fun servedLabel(videoId: String): String? = served[videoId]?.let { "${it.kbps} kbps ${if ("opus" in it.mimeType) "Opus" else "AAC"}" }
 
     /**
+     * The source snapshot for what [videoId] is playing right now (ticket §19B,
+     * D3): the exact URL minted for playback — the upgraded one when [upgraded] —
+     * with the headers that URL needs, its format and its content length.
+     *
+     * Memory-only by design: a snapshot is never persisted or logged (the URL is
+     * a signed googlevideo address). Returns null when nothing was served yet.
+     */
+    class PlayingSnapshot(
+        val url: String,
+        val mimeType: String,
+        val kbps: Int,
+        val headers: Map<String, String>,
+        val contentLength: Long?,
+        val upgraded: Boolean,
+    )
+
+    fun playingSnapshot(videoId: String, upgraded: Boolean = false): PlayingSnapshot? {
+        val stream = if (upgraded) {
+            upgradeInfo[videoId]?.first ?: served[videoId]
+        } else {
+            served[videoId]
+        } ?: return null
+        // For an upgraded play served from the pinned upgrade, prefer its URL.
+        val url = if (upgraded) {
+            upgrades[videoId]?.takeIf { SystemClock.elapsedRealtime() - it.at < URL_TTL_MS }?.url ?: stream.url
+        } else {
+            recent[videoId]?.takeIf { SystemClock.elapsedRealtime() - it.at < URL_TTL_MS }?.url ?: stream.url
+        }
+        return PlayingSnapshot(
+            url = url,
+            mimeType = stream.mimeType,
+            kbps = stream.kbps,
+            headers = mediaHeadersFor(url),
+            contentLength = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()?.takeIf { it > 0 },
+            upgraded = upgraded,
+        )
+    }
+
+    /**
      * A track this app cannot play, for a reason that will read the same in ten
      * seconds — an age gate no session gets past, a takedown, a region block.
      *

@@ -197,6 +197,20 @@ object Cast {
                 return@withContext media(CastServer.publish(CastServer.Source.OnPhone(file, type), host), type)
             }
         }
+        // A song kept in the managed store casts from its file too, under a Cast lease
+        // the server holds for the session (Downloads still win above when present).
+        if (com.darkian.omnity.data.managed.ManagedMusic.available) {
+            com.darkian.omnity.data.managed.ManagedMusic.readyEntry(id)?.let { entry ->
+                val type = typeOf(com.darkian.omnity.data.managed.ManagedNames.extensionOf(entry.fileName))
+                if (type != null && !(dlna && type == "audio/webm")) {
+                    val file = com.darkian.omnity.data.managed.ManagedMusic.fileForEntry(entry)
+                    return@withContext media(
+                        CastServer.publish(CastServer.Source.OnPhone(file, type, managedSongId = id), host),
+                        type,
+                    )
+                }
+            }
+        }
         // A YouTube song: AAC in MP4, which every device plays, through the phone.
         val type = runCatching { youtube(id, fresh = false).second }.getOrElse {
             Log.w(TAG, "no stream for $id", it)
@@ -208,7 +222,9 @@ object Cast {
     /** Looks up [item]'s stream ahead of time, when it's a YouTube song, so casting it starts at once. */
     suspend fun warm(item: MediaItem) = withContext(Dispatchers.IO) {
         val id = item.mediaId
-        if (Radio.isRadio(id) || LocalMusic.isLocal(id) || Subsonic.isSubsonic(id) || com.darkian.omnity.data.telegram.Telegram.isTelegram(id) || Downloads.fileFor(id) != null) return@withContext
+        val managed = com.darkian.omnity.data.managed.ManagedMusic.available &&
+            com.darkian.omnity.data.managed.ManagedMusic.readyEntry(id) != null
+        if (managed || Radio.isRadio(id) || LocalMusic.isLocal(id) || Subsonic.isSubsonic(id) || com.darkian.omnity.data.telegram.Telegram.isTelegram(id) || Downloads.fileFor(id) != null) return@withContext
         runCatching { youtube(id, fresh = false) }
         Unit
     }

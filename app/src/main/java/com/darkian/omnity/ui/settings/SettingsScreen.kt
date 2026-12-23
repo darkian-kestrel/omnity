@@ -108,7 +108,6 @@ import com.darkian.omnity.data.settings.ThemeMode
 import com.darkian.omnity.data.settings.VolumeLevel
 import com.darkian.omnity.data.sponsorblock.SponsorBlock
 import com.darkian.omnity.data.subsonic.Subsonic
-import com.darkian.omnity.playback.AudioCache
 import com.darkian.omnity.playback.BitPerfectUsb
 import com.darkian.omnity.ui.components.AppSwitch
 import com.darkian.omnity.ui.components.Artwork
@@ -175,10 +174,12 @@ fun SettingsScreen(
     var amazonImportHelp by rememberSaveable { mutableStateOf(false) }
     // The songs an import couldn't find, for matching by hand.
     var amazonMatches by rememberSaveable { mutableStateOf(false) }
+    // Cache Management: the managed music store's page, over the category list.
+    var cacheManagement by rememberSaveable { mutableStateOf(false) }
     val signedIn by AccountStore.signedIn.collectAsState()
     val account by AccountStore.account.collectAsState()
     val updatePending = com.darkian.omnity.ui.components.updatePending()
-    val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices, onOpenDiscord, onOpenConnect, onOpenTelegram, onOpenAmazonImport = { amazonImportHelp = true })
+    val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices, onOpenDiscord, onOpenConnect, onOpenTelegram, onOpenAmazonImport = { amazonImportHelp = true }, onOpenCacheManagement = { cacheManagement = true })
     val placed = remember(sections) { place(sections) }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     if (sourcesOpen) AudioAddonsSheet { sourcesOpen = false }
@@ -200,6 +201,10 @@ fun SettingsScreen(
             onBack = { amazonImportHelp = false },
             onOpenMatches = { amazonMatches = true },
         )
+        return
+    }
+    if (cacheManagement) {
+        CacheManagementScreen(contentPadding) { cacheManagement = false }
         return
     }
 
@@ -519,6 +524,8 @@ private fun settingsSections(
     onOpenConnect: () -> Unit,
     onOpenTelegram: () -> Unit,
     onOpenAmazonImport: () -> Unit,
+    /** Opens Cache Management (the managed music store's page) over the settings list. */
+    onOpenCacheManagement: () -> Unit,
 ): List<Section> {
     // Read so a configuration pushed from the dashboard redraws the links below.
     com.darkian.omnity.data.config.RemoteConfig.state.collectAsState().value
@@ -616,9 +623,7 @@ private fun settingsSections(
     var folderDialog by remember { mutableStateOf(false) }
     // Outside the sheet: the sheet closes as the picker opens, and the picker's answer still lands.
     val pickMusicFolder = com.darkian.omnity.ui.library.rememberMusicFolderPicker()
-    var cacheBytes by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { AudioCache.usedBytes(context) } }
     var articleCacheBytes by remember { mutableLongStateOf(0L) }
     var articleRetentionDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -2173,30 +2178,13 @@ private fun settingsSections(
         Section(
             "Storage",
             listOf(
-                Entry("Song cache limit", "disk offline seeking") {
-                    var draft by remember(lib.songCacheMb) { mutableFloatStateOf(lib.songCacheMb.toFloat()) }
-                    SettingRow(
-                        "Song cache limit",
-                        summary = "Caches played audio for instant replays",
+                Entry("Cache management", "disk offline songs kept retention expiry capacity") {
+                    NavRow(
+                        "Cache management",
+                        onOpenCacheManagement,
+                        summary = "Songs kept offline after listening, for ${lib.musicCacheRetentionDays} days",
                         icon = ImageVector.vectorResource(AppIcons.Storage),
-                        trailing = { Text(formatMb(draft.toInt()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal) },
-                        below = {
-                            Slider(
-                                value = draft,
-                                onValueChange = { draft = (it / 128).toInt().coerceAtLeast(1) * 128f },
-                                onValueChangeFinished = { AppSettings.updateLibrary { it.copy(songCacheMb = draft.toInt()) } },
-                                valueRange = 128f..4096f,
-                            )
-                        },
                     )
-                },
-                Entry("Clear song cache", "free space") {
-                    NavRow("Clear song cache", {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { AudioCache.clear(context) }
-                            cacheBytes = withContext(Dispatchers.IO) { AudioCache.usedBytes(context) }
-                        }
-                    }, summary = com.darkian.omnity.i18n.Tr.f("Using {0}", Formatter.formatShortFileSize(context, cacheBytes)), icon = ImageVector.vectorResource(AppIcons.DeleteSweep))
                 },
                 Entry("Cache playlists", "playlist album cache keep open instantly loading reload songs count offline") {
                     ToggleRow(

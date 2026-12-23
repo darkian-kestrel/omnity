@@ -70,6 +70,10 @@ object Core {
         com.darkian.omnity.data.audiobooks.Audiobooks.init(app)
         com.darkian.omnity.data.radio.Radio.init(app)
         if (phone) {
+            // Phone only (D21): TV/Wear run this same core code with no managed store.
+            // Runs here, ahead of the player and the UI, so its one-time legacy purge
+            // lands before the legacy cache is first constructed in this process.
+            com.darkian.omnity.data.managed.ManagedMusic.init(app)
             com.darkian.omnity.data.addons.AddonRefreshWorker.schedule(app)
             com.darkian.omnity.data.articles.ArticleRefreshWorker.schedule(app)
             com.darkian.omnity.data.releases.NewReleases.init(app)

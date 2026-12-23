@@ -22,6 +22,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ResolvingDataSource
@@ -59,6 +60,11 @@ import com.darkian.omnity.data.library.SongRef
 import com.darkian.omnity.data.NerdStats
 import com.darkian.omnity.data.history.History
 import com.darkian.omnity.data.local.LocalMusic
+import com.darkian.omnity.data.managed.AcquisitionRequest
+import com.darkian.omnity.data.managed.ManagedClock
+import com.darkian.omnity.data.managed.ManagedGate
+import com.darkian.omnity.data.managed.ManagedMusic
+import com.darkian.omnity.data.managed.QualifyingTracker
 import com.darkian.omnity.data.innertube.StreamResolver
 import com.darkian.omnity.data.model.QueueTier
 import com.darkian.omnity.data.model.Song
@@ -308,6 +314,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         com.darkian.omnity.data.AppInUse.started.value = true
         super.onCreate()
+        startManagedTracking()
         watchLocalEnrichment()
         val context: Context = this
         PlaybackHooks.notificationProvider?.invoke(context)?.let { setMediaNotificationProvider(it) }
@@ -399,8 +406,9 @@ class PlaybackService : MediaLibraryService() {
                 // upcoming songs on (see prefetchAhead): any other song ExoPlayer opens early starts on
                 // YouTube or JioSaavn, and its FLAC is fetched once it plays (scheduleUpgrade).
                 val selection = StartupSelection(mediaItem.toSong(), uri, losslessNow = { nowPlayingId.let { it == null || it == id } || id in losslessAhead })
-                // Selection wraps the cache, so external audio never enters a YouTube cache entry.
-                val choosing = ResolvingDataSource.Factory(cached) { spec ->
+                // Selection wraps the streams, so external audio never enters a YouTube cache entry
+                // (and since the managed-store change streams carry no disk span cache at all, D17).
+                val choosing = ResolvingDataSource.Factory(songSources.streams) { spec ->
                     startupSelections[token] = selection
                     val resolved = runBlocking { selection.resolve(spec) }
                     scope.launch {
@@ -646,6 +654,10 @@ class PlaybackService : MediaLibraryService() {
                 // its quiet intro as a gap the main player wouldn't have, and at the hand-over the
                 // two copies, one skipping and one not, drifted apart and a moment was heard twice.
                 tail.skipSilenceEnabled = AppSettings.playback.value.skipSilence
+                // The qualifying tracker observes the player that owns the item (§7):
+                // during a blend that is this tail, not the main player.
+                managedTailPlayer = tail
+                tail.addListener(managedTailListener)
                 tailDsp.bassGain = 1f
                 tailDsp.restGain = 1f
                 // Its silence heard as it's decoded, as the main player's is: a blend never fades
@@ -716,12 +728,12 @@ class PlaybackService : MediaLibraryService() {
                                     .setUpstreamDataSourceFactory(null),
                             )
                         }
-                        // Then the network, into the same cache, YouTube's stream or a FLAC alike: the end
-                        // of the song playing (a FLAC is fetched only half a minute to a minute ahead, so
-                        // its end often isn't in yet when it's read) and the next song's first half minute
-                        // (under Data saver only its first 10 s are fetched ahead). The player then plays
-                        // those bytes from the cache.
-                        if (network && !Podcasts.isEpisode(id)) add(cached)
+                        // Then the network, YouTube's stream or a FLAC alike: the end of the song
+                        // playing (a FLAC is fetched only half a minute to a minute ahead, so its
+                        // end often isn't in yet when it's read) and the next song's first half
+                        // minute (under Data saver only its first 10 s are fetched ahead). Reads go
+                        // through the managed streams now; nothing is written to the legacy cache.
+                        if (network && !Podcasts.isEpisode(id)) add(songSources.streams)
                     }
                 },
             ).also { mixAnalyzer = it },
@@ -1329,6 +1341,12 @@ class PlaybackService : MediaLibraryService() {
         networkCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         networkCallback = null
         BitPerfectUsb.setWanted(false)
+        // Managed acquisitions belong to this service's lifecycle (D18): destruction
+        // cancels them and leaves no entry; player leases hand back for deferred deletes.
+        ManagedMusic.cancelAllAcquisitions()
+        ManagedMusic.onPlaybackStopped()
+        mainManagedCheckJob?.cancel()
+        tailManagedCheckJob?.cancel()
         scope.cancel()
         startupSelections.clear()
         soundEffects?.release()
@@ -1703,6 +1721,17 @@ class PlaybackService : MediaLibraryService() {
                 if (mediaItem.mediaId == healingVideoTo) healingVideoTo = null
                 return
             }
+            // Managed cache (§7): a new item resets the qualifying tracker and the
+            // player leases hand over to the incoming current/next songs. A stream
+            // swap (above) is the same listen, so neither runs there.
+            mainManagedTracker?.onItem(
+                mediaItem?.mediaId,
+                mediaSession?.player?.duration?.takeIf { it > 0 } ?: 0L,
+            )
+            ManagedMusic.onPlaybackTransition(
+                mediaItem?.mediaId,
+                mediaSession?.player?.nextMediaItem?.mediaId,
+            )
             finishListen()
             startListen(mediaItem?.toSong(), mediaSession?.player?.isPlaying == true, mediaItem?.let(::analysisUri))
             // Only time starts meant to sound now, not a skip made while paused.
@@ -1730,12 +1759,38 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 pauseListen()
             }
+            // Managed qualifying tracker: segments open/close on isPlaying (§7).
+            mainManagedTracker?.onPlayingChanged(
+                isPlaying,
+                mediaSession?.player?.currentPosition ?: 0L,
+            )
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            // Authoritative seek handling for the tracker: a forward seek is never
+            // listening, a backward seek counts only re-listened time (§7).
+            mainManagedTracker?.onDiscontinuity(oldPosition.positionMs, newPosition.positionMs)
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            // Re-arm the delayed check at the new speed (§19F).
+            mainManagedTracker?.onParametersChanged(
+                playbackParameters.speed,
+                mediaSession?.player?.currentPosition ?: 0L,
+            )
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             watchStall(playbackState)
             watchVideoStall(playbackState)
             if (playbackState == Player.STATE_READY) {
+                (mediaSession?.player as? ExoPlayer)?.let {
+                    mainManagedTracker?.onDurationKnown(it.duration, it.currentPosition)
+                }
                 updateExternalStats()
                 healVideoMode()
                 // The figure arrives with the stream; on a first play it's
@@ -2001,6 +2056,146 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    // ---- Managed music cache: qualifying-listen tracker (ticket §§6–7) -----------
+
+    private var mainManagedTracker: QualifyingTracker? = null
+    private var tailManagedTracker: QualifyingTracker? = null
+    private var mainManagedCheckJob: kotlinx.coroutines.Job? = null
+    private var tailManagedCheckJob: kotlinx.coroutines.Job? = null
+
+    /** The Crossfade tail currently built; the tail tracker reads its positions. */
+    @Volatile private var managedTailPlayer: ExoPlayer? = null
+
+    /** Gate snapshots for managed acquisitions, refreshed on the main thread (§6 start gate). */
+    @Volatile private var managedGateOpen = true
+    @Volatile private var managedGateBuffering = false
+
+    /** Songs whose managed-corruption fallback already ran this session (at most once per item). */
+    private val managedCorruptHandled = mutableSetOf<String>()
+
+    /**
+     * Builds the two trackers (main player and Crossfade tail — the tracker observes
+     * the player that owns the item, §7) and binds the acquisition gate snapshot.
+     * Called at the top of [onCreate], before any player exists.
+     */
+    private fun startManagedTracking() {
+        mainManagedTracker = QualifyingTracker(
+            clock = ManagedClock { System.currentTimeMillis() },
+            schedule = { delayMs ->
+                mainManagedCheckJob?.cancel()
+                mainManagedCheckJob = scope.launch {
+                    delay(delayMs)
+                    (mediaSession?.player as? ExoPlayer)?.let { mainManagedTracker?.onTimerFired(it.currentPosition) }
+                }
+            },
+            cancel = { mainManagedCheckJob?.cancel() },
+            onQualify = { id, at -> onManagedQualify(id, at) { mediaSession?.player as? ExoPlayer } },
+        )
+        tailManagedTracker = QualifyingTracker(
+            clock = ManagedClock { System.currentTimeMillis() },
+            schedule = { delayMs ->
+                tailManagedCheckJob?.cancel()
+                tailManagedCheckJob = scope.launch {
+                    delay(delayMs)
+                    managedTailPlayer?.let { tailManagedTracker?.onTimerFired(it.currentPosition) }
+                }
+            },
+            cancel = { tailManagedCheckJob?.cancel() },
+            onQualify = { id, at -> onManagedQualify(id, at) { managedTailPlayer } },
+        )
+        ManagedMusic.bindGate(object : ManagedGate {
+            override fun open(): Boolean = managedGateOpen
+            override fun buffering(): Boolean = managedGateBuffering
+        })
+        // The gate is a plain volatile read for the IO-thread poller; the player
+        // itself is only ever touched here, on the main thread.
+        scope.launch {
+            while (isActive) {
+                val p = mediaSession?.player as? ExoPlayer
+                managedGateBuffering = p?.playbackState == Player.STATE_BUFFERING
+                managedGateOpen = p != null && !managedGateBuffering && p.totalBufferedDuration >= 15_000L
+                delay(500L)
+            }
+        }
+    }
+
+    /**
+     * A listen qualified (D5/D6). Cached songs are touched at once; a pending
+     * expired/evicted entry resurrects; otherwise an acquisition is enqueued with
+     * the exact snapshot of what is playing (D3). Eligibility is D20 by serving
+     * source, checked against the item on the qualifying player.
+     */
+    private fun onManagedQualify(songId: String, qualifiedAtMs: Long, playerProvider: () -> ExoPlayer?) {
+        if (!ManagedMusic.available) return
+        val player = playerProvider() ?: return
+        val item = player.currentMediaItem ?: return
+        if (item.mediaId != songId) return
+        val uri = item.localConfiguration?.uri ?: return
+        if (!isYouTubeId(songId) || Podcasts.isEpisode(songId)) return
+        if (isVideoUri(uri) || isVideoOnlyUri(uri)) return
+        if (externalStreamKeyOf(selectedUri(uri)) != null) return
+        if (uri.scheme == "file") return
+        val upgraded = isUpgradedUri(uri)
+        scope.launch(Dispatchers.IO) {
+            if (ManagedMusic.touchOnQualify(songId, qualifiedAtMs)) return@launch
+            if (ManagedMusic.tryResurrect(songId, qualifiedAtMs)) return@launch
+            if (ManagedMusic.downloadsCompleteVerified(songId)) return@launch
+            val snapshot = StreamResolver.playingSnapshot(songId, upgraded)
+                ?: run { ManagedMusic.recordAbort("no-snapshot"); return@launch }
+            val length = snapshot.contentLength
+                ?: run { ManagedMusic.recordAbort("unknown-length"); return@launch }
+            ManagedMusic.enqueueAcquisition(
+                AcquisitionRequest(
+                    songId = songId,
+                    qualifiedAtMs = qualifiedAtMs,
+                    url = snapshot.url,
+                    headers = snapshot.headers,
+                    expectedBytes = length,
+                    mimeType = snapshot.mimeType,
+                    upgraded = upgraded,
+                ),
+            )
+        }
+    }
+
+    /** The tail's tracker events: same rules as the main player's, on the tail (§7). */
+    private val managedTailListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            tailManagedTracker?.onItem(
+                mediaItem?.mediaId,
+                managedTailPlayer?.duration?.takeIf { it > 0 } ?: 0L,
+            )
+            mediaItem?.mediaId?.let { id ->
+                scope.launch(Dispatchers.IO) { ManagedMusic.acquireNext(id) }
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            tailManagedTracker?.onPlayingChanged(isPlaying, managedTailPlayer?.currentPosition ?: 0L)
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            tailManagedTracker?.onDiscontinuity(oldPosition.positionMs, newPosition.positionMs)
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            tailManagedTracker?.onParametersChanged(
+                playbackParameters.speed,
+                managedTailPlayer?.currentPosition ?: 0L,
+            )
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                managedTailPlayer?.let { tailManagedTracker?.onDurationKnown(it.duration, it.currentPosition) }
+            }
+        }
+    }
+
     // ---- Loudness ----------------------------------------------------------------
 
     private var crossfade: Crossfade? = null
@@ -2256,6 +2451,9 @@ class PlaybackService : MediaLibraryService() {
         // swap the picture out from under them mid-song. Its audio side
         // already went through the factory's own source choice.
         if (isVideoUri(uri) || isVideoOnlyUri(uri)) return
+        // A song playing from its managed file stays there: upgrading would put
+        // it back on the network (§7, stored quality is whatever played, D15).
+        if (ManagedMusic.isManagedPlaying(id)) return
         fun alreadyExternal(): Boolean {
             val key = externalStreamKeyOf(selectedUri(uri)) ?: return false
             // Only a stream known to be lossless: one no longer on record used to count too,
@@ -2457,6 +2655,8 @@ class PlaybackService : MediaLibraryService() {
             if (!isYouTubeId(id) || Podcasts.isEpisode(id)) continue
             val raw = item.localConfiguration?.uri ?: continue
             if (raw.scheme == "file") continue
+            // Managed-file playback is never upgraded onto the network (§7).
+            if (ManagedMusic.isManagedPlaying(id)) continue
             // Video mode is a rendition the user picked: the guard leaves it
             // alone, as the upgrade search does, or it would swap the picture
             // out from under them once a better stream is known.
@@ -2628,24 +2828,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override suspend fun fetchStart(song: com.darkian.omnity.data.model.Song, bytes: Long): Long {
-            val factory = preloadCache ?: return 0L
-            val id = song.videoId
-            // The source the song would start on (see StartupSelection): JioSaavn found for it, or YouTube.
-            val saavn = AppSettings.effectiveAudioQuality == com.darkian.omnity.data.settings.AudioQuality.MAX || ExternalStreams.allowed(false)
-            val rendition = if (saavn) ExternalStreams.cached(id)?.takeIf { !it.lossless && it.mimeType == null } else null
-            val uri = rendition?.let { externalStreamUri(id, it.key) } ?: streamUri(id, false)
-            val spec = androidx.media3.datasource.DataSpec.Builder().setUri(uri).setPosition(0).setLength(bytes).build()
-            var got = 0L
-            val writer = androidx.media3.datasource.cache.CacheWriter(factory.createDataSource(), spec, null) { _, cachedBytes, _ -> got = cachedBytes }
-            return withContext(Dispatchers.IO) {
-                try {
-                    kotlinx.coroutines.runInterruptible { writer.cache() }
-                } catch (e: CancellationException) {
-                    writer.cancel()
-                    throw e
-                }
-                got
-            }
+            // The managed store replaced the legacy song cache (D17): preloads no longer
+            // write a disk span cache nobody reads. Reporting 0 keeps PreloadPlanner's
+            // budget accounting honest (nothing was spent — or gained).
+            return 0L
         }
     }
 
@@ -3980,6 +4166,48 @@ class PlaybackService : MediaLibraryService() {
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
         val uri = item.localConfiguration?.uri?.let(::selectedUri)
+        // Managed-file self-healing (§7): only a failure of a song actually playing
+        // from its managed file can quarantine it, and only for the file-error codes
+        // (decoder trouble first re-validates the file: a valid file is an ordinary
+        // device-decoder error, never corruption). Network errors never count, there
+        // is no auto-skip, and the fallback runs at most once per item per session.
+        if (ManagedMusic.isManagedPlaying(mediaId)) {
+            val corruptCodes = setOf(
+                PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            )
+            val decodeCodes = setOf(
+                PlaybackException.ERROR_CODE_DECODING_FAILED,
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            )
+            val corrupt = when {
+                error.errorCode in corruptCodes -> true
+                error.errorCode in decodeCodes -> {
+                    val valid = ManagedMusic.managedFileValid(mediaId)
+                    if (valid) ManagedMusic.noteRevalidatedOk(mediaId)
+                    !valid
+                }
+                else -> false
+            }
+            if (corrupt && managedCorruptHandled.add(mediaId)) {
+                ManagedMusic.quarantineCorrupt(mediaId)
+                val rawUri = item.localConfiguration?.uri
+                val index = player.currentMediaItemIndex
+                val position = player.currentPosition.coerceAtLeast(0L)
+                swappingTo = mediaId
+                player.replaceMediaItem(
+                    index,
+                    item.buildUpon()
+                        .setUri(unmanagedStreamUri(mediaId, rawUri?.let(::isUpgradedUri) == true))
+                        .setMimeType(null)
+                        .build(),
+                )
+                player.seekTo(index, position)
+                player.prepare()
+                return
+            }
+        }
         if (uri?.scheme == "file" && error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND &&
             com.darkian.omnity.data.isYouTubeId(mediaId) && com.darkian.omnity.data.download.Downloads.entryNow(mediaId) == null) {
             // The user removed an offline copy after it was queued. Stream it
@@ -4285,7 +4513,13 @@ class PlaybackService : MediaLibraryService() {
         const val FLAC_AHEAD_MS = 60_000L
         /** How much of a song ahead's FLAC is fetched before it plays, unless the whole of it is asked for. */
         const val FLAC_START_AHEAD_MS = 10_000L
-        const val BACK_BUFFER_MS = 30_000
+        /**
+         * RAM back buffer (D17): with the legacy disk cache gone, recent replay and
+         * seek-back within ~5 minutes come from memory; beyond it the network (or a
+         * managed/downloaded file) transparently provides the range (§19D). Bounded
+         * by the 48 MB target buffer, so a hi-res FLAC holds less than the full span.
+         */
+        const val BACK_BUFFER_MS = 300_000
         const val MIN_LOUDNESS_GAIN_MB = -1500
         const val MAX_LOUDNESS_GAIN_MB = 900
 

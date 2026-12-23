@@ -975,7 +975,18 @@ data class LibrarySettings(
     /** [localTree]'s name, as the picker showed it. */
     val localTreeName: String? = null,
     val filterNonMusic: Boolean = true,
+    /**
+     * Capacity of the managed music store in MB (D9: one source of truth, mirrored
+     * in Cache Management). It also remains the ceiling Media3's evictor applies to
+     * the legacy span cache that still serves add-on renditions.
+     */
     val songCacheMb: Int = 256,
+    /** Automatically keep qualifying songs in the managed music store (§12). Default on. */
+    val autoCacheMusic: Boolean = true,
+    /** Days a managed song is kept after its last qualifying listen (§12). Default 7. */
+    val musicCacheRetentionDays: Int = 7,
+    /** Allow managed caching on metered mobile data (§12). Default off (unmetered only, D4). */
+    val cacheOnMobileData: Boolean = false,
     val downloadQuality: AudioQuality = AudioQuality.MAX,
     val downloadWifiOnly: Boolean = true,
     val smartDownloads: Boolean = false,

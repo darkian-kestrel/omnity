@@ -32,7 +32,17 @@ object CastServer {
     sealed interface Source {
         val contentType: String
 
-        class OnPhone(val file: File, override val contentType: String) : Source
+        /**
+         * A file on the phone. [managedSongId] set means the file is a managed-cache
+         * entry: the publish takes a session Cast lease (D23) held until the source
+         * is evicted or the server stops — a cast session (and its range requests)
+         * outlives any single response stream (§19E).
+         */
+        class OnPhone(
+            val file: File,
+            override val contentType: String,
+            val managedSongId: String? = null,
+        ) : Source
         class Content(val uri: Uri, override val contentType: String) : Source
 
         /**
@@ -77,6 +87,8 @@ object CastServer {
         runCatching { server?.close() }
         server = null
         sources.clear()
+        // Session termination releases every Cast lease after its streams die (§19E).
+        runCatching { com.darkian.omnity.data.managed.ManagedMusic.releaseAllCastLeases() }
         // A device still fetching a song loses it: one the phone can't reach any more
         // would otherwise play on from here, alongside the phone, with nothing to stop it.
         clients.toList().forEach { runCatching { it.close() } }
@@ -87,9 +99,17 @@ object CastServer {
     fun publish(source: Source, host: InetAddress): String {
         val port = server?.localPort ?: error("not started")
         // Only a few songs need to be reachable at once: the one playing and the one before.
-        if (sources.size > 8) sources.keys.take(sources.size - 8).forEach(sources::remove)
+        if (sources.size > 8) sources.entries.take(sources.size - 8).forEach { (evictedToken, evicted) ->
+            sources.remove(evictedToken)
+            if (evicted is Source.OnPhone && evicted.managedSongId != null) {
+                runCatching { com.darkian.omnity.data.managed.ManagedMusic.releaseCastLease(evictedToken) }
+            }
+        }
         val token = UUID.randomUUID().toString().replace("-", "")
         sources[token] = source
+        if (source is Source.OnPhone && source.managedSongId != null) {
+            runCatching { com.darkian.omnity.data.managed.ManagedMusic.acquireCastLease(source.managedSongId, token) }
+        }
         val ext = when (source.contentType) {
             "audio/mp4" -> "m4a"
             "audio/webm" -> "webm"

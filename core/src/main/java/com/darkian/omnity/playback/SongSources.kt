@@ -21,14 +21,16 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 
 /**
- * Where songs are read from: an `omnity://track/<id>` item through the
- * song cache and, on a miss, [resolveTrack]; files, content:// and direct
- * http (a song on your own server) straight from the platform source, and
- * `telegram://` songs through TDLib ([TelegramDataSource]).
+ * Where songs are read from: an `omnity://track/<id>` item through the managed
+ * music store when the song is kept there, else [resolveTrack] over the network
+ * (no disk span cache — ticket D17; [cached] survives only for the add-on
+ * rendition path); files, content:// and direct http (a song on your own
+ * server) straight from the platform source, and `telegram://` songs through
+ * TDLib ([TelegramDataSource]).
  *
  * [PlaybackService]'s player reads through these, and so do short-lived
  * players elsewhere (the music behind Wrapped), so they play songs exactly
- * as the main player does and share its cache.
+ * as the main player does.
  */
 @OptIn(UnstableApi::class)
 internal class SongSources(context: Context) {
@@ -44,12 +46,23 @@ internal class SongSources(context: Context) {
     private val http = DataSource.Factory {
         HangUpWhenIdle(RenewingDataSource(refusing.createDataSource(), renew = ExternalStreams::refreshLinkFor, patient = ExternalStreams::isAddonLink))
     }
-    private val resolving = ResolvingDataSource.Factory(http, ::resolveTrack)
+    // A resolved spec may be a managed-cache file (see resolveTrack): file:// reads go to the
+    // platform file source, everything else to the HTTP chain above. Streams never enter the
+    // legacy SimpleCache any more (ticket D17) — the managed store, Downloads and the RAM
+    // buffer are the retention paths now; the cache below survives for add-on renditions,
+    // whose own CacheDataSource in PlaybackService still writes there.
+    private val routed = DataSource.Factory {
+        ManagedFileRoutingDataSource(http.createDataSource(), DefaultDataSource(context))
+    }
+    private val resolving = ResolvingDataSource.Factory(routed, ::resolveTrack)
     // A FLAC from an external source is fetched in pieces, each as playback nears it (see
     // ChunkedDataSource); YouTube's own streams are read as before.
     private val pieces = DataSource.Factory {
         ChunkedDataSource(resolving.createDataSource()) { spec -> externalStreamKeyOf(spec.uri) != null }
     }
+
+    /** The streaming path playback reads through: managed file when kept, else network. No disk cache. */
+    val streams: DataSource.Factory = pieces
 
     val cached: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(AudioCache.get(context))
@@ -71,33 +84,93 @@ internal class SongSources(context: Context) {
         ),
     )
 
-    val routing: DataSource.Factory = SchemeRoutingDataSource.Factory(streams = cached, local = direct)
+    val routing: DataSource.Factory = SchemeRoutingDataSource.Factory(streams = streams, local = direct)
 }
 
-/** Swaps an `omnity://track/<id>` spec for the stream URL it stands for, with the headers that URL needs. */
+/**
+ * Sends a `file://` spec (a managed-cache hit, resolved in [resolveTrack]) to the
+ * platform file source and every other scheme to the HTTP chain. The managed
+ * resolver runs on ExoPlayer's loader thread, so this stays a plain delegation.
+ */
+@OptIn(UnstableApi::class)
+internal class ManagedFileRoutingDataSource(
+    private val http: DataSource,
+    private val files: DataSource,
+) : DataSource {
+    private var active: DataSource? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        http.addTransferListener(transferListener)
+        files.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val target = if (dataSpec.uri.scheme == "file") files else http
+        active = target
+        return target.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        active?.read(buffer, offset, length) ?: C.RESULT_END_OF_INPUT
+
+    override fun getUri(): Uri? = active?.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = active?.responseHeaders.orEmpty()
+
+    override fun close() {
+        active?.close()
+        active = null
+    }
+}
+
+/**
+ * Swaps an `omnity://track/<id>` spec for what it stands for, with the headers
+ * that source needs.
+ *
+ * Order (§7): Downloads were already chosen at queue build; here a kept managed
+ * file wins next — looked up on this loader thread, leased by compare-and-acquire
+ * inside the store lock, no network call and no coordinator permit — and only a
+ * miss resolves a stream. External (add-on/JioSaavn) and video items never take
+ * the managed path (D20), and a corruption rebuild carries `unmanaged=1`.
+ */
 @OptIn(UnstableApi::class)
 internal fun resolveTrack(dataSpec: DataSpec): DataSpec {
     val videoId = videoIdOf(dataSpec.uri) ?: return dataSpec
-    val url = try {
+    val resolved = try {
         runBlocking {
             val losslessKey = externalStreamKeyOf(dataSpec.uri)
-            when {
+            val managedEligible = losslessKey == null && !isVideoOnlyUri(dataSpec.uri) &&
+                !isVideoUri(dataSpec.uri) && !isUnmanagedUri(dataSpec.uri)
+            if (managedEligible && com.darkian.omnity.data.managed.ManagedMusic.available) {
+                // The 200 ms timeout wraps the read only (§7): lookupAndAcquire reads
+                // and leases inside one lock hold, with no await in between.
+                val hit = kotlinx.coroutines.withTimeoutOrNull(200L) {
+                    com.darkian.omnity.data.managed.ManagedMusic.lookupAndAcquire(videoId)
+                }
+                if (hit != null) {
+                    com.darkian.omnity.data.managed.ManagedMusic.markManagedPlaying(videoId)
+                    return@runBlocking android.net.Uri.fromFile(
+                        com.darkian.omnity.data.managed.ManagedMusic.fileForEntry(hit),
+                    ) to emptyMap<String, String>()
+                }
+            }
+            val url = when {
                 losslessKey != null -> ExternalStreams.resolve(videoId, losslessKey)
                 isVideoOnlyUri(dataSpec.uri) -> StreamResolver.resolveVideo(videoId, videoHeightOf(dataSpec.uri))
                     ?: throw IllegalStateException("No video stream for $videoId")
                 isUpgradedUri(dataSpec.uri) -> StreamResolver.resolveUpgrade(videoId)
                 else -> StreamResolver.resolve(videoId)
             }
+            // googlevideo expects the media request to look like the client that
+            // minted the URL; these are also the headers StreamResolver probed with.
+            url.toUri() to if (losslessKey != null) emptyMap() else StreamResolver.mediaHeadersFor(url)
         }
     } catch (e: IOException) {
         throw e
     } catch (e: Exception) {
         throw IOException(e.message ?: com.darkian.omnity.i18n.Tr.f("Couldn't resolve a stream for {0}", videoId), e)
     }
-    // googlevideo expects the media request to look like the client that
-    // minted the URL; these are also the headers StreamResolver probed with.
-    return dataSpec.withUri(url.toUri())
-        .withAdditionalHeaders(if (externalStreamKeyOf(dataSpec.uri) != null) emptyMap() else StreamResolver.mediaHeadersFor(url))
+    return dataSpec.withUri(resolved.first).withAdditionalHeaders(resolved.second)
 }
 
 /**

@@ -594,6 +594,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         publish { it.copy(state = DownloadState.DOWNLOADING, error = null) }
         var addon: com.darkian.omnity.data.addons.AddonStream? = null
         var fromSaavn = false
+        var promotionDone = false
         return try {
             val maxKbps = rules?.maxKbps ?: AppSettings.library.value.downloadQuality.maxKbps
             val exporting = rules == null && !entry.smartDownload && AppSettings.library.value.exportDownloads && DownloadExport.supported
@@ -602,6 +603,40 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // bandwidth, and YouTube isn't asked for dozens of streams together.
             val target = songsAtOnce.withPermit {
                 checkSmartPolicy(force = true)
+                // Managed-store promotion (§10): a song already kept whole needs no fetch
+                // at all — Downloads copies the managed file instead. This is the one seam;
+                // everything after (validate, rename, DONE publish, lyrics) is unchanged, and
+                // a song with no managed entry never reaches it. A lossless re-download
+                // (upgrading) skips it: the managed copy is the lossy stream it replaces.
+                // A managed fetch still in flight for this song is cancelled (§10 step 7).
+                if (!upgrading && com.darkian.omnity.data.managed.ManagedMusic.available) {
+                    com.darkian.omnity.data.managed.ManagedMusic.cancelAcquisition(id)
+                    val promoted = com.darkian.omnity.data.managed.ManagedMusic.beginPromotion(id, myWork)
+                    if (promoted != null) {
+                        val targetFile = File(dir, "$id.${promoted.extension}")
+                        try {
+                            fetchManaged(promoted.file, File(dir, "$id.part"), targetFile, entry.song.title) { p ->
+                                publish { it.copy(progress = p) }
+                            }
+                            promotionDone = true
+                            return@withPermit targetFile
+                        } catch (e: CancellationException) {
+                            com.darkian.omnity.data.managed.ManagedMusic.failPromotion(id, corrupt = false)
+                            throw e
+                        } catch (e: SmartDownloadDeferred) {
+                            com.darkian.omnity.data.managed.ManagedMusic.failPromotion(id, corrupt = false)
+                            throw e
+                        } catch (e: Exception) {
+                            // The cached copy returns to READY, intact and playable; a read
+                            // error on it quarantines the file (§10 step 5). Either way this
+                            // download falls through to the network exactly once.
+                            val readFailed = !promoted.file.isFile || promoted.file.length() != promoted.sizeBytes
+                            com.darkian.omnity.data.managed.ManagedMusic.failPromotion(id, corrupt = readFailed)
+                            Log.w(TAG, "Managed copy for $id couldn't be saved (${e.javaClass.simpleName}: ${e.message}); downloading it instead")
+                            publish { it.copy(progress = 0f) }
+                        }
+                    }
+                }
                 // Lossless: every add-on that allows downloads and has this recording verified,
                 // best file first; one that won't hand its file over is passed over for the
                 // next, and with none that works the song comes from the normal stream.
@@ -686,6 +721,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     codec = addon?.codec,
                 )
             }
+            // Promotion (§10 step 4): the download is verified complete above, so the
+            // managed copy is released for deletion. A failed promotion earlier in this
+            // job already returned the entry to READY and fell back to the network.
+            if (promotionDone) com.darkian.omnity.data.managed.ManagedMusic.completePromotion(id)
             if (upgrading) com.darkian.omnity.data.Pills.done(com.darkian.omnity.i18n.Tr.f("{0} is now downloaded in lossless", entry.song.title), applicationContext)
             // A copy in the Music folder for other apps, when asked for and the format allows.
             if (exporting && DownloadExport.compatible(target)) {
@@ -758,6 +797,36 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         permitted()
         DownloadAudio.validate(part, addon)
+        if (!part.renameTo(target)) throw IOException("Couldn't save the file")
+    }
+
+    /**
+     * The promotion byte source (§10, shape B): stream-copy the managed file into
+     * this job's temp location, then the normal validate + atomic rename. Reading
+     * while playing is safe — both are readers.
+     */
+    private suspend fun fetchManaged(source: File, part: File, target: File, title: String, onProgress: (Float) -> Unit) {
+        checkSmartPolicy()
+        part.delete()
+        val size = source.length()
+        source.inputStream().use { input ->
+            part.outputStream().use { out ->
+                val buffer = ByteArray(256 * 1024)
+                var total = 0L
+                while (true) {
+                    kotlinx.coroutines.yield()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    total += n
+                    checkSmartPolicy()
+                    onProgress(if (size > 0) total.toFloat() / size else 0f)
+                    runCatching { setForegroundAsync(foregroundInfo(title, if (size > 0) total.toFloat() / size else 0f)) }
+                }
+            }
+        }
+        checkSmartPolicy()
+        DownloadAudio.validate(part, null)
         if (!part.renameTo(target)) throw IOException("Couldn't save the file")
     }
 

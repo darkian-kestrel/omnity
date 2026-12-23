@@ -41,6 +41,15 @@ internal class StartupSelection(
      */
     private val losslessNow: () -> Boolean = { true },
     private val cached: (String) -> ExternalStreams.Rendition? = ExternalStreams::cached,
+    /**
+     * Whether the song is kept whole in the managed store: a managed hit plays
+     * from its file, so no external source is picked at startup and no network
+     * resolve is spent looking for one (§7 lookup order).
+     */
+    private val managedReady: suspend (String) -> Boolean = { id ->
+        com.darkian.omnity.data.managed.ManagedMusic.available &&
+            com.darkian.omnity.data.managed.ManagedMusic.readyEntry(id) != null
+    },
 ) {
     private val mutex = Mutex()
     @Volatile var selected: Uri? = null
@@ -52,11 +61,18 @@ internal class StartupSelection(
             // but only the song playing now or one readied ahead for it: any other opened early waits until it plays.
             // A stream picked by hand in Search starts the song whatever the quality setting.
             val now = losslessNow()
-            val ready = picked(song.videoId)?.takeIf { it.mimeType == null && (now || !it.lossless) }
+            val managed = try {
+                managedReady(song.videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            val ready = if (managed) null else picked(song.videoId)?.takeIf { it.mimeType == null && (now || !it.lossless) }
                 ?: if (now && (maximum() || losslessWanted())) cached(song.videoId)?.takeIf { it.mimeType == null && it.lossless } else null
             // The song starts on YouTube only if JioSaavn has no match or is slower than the budget; the lookup itself
             // carries on (see ExternalStreams.findJioSaavn) and the upgrade switches to it when it answers.
-            val rendition = ready ?: if (maximum() || saavnWanted()) try {
+            val rendition = ready ?: if (!managed && (maximum() || saavnWanted())) try {
                 val lookup = ExternalStreams.background.async { findJioSaavn(song, song.durationMillis()) }
                 withTimeoutOrNull(lookupBudgetMs) { lookup.await() }
             } catch (e: CancellationException) {
