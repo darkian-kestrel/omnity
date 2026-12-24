@@ -118,7 +118,7 @@ class SqliteEntryStore(private val dbFile: File) : EntryStore {
             state = runCatching { ManagedState.valueOf(string("state").orEmpty()) }
                 .getOrDefault(ManagedState.PENDING_DELETE),
             deleteReason = string("deleteReason")?.let { runCatching { DeleteReason.valueOf(it) }.getOrNull() },
-            pendingSince = if (isNull(getColumnIndex("pendingSince"))) null else long("pendingSince"),
+            pendingSince = getColumnIndex("pendingSince").takeIf { it >= 0 && !isNull(it) }?.let { long("pendingSince") },
             deleteAttempts = int("deleteAttempts"),
             nextDeleteRetryAt = long("nextDeleteRetryAt"),
         )
