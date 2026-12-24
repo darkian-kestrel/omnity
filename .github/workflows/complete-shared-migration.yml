@@ -135,6 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           git diff --check
+          # Include newly-created, still-untracked source files in the recovery patch.
+          git add -N -- .
           git status --short
           git diff --binary > "$RUNNER_TEMP/shared-migration.patch"
           git diff --stat > "$RUNNER_TEMP/shared-migration-diffstat.txt"
