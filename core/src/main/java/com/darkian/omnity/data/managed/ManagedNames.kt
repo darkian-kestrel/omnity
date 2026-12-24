@@ -50,7 +50,7 @@ object ManagedNames {
             header[2] == 'g'.code.toByte() && header[3] == 'S'.code.toByte() ->
             Container("ogg", "ogg", "audio/ogg") // Ogg (Opus/Vorbis)
         header.size >= 4 && header[0] == 'f'.code.toByte() && header[1] == 'L'.code.toByte() &&
-            header[2] == 'A'.code.toByte() && header[3] == 'C'.code.toByte() ->
+            header[2] == 'a'.code.toByte() && header[3] == 'C'.code.toByte() -> // "fLaC"
             Container("flac", "flac", "audio/flac")
         header.size >= 3 && header[0] == 'I'.code.toByte() && header[1] == 'D'.code.toByte() &&
             header[2] == '3'.code.toByte() ->

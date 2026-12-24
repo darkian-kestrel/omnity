@@ -109,7 +109,7 @@ class ManagedSettingsNamesTest {
     @Test fun `capacity is the one existing setting`() {
         // D9: max entry derives from songCacheMb-derived capacity, one source of truth.
         val cfg = ManagedConfig(capacityBytes = 256L * 1024 * 1024, retentionMs = 0)
-        assertEquals(25L * 1024 * 1024, cfg.maxEntryBytes()) // 10% of 256 MB
+        assertEquals(256L * 1024 * 1024 / 10, cfg.maxEntryBytes()) // 10% of 256 MB
         val huge = ManagedConfig(capacityBytes = 8L * 1024 * 1024 * 1024, retentionMs = 0)
         assertEquals(100L * 1024 * 1024, huge.maxEntryBytes()) // capped at 100 MB
     }

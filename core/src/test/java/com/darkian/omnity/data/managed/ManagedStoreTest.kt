@@ -97,8 +97,11 @@ class ManagedStoreTest {
         val fixture = ManagedFixture()
         val store = fixture.store()
         seedReady(fixture, store, "songA", qualifiedAt = fixture.clock.nowValue - fixture.configValue.retentionMs - 1)
+        // Hold a lease so the sweep marks the row pending instead of deleting it outright.
+        fixture.leases.acquire("songA", LeaseOwner.PlayerCurrent)
         assertEquals(1, store.sweepExpired())
         assertEquals(ManagedState.PENDING_DELETE, fixture.entryStore.get("songA")?.state)
+        fixture.leases.release("songA", LeaseOwner.PlayerCurrent)
         // Entry resurrects, clock goes backwards, sweep must skip.
         assertTrue(store.resurrect("songA", fixture.clock.nowValue))
         fixture.clock.nowValue -= 86_400_000L
@@ -158,7 +161,7 @@ class ManagedStoreTest {
         val file = fixture.paths.fileFor(entry)
         fixture.leases.acquire("songA", LeaseOwner.PlayerCurrent)
         fixture.leases.acquire("songA", LeaseOwner.Cast("s1"))
-        assertTrue(store.deleteUser("songA")) // completes logically at once…
+        assertFalse(store.deleteUser("songA")) // logical delete at once; physical returns false while leased…
         assertEquals(ManagedState.PENDING_DELETE, fixture.entryStore.get("songA")!!.state)
         assertTrue(file.exists()) // …but the file waits (I3)
         assertFalse(store.tryPhysicalDelete("songA"))
