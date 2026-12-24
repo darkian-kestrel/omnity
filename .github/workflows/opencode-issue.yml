@@ -18,7 +18,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tdlib:
+    uses: ./.github/workflows/tdlib.yml
+
   implement-verify-release:
+    needs: tdlib
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -27,6 +31,12 @@ jobs:
         with:
           ref: ${{ inputs.target_branch }}
           persist-credentials: false
+
+      - name: Download cached TDLib Android libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: tdlib-android
+          path: third_party/tdlib/out
 
       - name: Set up Java
         uses: actions/setup-java@v4
