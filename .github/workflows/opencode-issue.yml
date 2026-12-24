@@ -68,12 +68,11 @@ jobs:
           cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
           You are implementing Darkian Studio / Omnity issue #3:
           "Add Settings-managed Dynamic Island with Default and Smbraille styles (v1.11.0)"
-          Source issue: https://github.com/darkian-studio/Omnity/issues/3
-
-          The issue body is reproduced below so this task remains executable when this workflow is copied to the public nightly repository. Treat this specification as authoritative.
-
+          
           OBJECTIVE
           Add an optional, user-manageable Dynamic Island feature to Omnity, using https://github.com/ajitpal/dynamic-island as the implementation foundation/reference. It must not replace or compete with Omnity's existing media experience.
+
+          0. Finish migration to :shared
 
           1. INTEGRATE DYNAMIC ISLAND
           - First inspect the current Omnity repository, its architecture, dependencies, Android requirements, and the upstream ajitpal/dynamic-island repository and licence.
