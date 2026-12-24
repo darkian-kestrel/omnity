@@ -142,7 +142,7 @@ jobs:
             echo "::error::Expected app version $EXPECTED_VERSION, found '$version'. The agent must update app/build.gradle.kts."
             exit 1
           fi
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then
             echo "::error::OpenCode produced no changes."
             exit 1
           fi
@@ -169,6 +169,11 @@ jobs:
           TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
           set -euo pipefail
+          TAG="v1.11.0"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists. Refusing to overwrite an existing release tag."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -185,10 +190,6 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v1.11.0"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "::error::Tag $TAG already exists. Refusing to overwrite an existing release tag."
-            exit 1
-          fi
           git tag -a "$TAG" "$COMMIT_SHA" -m "Omnity $TAG"
           gh auth setup-git
           git push origin "$TAG"
@@ -200,4 +201,17 @@ jobs:
 
           gh workflow run release.yml --ref "$TAG"
           echo "Dispatched the existing signed-release workflow for $TAG."
-          echo "Monitor it at: https://github.com/$GITHUB_REPOSITORY/actions/workflows/release.yml"
+
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id="$(gh run list --workflow release.yml --limit 20 --json databaseId,event,headSha --jq ".[] | select(.event == \"workflow_dispatch\" and .headSha == \"$COMMIT_SHA\") | .databaseId" | head -n 1)"
+            if [ -n "$run_id" ]; then
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::Release workflow was dispatched but its run could not be located. Check https://github.com/$GITHUB_REPOSITORY/actions/workflows/release.yml"
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status
