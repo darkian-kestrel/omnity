@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** The bottom padding the navigation bar takes: none on a computer. */
 @Composable
-fun navigationBarsBottomPadding(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+fun navigationBarsBottomPadding(): Dp = 0.dp
 
 /** [WindowInsets.safeDrawing] limited to [sides]: empty on a computer. */
 @Composable
-fun safeDrawingOnly(sides: WindowInsetsSides): WindowInsets = WindowInsets.safeDrawing.only(sides)
+fun safeDrawingOnly(sides: WindowInsetsSides): WindowInsets = WindowInsets()

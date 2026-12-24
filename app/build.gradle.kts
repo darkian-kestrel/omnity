@@ -112,9 +112,7 @@ kotlin {
 
 dependencies {
     // ---- Compose (Material 3) ----
-    // The Compose generation :shared is compiled against (CMP 1.12.2's AndroidX
-    // counterpart, 1.12.1; Material3 stays 1.4.0). Keep them together.
-    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")

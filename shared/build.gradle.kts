@@ -72,16 +72,20 @@ kotlin {
         }
         jvmMain.dependencies {
             compileOnly(project(":platform-api"))
-            // Plugin-managed Compose (CMP 1.12.2). This jar runs on the phone too, so
-            // the Android apps' Compose BOM is the matching AndroidX generation
-            // (2026.09.00: Compose 1.12.1, Material3 1.4.0 — see app/build.gradle.kts):
-            // code compiled against a newer Compose than the phone runs calls classes
-            // it does not have. Do not pin these down separately; they move together.
-            compileOnly(compose.ui)
-            compileOnly(compose.foundation)
-            compileOnly(compose.material3)
-            compileOnly(compose.animation)
-            compileOnly(compose.materialIconsExtended)
+            // Against AndroidX's jvmstubs of the apps' Compose generation (BOM
+            // 2026.03.01: Compose 1.10.6, Material3 1.4.0), not CMP 1.12.2: this jar
+            // runs on the phone, whose older AndroidX runtime does not have classes
+            // the newer CMP libraries call (NoClassDefFoundError in the dock and
+            // player buttons). The desktop's newer CMP runtime keeps these older
+            // APIs. The stubs carry the public API only; the real classes come from
+            // each app at run time, as with :platform-api above.
+            compileOnly("androidx.compose.ui:ui-jvmstubs:1.10.6")
+            compileOnly("androidx.compose.foundation:foundation-jvmstubs:1.10.6")
+            compileOnly("androidx.compose.foundation:foundation-layout-jvmstubs:1.10.6")
+            compileOnly("androidx.compose.animation:animation-jvmstubs:1.10.6")
+            compileOnly("androidx.compose.animation:animation-core-jvmstubs:1.10.6")
+            compileOnly("androidx.compose.material3:material3-jvmstubs:1.4.0")
+            compileOnly("org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3")
             compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             compileOnly("io.ktor:ktor-client-core:3.5.2")
             compileOnly("io.ktor:ktor-client-okhttp:3.5.2")
