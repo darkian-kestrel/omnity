@@ -3,11 +3,6 @@ name: OpenCode — consume Omnity issue
 on:
   workflow_dispatch:
     inputs:
-      issue_number:
-        description: "Darkian Studio issue number to implement (the task specification is embedded for portability)"
-        required: true
-        default: "3"
-        type: string
       target_branch:
         description: "Nightly branch to update"
         required: true
@@ -68,7 +63,6 @@ jobs:
       - name: Run OpenCode against the ticket
         env:
           MODEL: opencode/muse-ember-1.1-free
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
           cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
