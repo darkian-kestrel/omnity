@@ -18,11 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tdlib:
-    uses: ./.github/workflows/tdlib.yml
-
   implement-verify-release:
-    needs: tdlib
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -31,12 +27,6 @@ jobs:
         with:
           ref: ${{ inputs.target_branch }}
           persist-credentials: false
-
-      - name: Download TDLib
-        uses: actions/download-artifact@v4
-        with:
-          name: tdlib-android
-          path: third_party/tdlib/out
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -176,7 +166,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- . ':!third_party/tdlib/out/**'
+          git add -A
           git commit -m "feat: add Dynamic Island with Smbraille style"
           gh auth setup-git
           git push origin "HEAD:$TARGET_BRANCH"
