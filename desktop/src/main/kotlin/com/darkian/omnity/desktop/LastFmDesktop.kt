@@ -144,9 +144,10 @@ object LastFmDesktop {
     fun adopt(shared: PairingExtras.LastFm): Boolean {
         val apiKey = shared.apiKey ?: BuildConfig.LASTFM_API_KEY.takeIf { buildHasKeys } ?: return false
         val own = _state.value
+        val handedSecret = shared.secret
         val secret = when {
             buildHasKeys && apiKey == BuildConfig.LASTFM_API_KEY -> BuildConfig.LASTFM_API_SECRET
-            shared.secret != null -> shared.secret
+            handedSecret != null -> handedSecret
             apiKey == own.ownKey && own.ownSecret.isNotBlank() -> own.ownSecret
             else -> return false
         }

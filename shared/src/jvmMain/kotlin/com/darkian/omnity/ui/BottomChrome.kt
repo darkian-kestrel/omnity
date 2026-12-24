@@ -41,6 +41,7 @@ import com.darkian.omnity.ui.components.LocalBackdrop
 import com.darkian.omnity.ui.components.lensSource
 import com.darkian.omnity.ui.components.raisedLens
 import com.darkian.omnity.ui.components.liquidGlassOn
+import com.darkian.omnity.ui.components.navigationBarsBottomPadding
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -251,7 +252,7 @@ fun BottomChrome(
         if (reduceMotion) androidx.compose.animation.core.snap() else tween(420, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
         label = "dockAway",
     )
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navBottom = navigationBarsBottomPadding()
     val c = ChromeContent(
         tabs,
         selected,

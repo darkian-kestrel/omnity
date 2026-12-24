@@ -48,6 +48,7 @@ import com.darkian.omnity.data.settings.DockLens
 import com.darkian.omnity.ui.components.Haptics
 import com.darkian.omnity.ui.components.glass
 import com.darkian.omnity.ui.components.rememberHaptics
+import com.darkian.omnity.ui.components.safeDrawingOnly
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Pause
@@ -98,7 +99,7 @@ fun NavRail(
     BoxWithConstraints(
         modifier
             .fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            .windowInsetsPadding(safeDrawingOnly(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
             .padding(horizontal = SIDE_MARGIN, vertical = 8.dp)
             .width(RAIL_WIDTH),
         contentAlignment = Alignment.Center,
@@ -171,7 +172,7 @@ fun PlayerPaneFrame(modifier: Modifier = Modifier, content: @Composable () -> Un
     Box(
         modifier
             .fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+            .windowInsetsPadding(safeDrawingOnly(WindowInsetsSides.Vertical + WindowInsetsSides.End))
             .padding(vertical = 8.dp, horizontal = SIDE_MARGIN)
             .width(PANE_WIDTH)
             .shadow(18.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
@@ -202,7 +203,7 @@ fun PlayerPaneFrame(modifier: Modifier = Modifier, content: @Composable () -> Un
     Box(
         modifier
             .fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+            .windowInsetsPadding(safeDrawingOnly(WindowInsetsSides.Vertical + WindowInsetsSides.End))
             .padding(horizontal = SIDE_MARGIN, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

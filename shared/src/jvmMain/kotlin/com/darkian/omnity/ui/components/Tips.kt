@@ -239,9 +239,8 @@ private fun TipBubbleAt(target: TipTarget, at: Rect, onClose: () -> Unit) {
     val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
     val maxWidth = with(androidx.compose.ui.platform.LocalDensity.current) { 340.dp.roundToPx() }
-    val bottomRoom = with(androidx.compose.ui.platform.LocalDensity.current) {
-        WindowInsets.navigationBars.getBottom(this).toFloat()
-    }
+    val navBarBottom = navigationBarsBottomPadding()
+    val bottomRoom = with(androidx.compose.ui.platform.LocalDensity.current) { navBarBottom.toPx() }
     var below by remember { mutableStateOf(true) }
     var arrowX by remember { mutableStateOf(0f) }
     Layout(
