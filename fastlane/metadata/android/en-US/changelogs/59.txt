@@ -1,0 +1,4 @@
+• Songs you listen to are now kept offline automatically and survive Clear cache — manage them in Settings → Cache management.
+• Kept songs expire after 7 days by default and are removed least-recently-listened first when the cache fills.
+• Downloading a kept song is instant: its cached copy becomes the download, no second fetch.
+• Tap the player cover to switch to the music video where one is available.
