@@ -127,7 +127,8 @@ sourceSets {
         }
         java {
             srcDir("src/shim/java")
-            include("android/**", "org/schabi/newpipe/extractor/utils/JavaScript.java")
+            // androidx/**: the *_commonStubsKt stand-ins :shared's jvmstubs-compiled code calls.
+            include("android/**", "androidx/**", "org/schabi/newpipe/extractor/utils/JavaScript.java")
         }
         // The sound output library built for this system (nativeAudio, below), where JNA looks for it.
         resources.srcDir(nativeAudio)

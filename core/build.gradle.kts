@@ -120,6 +120,12 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 dependencies {
     // The models, lyrics parsing and room crypto every app shares (see shared/build.gradle.kts).
     api(project(":shared"))
+    // For the *_commonStubsKt stand-ins in src/main/java/androidx/compose: :shared is compiled
+    // against the AndroidX jvmstubs jars, whose stub facades exist in no runtime, so the Android
+    // apps get the real factories from here (the desktop forwards to its own in its shim).
+    // Pinned to the apps' BOM 2026.03.01 generation, as :shared's stubs are.
+    implementation("androidx.compose.ui:ui-graphics:1.10.6")
+    implementation("androidx.compose.ui:ui-util:1.10.6")
     // Format-aware local metadata updates (LGPL-2.1, Android-compatible Jaudiotagger fork).
     implementation("com.github.Adonai:jaudiotagger:2.3.15")
     // The apps use these types directly too, so they're passed on.
