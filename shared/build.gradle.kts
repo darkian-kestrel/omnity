@@ -72,19 +72,16 @@ kotlin {
         }
         jvmMain.dependencies {
             compileOnly(project(":platform-api"))
-            // Pinned to the Compose generation the Android apps run (AndroidX Compose
-            // 1.10.6 / Material3 1.4.0 from the BOM in app/build.gradle.kts), not the
-            // desktop's newer CMP 1.12.2: this jar runs on both, and code compiled
-            // against 1.12.2 calls classes the older AndroidX runtime does not have
-            // (NoClassDefFoundError in the dock and player buttons on the phone).
-            // The desktop's newer runtime keeps these older APIs. CMP's 1.10.3
-            // libraries are that generation; Material3 and the icons keep their own
-            // version lines.
-            compileOnly("org.jetbrains.compose.ui:ui:1.10.3")
-            compileOnly("org.jetbrains.compose.foundation:foundation:1.10.3")
-            compileOnly("org.jetbrains.compose.animation:animation:1.10.3")
-            compileOnly("org.jetbrains.compose.material3:material3:1.4.3")
-            compileOnly("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+            // Plugin-managed Compose (CMP 1.12.2). This jar runs on the phone too, so
+            // the Android apps' Compose BOM is the matching AndroidX generation
+            // (2026.09.00: Compose 1.12.1, Material3 1.4.0 — see app/build.gradle.kts):
+            // code compiled against a newer Compose than the phone runs calls classes
+            // it does not have. Do not pin these down separately; they move together.
+            compileOnly(compose.ui)
+            compileOnly(compose.foundation)
+            compileOnly(compose.material3)
+            compileOnly(compose.animation)
+            compileOnly(compose.materialIconsExtended)
             compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             compileOnly("io.ktor:ktor-client-core:3.5.2")
             compileOnly("io.ktor:ktor-client-okhttp:3.5.2")
