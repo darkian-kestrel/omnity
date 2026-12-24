@@ -74,7 +74,7 @@ private fun <T> shapeSpring() = spring<T>(dampingRatio = 0.55f, stiffness = 420f
 private fun <T> widthSpring() = spring<T>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
 
 @Composable
-internal fun ExpressiveTransport(
+fun ExpressiveTransport(
     isPlaying: Boolean,
     isBuffering: Boolean,
     aheadEnabled: Boolean,

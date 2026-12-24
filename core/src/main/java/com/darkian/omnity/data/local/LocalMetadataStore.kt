@@ -42,6 +42,8 @@ internal object LocalMetadataStore {
     private var loaded = false
 
     @Synchronized fun init(context: Context) {
+        // The shared lyrics lookup reads a local file's kept lyrics through here.
+        com.darkian.omnity.data.lyrics.LyricsRepository.localLyrics = { id, ms -> lyrics(id, ms) }
         if (loaded) return
         file = File(context.applicationContext.filesDir, "local-metadata.json")
         file?.takeIf(File::exists)?.let { source ->

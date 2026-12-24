@@ -25,6 +25,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * A phone and this computer in one Listen together room. The desktop hosts with its own player
@@ -108,8 +110,8 @@ class TogetherTest {
         Player.cue((0 until 4).map(::song), 1)
         delay(300)
         val phone = PhonePlayer()
-        val hostState = MutableStateFlow<Together.Room?>(Together.Room(code, true, "Asha"))
-        val guestState = MutableStateFlow<Together.Room?>(Together.Room(code, false, "Ravi"))
+        val hostState = MutableStateFlow<Room?>(Room(code, true, "Asha"))
+        val guestState = MutableStateFlow<Room?>(Room(code, false, "Ravi"))
         lateinit var host: RoomSession
         lateinit var guest: RoomSession
         onThread {
@@ -119,10 +121,10 @@ class TogetherTest {
 
         // The phone knocks; the desktop lets it in.
         waitFor("the desktop sees Ravi knock") { hostState.value!!.requests.any { it.name == "Ravi" } }
-        waitFor("the phone told to wait") { guestState.value!!.phase == Together.Phase.Waiting }
+        waitFor("the phone told to wait") { guestState.value!!.phase == Phase.Waiting }
         val ravi: Member = hostState.value!!.requests.first()
         onThread { host.approve(ravi.id) }
-        waitFor("the phone is in") { guestState.value!!.phase == Together.Phase.Live }
+        waitFor("the phone is in") { guestState.value!!.phase == Phase.Live }
         assertEquals("Asha", guestState.value!!.hostName)
 
         // The phone plays the desktop's song, with the desktop's queue after it.
@@ -146,7 +148,7 @@ class TogetherTest {
 
         // Put out, the phone's room ends.
         onThread { host.remove(ravi.id) }
-        waitFor("the phone is out") { guestState.value!!.phase == Together.Phase.Ended }
+        waitFor("the phone is out") { guestState.value!!.phase == Phase.Ended }
         waitFor("the desktop is alone again") { hostState.value!!.members.size == 1 }
         onThread { host.stop(saying = true) }
     }

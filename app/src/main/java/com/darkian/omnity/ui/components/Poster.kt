@@ -105,7 +105,5 @@ internal fun PosterRound(icon: ImageVector, label: String, enabled: Boolean = tr
     ) { Icon(icon, label, Modifier.size(22.dp), tint = pageButtonInk()) }
 }
 
-internal val POSTER_ROUND = 52.dp
-
-/** A dark smoke, under the web player's barely blurred dock glass so white names read on it. */
-internal val POSTER_SMOKE = Color(0xFF2A2D32)
+// POSTER_ROUND and POSTER_SMOKE live in :shared (ui/components/PosterConstants.kt):
+// the shared dock reads the smoke, and the pages here the round button's size.

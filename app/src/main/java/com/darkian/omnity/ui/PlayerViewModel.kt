@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.darkian.omnity.data.model.artworkAt
+import com.darkian.omnity.data.together.Control
 
 /** How long lyrics wait for a music video's SponsorBlock stretches before going on without them, until they come. */
 private const val GAPS_WAIT_MS = 3_000L
@@ -387,13 +388,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun addToQueue(song: Song) { if (!toRoom(song) && !remotePick { Connect.addToQueueOnRemote(listOf(song)) }) player.addToQueue(song) }
     // While another of the person's devices plays, these act on it (see Connect);
     // in someone else's room they go to the host instead (see Together.intercept).
-    fun togglePlayPause() { if (!Connect.togglePlayPause() && !Together.intercept(Together.Control.PlayPause)) player.togglePlayPause() }
+    fun togglePlayPause() { if (!Connect.togglePlayPause() && !Together.intercept(Control.PlayPause)) player.togglePlayPause() }
 
     /** Switches the playing song between its audio stream and its music video. */
     fun setVideoMode(on: Boolean) { player.setVideoMode(on) }
     fun dismiss() = player.dismiss()
-    fun skipNext() { if (!Connect.skipNext() && !Together.intercept(Together.Control.Next)) player.skipNext() }
-    fun skipPrevious() { if (!Connect.skipPrevious() && !Together.intercept(Together.Control.Previous)) player.skipPrevious() }
+    fun skipNext() { if (!Connect.skipNext() && !Together.intercept(Control.Next)) player.skipNext() }
+    fun skipPrevious() { if (!Connect.skipPrevious() && !Together.intercept(Control.Previous)) player.skipPrevious() }
     fun toggleShuffle() { if (!Connect.toggleShuffle()) player.toggleShuffle() }
     /** Off, shuffle, then smart shuffle for a queue from a list; returns the new mode. */
     fun cycleShuffle(): com.darkian.omnity.playback.ShuffleMode {
@@ -437,7 +438,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** A song on its own; the service follows it with radio. */
     fun startRadio(song: Song) { if (!toRoom(song) && !remotePick { Connect.playOnRemote(listOf(song), 0) }) player.play(song, com.darkian.omnity.i18n.Tr.f("{0} radio", song.title)) }
-    fun seekTo(positionMs: Long) { if (!Connect.seekTo(positionMs) && !Together.intercept(Together.Control.Seek(positionMs))) player.seekTo(positionMs) }
+    fun seekTo(positionMs: Long) { if (!Connect.seekTo(positionMs) && !Together.intercept(Control.Seek(positionMs))) player.seekTo(positionMs) }
     fun positionMs(): Long = remote.value?.let { far ->
         // Counted on from its last report, never past the song's end while the next report is on its way.
         val at = far.positionAt(System.currentTimeMillis())

@@ -6,21 +6,24 @@ How the desktop app (`:desktop`) is put together and how it shares code with the
 
 | Module | Plugin | What it holds |
 |---|---|---|
-| `:shared` | Kotlin Multiplatform, `jvm` target | Code every app runs unchanged: song and album models (`data/model`), lyrics parsing (`Lyrics.kt`, `SongParts.kt`), album matching (`AlbumMatch.kt`), and the Listen Together room crypto (`RoomCode.kt`, `Schnorr.kt`). No Android, no UI. |
-| `:core` | Android library | Everything the Android apps share: YouTube Music, the other services, settings, downloads, the player service. Depends on `:shared` with `api`, so the apps see its types. |
+| `:shared` | Kotlin Multiplatform, `jvm` target | Code every app runs unchanged, as a built module: song and album models, lyrics parsing and every lyrics source, album matching, the YouTube Music client and parser, settings, history, Subsonic, the add-on protocol, the Listen Together and Connect protocols, translations (`i18n/Tr`), and the interface pieces the phone and desktop draw the same (the dock and side rail, page motion, the player's buttons and icons, tips, `Text`/`Icon`). Its Compose, Ktor/OkHttp and other runtime libraries are `compileOnly`: each app supplies its own at run time. |
+| `:platform-api` | Kotlin/JVM | Compile-time declarations of the platform pieces `:shared` reaches for: the few `android.*` classes it touches, core's `BuildConfig`, and the phone-only interface pieces (glass, haptics, the Material look's transport and echo clock) with the phone's signatures. `:shared` depends on it with `compileOnly`, so none of it ships: the phone apps supply the real classes, the desktop its stand-ins under `desktop/src/shim/`, with matching signatures. |
+| `:core` | Android library | What only the Android apps share: downloads, the local library, stream resolution, the player service, casting. Depends on `:shared` with `api`, so the apps see its types. |
 | `:app`, `:tv`, `:wear` | Android application | The phone, TV and watch apps, on top of `:core`. |
-| `:desktop` | Kotlin/JVM with Compose Multiplatform | The desktop app. Depends on `:shared` directly. |
+| `:desktop` | Kotlin/JVM with Compose Multiplatform | The desktop app. Depends on `:shared` directly, and compiles no other module's sources. |
 
-### Moving code into `:shared`
+### How the sharing works
 
-`:desktop` still compiles some of `:core`'s files from their source folder. The `sharedFromCore` and `sharedFromApp` lists in `desktop/build.gradle.kts` name them. Android classes they touch are covered by stand-ins under `desktop/src/shim/`.
+There is one copy of the shared code, in `:shared`, built once and consumed by `:core` (for the phone, TV and watch) and by `:desktop`. Nothing is compiled from another module's source folder.
 
-Each phase of the upgrade moves the files it works on out of those lists and into `:shared`, until the lists are empty. To move a file:
+What the shared code needs from the platform beyond the JDK is declared in `:platform-api` and depended on with `compileOnly`, so it is never packaged: the `android.*` classes it touches (`Context`, `SharedPreferences`, connectivity, audio device kinds, `Log`, `Base64`, `Build`, clocks), core's `BuildConfig` (fields read at run time, never folded from the stub), and the phone's interface pieces it calls (glass and its backdrop/lens, haptics, whether the Material look is on, its transport buttons, the echo clock, the cover flight's dismiss, whether the app is on screen, the downloaded-lyrics, local-music, podcast and stream-session hooks, and the library's artist-credit book). The phone implements those in `:app`/`:core`; the desktop stands them in under `desktop/src/shim/`, in files named for their phone counterparts so the call facades match. `BuildConfig.VERSION.SDK_INT`-style constants that differ between the stub and a phone are never constant-folded (the stubs set them in a static block).
 
-1. `git mv` it from `core/src/main/java/...` to `shared/src/jvmMain/kotlin/...`, keeping the package.
-2. Take it out of `sharedFromCore`.
-3. Make public anything other modules used that was `internal`. `internal` now means `:shared` only.
-4. Build `:core`, `:app`, `:tv`, `:wear` and `:desktop`. A property from another module can't be smart-cast, so a few `x != null && x.foo()` checks in `:core` become `x?.foo() == true` or a local `val`.
+Two pieces are shared by composition rather than by stub:
+
+- The room's types (`Room`, `Phase`, `ChatLine`, `VoiceClip`, `Control`, in `data/together/RoomTypes.kt`) are top-level in `:shared`; `Together` in `:core` and the desktop's stand-in hold the running room only.
+- A local file's enriched lyrics reach the shared lyrics lookup through `LyricsRepository.localLyrics`, which the phone sets at start-up to its metadata store; the desktop leaves it null.
+
+Compose is the same story: `:shared` compiles against Compose Multiplatform at `compileOnly` versions matched to the apps' Kotlin, and at run time the phone runs AndroidX Compose and the desktop Compose Multiplatform, whose composable ABI is the same. The shared dock's icons are Material icons on both, so they no longer need the phone's drawable resources.
 
 The files are in `jvmMain`, not `commonMain`, because they still use `java.util.Locale`, `java.security` and `javax.crypto`. They move to `commonMain` once those uses are replaced. That only matters if a non-JVM target (iOS, the web) starts using them.
 

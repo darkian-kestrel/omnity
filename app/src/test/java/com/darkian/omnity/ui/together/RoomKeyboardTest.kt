@@ -21,6 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * The keyboard slides in over many frames; the island rides up on it, and the
@@ -47,8 +49,8 @@ class RoomKeyboardTest {
 
     @Test fun keyboardMovesTheIslandWithoutComposingThePageAgain() {
         val keyboard = Keyboard()
-        val room = Together.Room(
-            code = RoomCode.parse("K7QX-M2PA-9DTE")!!, hosting = true, myName = "Asha", phase = Together.Phase.Live,
+        val room = Room(
+            code = RoomCode.parse("K7QX-M2PA-9DTE")!!, hosting = true, myName = "Asha", phase = Phase.Live,
             members = listOf(Member("a", "Asha", host = true), Member("b", "Ravi")), hostName = "Asha", myId = "a",
         )
         compose.setContent { MaterialTheme { RoomView(room, onBack = {}, keyboard = keyboard) } }

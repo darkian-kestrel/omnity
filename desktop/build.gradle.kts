@@ -8,13 +8,15 @@ plugins {
 }
 
 /*
- * Omnity for Windows, macOS and Linux. It compiles the parts of :core
- * that are plain Kotlin as they are: the YouTube Music client and parser,
- * the song models, the HTTP client, settings, lyrics and Subsonic.
- * The few Android classes those touch (Context, SharedPreferences, Log)
- * have desktop stand-ins in src/shim. Everything else, the player
- * included, is its own. Of the phone's lossless code it takes only the
- * add-on protocol; JioSaavn, the add-on catalog and FLAC playback are its own.
+ * Omnity for Windows, macOS and Linux. The code it runs unchanged with the
+ * phone (the YouTube Music client and parser, the song models, settings,
+ * lyrics, Subsonic, the room protocol, the dock and the player's buttons)
+ * comes from :shared as a built module, one copy for every app. The few
+ * Android classes that code touches (Context, SharedPreferences, Log) are
+ * declared for it in :platform-api (compileOnly) and stood in for here, in
+ * src/shim, with the desktop's own. Everything else, the player included,
+ * is its own. Of the phone's lossless code it takes only the add-on
+ * protocol; JioSaavn, the add-on catalog and FLAC playback are its own.
  */
 // core makes the NewPipe jar used below.
 evaluationDependsOn(":core")
@@ -22,106 +24,6 @@ evaluationDependsOn(":core")
 val appBuild = rootProject.file("app/build.gradle.kts").readText()
 val appVersionName = Regex("""versionName = "([^"]+)"""").find(appBuild)!!.groupValues[1]
 val appVersionCode = Regex("""versionCode = (\d+)""").find(appBuild)!!.groupValues[1]
-
-val coreSources = rootProject.file("core/src/main/java")
-val sharedFromCore = listOf(
-    "com/darkian/omnity/data/innertube/Innertube.kt",
-    "com/darkian/omnity/data/innertube/InnertubeParser.kt",
-    "com/darkian/omnity/data/innertube/PlayerClient.kt",
-    "com/darkian/omnity/data/innertube/SupportedLocales.kt",
-    "com/darkian/omnity/data/podcasts/PodcastParser.kt",
-    "com/darkian/omnity/data/podcasts/PodcastModels.kt",
-    "com/darkian/omnity/data/Http.kt",
-    "com/darkian/omnity/data/DebugLog.kt",
-    "com/darkian/omnity/data/AppLog.kt",
-    "com/darkian/omnity/data/TrackIds.kt",
-    "com/darkian/omnity/data/UnmeteredNetwork.kt",
-    "com/darkian/omnity/data/settings/AppSettings.kt",
-    // Output kinds, for the setting that keeps FLAC off a phone's speaker (never true on a desktop).
-    "com/darkian/omnity/playback/AudioOutputs.kt",
-    "com/darkian/omnity/data/history/ListeningHistoryTarget.kt",
-    // The phone's listening stats, daily mixes and speed dial, fed from the desktop's own plays.
-    "com/darkian/omnity/data/history/History.kt",
-    "com/darkian/omnity/data/history/Wrapped.kt",
-    "com/darkian/omnity/data/history/DailyMixes.kt",
-    "com/darkian/omnity/data/history/SpeedDial.kt",
-    "com/darkian/omnity/data/history/ListenedCollections.kt",
-    "com/darkian/omnity/data/library/Hidden.kt",
-    // The one reading of a song's and an act's name, which a play's key is built from.
-    "com/darkian/omnity/data/library/SongNames.kt",
-    "com/darkian/omnity/data/SavedFile.kt",
-    // Artist pages: Apple Music's header photo and the artist's signature.
-    "com/darkian/omnity/data/covers/AppleArtistArt.kt",
-    "com/darkian/omnity/data/covers/ArtistSignatures.kt",
-    // Lyrics from every source the phone asks, without the romanizer (Android's ICU).
-    "com/darkian/omnity/data/lyrics/LyricsRepository.kt",
-    "com/darkian/omnity/data/lyrics/AZLyrics.kt",
-    // Lyrics kept between launches, and the one-time tips (the dock's Search orb points one out).
-    "com/darkian/omnity/data/lyrics/LyricsDisk.kt",
-    "com/darkian/omnity/data/tips/Tips.kt",
-    "com/darkian/omnity/data/lyrics/PodcastTranscripts.kt",
-    "com/darkian/omnity/data/lyrics/LyricsTranslator.kt",
-    "com/darkian/omnity/data/lyrics/LyricsQuality.kt",
-    "com/darkian/omnity/data/lyrics/BetterLyrics.kt",
-    "com/darkian/omnity/data/lyrics/KuGou.kt",
-    "com/darkian/omnity/data/lyrics/LyricsPlus.kt",
-    "com/darkian/omnity/data/lyrics/LrcRed.kt",
-    "com/darkian/omnity/data/lyrics/Paxsenix.kt",
-    "com/darkian/omnity/data/metadata/Deezer.kt",
-    "com/darkian/omnity/data/metadata/AppleWebToken.kt",
-    "com/darkian/omnity/data/lyrics/NetEase.kt",
-    "com/darkian/omnity/data/lyrics/SimpMusic.kt",
-    "com/darkian/omnity/data/lyrics/YouTubeCaptions.kt",
-    "com/darkian/omnity/data/subsonic/Subsonic.kt",
-    // The add-on wire protocol, as the phone reads it.
-    "com/darkian/omnity/data/addons/AddonModels.kt",
-    // The owner's signed app configuration from the VPS, which carries the published add-ons.
-    "com/darkian/omnity/data/config/RemoteConfig.kt",
-    // Banners and featured playlists from the dashboard that the listener closed.
-    "com/darkian/omnity/data/config/HomeDismissals.kt",
-    // The YouTube Music account, signed in from the phone over the home Wi-Fi as the TV is.
-    "com/darkian/omnity/data/account/AccountStore.kt",
-    "com/darkian/omnity/data/SecretSealer.kt",
-    "com/darkian/omnity/data/account/SessionPairing.kt",
-    // Which of this computer's addresses the code shows, and reaching a phone on the home network.
-    "com/darkian/omnity/data/account/Lan.kt",
-    // Listen together: the room protocol as the phone and the web player speak it.
-    "com/darkian/omnity/data/together/Nostr.kt",
-    "com/darkian/omnity/data/together/Messages.kt",
-    "com/darkian/omnity/data/together/RoomSession.kt",
-    "com/darkian/omnity/data/together/VoiceFrames.kt",
-    // Connect: encrypted device-to-device control and playback handoff over Nostr relays.
-    "com/darkian/omnity/data/connect/ConnectGroup.kt",
-    "com/darkian/omnity/data/connect/ConnectMessages.kt",
-    "com/darkian/omnity/data/connect/ConnectSession.kt",
-    "com/darkian/omnity/data/radio/Radio.kt",
-    // A song's comments from YouTube, read as the phone reads them.
-    "com/darkian/omnity/data/comments/SongComments.kt",
-    // NewPipe's patched helper, see that file.
-    "org/schabi/newpipe/extractor/utils/Utils.java",
-)
-
-/*
- * The phone's own interface pieces, compiled as they are so the desktop looks
- * and moves the same: the dock and its lens, the side rail and the docked
- * player's frame, how pages and the player come and go, the player's buttons
- * and icons, and the press and focus effects. Glass, haptics and translated
- * labels, which reach into Android, have desktop stand-ins in src/shim.
- */
-val appSources = rootProject.file("app/src/main/java")
-val sharedFromApp = listOf(
-    "com/darkian/omnity/ui/BottomChrome.kt",
-    "com/darkian/omnity/ui/SideChrome.kt",
-    "com/darkian/omnity/ui/PageMotion.kt",
-    "com/darkian/omnity/ui/WindowLayout.kt",
-    "com/darkian/omnity/ui/player/PlayerButtons.kt",
-    "com/darkian/omnity/ui/player/PlayerIcons.kt",
-    "com/darkian/omnity/ui/components/FocusRing.kt",
-    "com/darkian/omnity/ui/components/Motion.kt",
-    "com/darkian/omnity/ui/components/Tips.kt",
-    // Text and Icon as the shared files call them, translated through Tr (a desktop stand-in in src/shim).
-    "com/darkian/omnity/ui/theme/AppText.kt",
-)
 
 /** core's BuildConfig, for the shared files that read it, with this build's version. */
 val generateBuildConfig = tasks.register("generateBuildConfig") {
@@ -219,19 +121,13 @@ val nativeAudio = tasks.register("nativeAudio") {
 sourceSets {
     main {
         kotlin {
-            srcDir(coreSources)
-            srcDir(appSources)
             srcDir(generateBuildConfig)
             srcDir("src/shim/kotlin")
             include("com/darkian/omnity/desktop/**", "com/darkian/omnity/core/**", "shim/**")
-            include(sharedFromCore.filter { it.endsWith(".kt") || it.endsWith("**") })
-            include(sharedFromApp)
         }
         java {
-            srcDir(coreSources)
             srcDir("src/shim/java")
             include("android/**", "org/schabi/newpipe/extractor/utils/JavaScript.java")
-            include(sharedFromCore.filter { it.endsWith(".java") })
         }
         // The sound output library built for this system (nativeAudio, below), where JNA looks for it.
         resources.srcDir(nativeAudio)

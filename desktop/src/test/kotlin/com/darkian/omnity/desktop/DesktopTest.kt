@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import androidx.compose.ui.graphics.asSkiaBitmap
+import com.darkian.omnity.data.together.Control
 
 class DesktopTest {
     @Test fun rangesAreClippedToTheStream() {
@@ -93,7 +94,7 @@ class DesktopTest {
         DesktopRoomPlayer.replaceUpcoming(listOf(song(7), song(8)))
         assertEquals(listOf("Song 0", "Song 1", "Song 7", "Song 8"), Player.queue.value.map { it.title })
         // Not in a room, a control isn't taken away from the player.
-        assertFalse(com.darkian.omnity.data.together.Together.intercept(com.darkian.omnity.data.together.Together.Control.Next))
+        assertFalse(com.darkian.omnity.data.together.Together.intercept(com.darkian.omnity.data.together.Control.Next))
     }
 
     @Test fun theSoftCoverBlendsAHardEdgeIntoAFade() {

@@ -24,6 +24,7 @@ dependencyResolutionManagement {
 rootProject.name = "Omnity"
 include(":app")
 include(":shared")
+include(":platform-api")
 include(":core")
 include(":wear")
 include(":tv")

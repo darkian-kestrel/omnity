@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 import okhttp3.Request
+import com.darkian.omnity.data.together.Control
 
 /**
  * The queue and the song playing. A song starts from YouTube (or your own
@@ -218,7 +219,7 @@ object Player {
      * Listen together, as a guest following a room: the controls go to the host instead of
      * acting here. Returns true when the room took the control.
      */
-    @Volatile internal var intercept: ((com.darkian.omnity.data.together.Together.Control) -> Boolean)? = null
+    @Volatile internal var intercept: ((com.darkian.omnity.data.together.Control) -> Boolean)? = null
 
     fun play() { if (!wanted) toggle() }
     fun pause() { if (wanted) toggle() }
@@ -367,7 +368,7 @@ object Player {
     }
 
     fun toggle() {
-        if (intercept?.invoke(com.darkian.omnity.data.together.Together.Control.PlayPause) == true) return
+        if (intercept?.invoke(com.darkian.omnity.data.together.Control.PlayPause) == true) return
         val e = synchronized(gate) { engine } ?: return current?.let { open(_index.value) } ?: Unit
         wanted = !wanted
         _wanted.value = wanted
@@ -386,7 +387,7 @@ object Player {
     }
 
     fun next() {
-        if (intercept?.invoke(com.darkian.omnity.data.together.Together.Control.Next) == true) return
+        if (intercept?.invoke(com.darkian.omnity.data.together.Control.Next) == true) return
         skipNext()
     }
 
@@ -448,7 +449,7 @@ object Player {
 
     /** Back to the start of the song a few seconds in; before that, the song before. */
     fun previous() {
-        if (intercept?.invoke(com.darkian.omnity.data.together.Together.Control.Previous) == true) return
+        if (intercept?.invoke(com.darkian.omnity.data.together.Control.Previous) == true) return
         skipPrevious()
     }
 
@@ -459,7 +460,7 @@ object Player {
 
     /** Moves to [ms] in the song; [byHand] when the listener did it, which a room hears about. */
     fun seekTo(ms: Long, byHand: Boolean = true) {
-        if (byHand && intercept?.invoke(com.darkian.omnity.data.together.Together.Control.Seek(ms)) == true) return
+        if (byHand && intercept?.invoke(com.darkian.omnity.data.together.Control.Seek(ms)) == true) return
         // A chain or a fade set for the old place in the song is set again from the new one on the next tick.
         synchronized(gate) { if (prepared?.linked == true) dropPrepared() }
         synchronized(gate) { engine }?.seek(ms)

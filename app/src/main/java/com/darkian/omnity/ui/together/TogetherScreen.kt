@@ -139,6 +139,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.darkian.omnity.ui.theme.AppIcons
+import com.darkian.omnity.data.together.ChatLine
+import com.darkian.omnity.data.together.Control
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
+import com.darkian.omnity.data.together.VoiceClip
 
 /**
  * Listen together: start a room or join one by code, then see who's in,
@@ -179,7 +184,7 @@ fun TogetherScreen(contentPadding: PaddingValues, code: String?, onBack: () -> U
     LaunchedEffect(opening) {
         if (!opening) return@LaunchedEffect
         val since = System.currentTimeMillis()
-        withTimeoutOrNull(OPENING_MAX_MS) { Together.room.first { it == null || it.phase != Together.Phase.Connecting } }
+        withTimeoutOrNull(OPENING_MAX_MS) { Together.room.first { it == null || it.phase != Phase.Connecting } }
         // Long enough to see what happened, when the relays answer at once.
         if (!still) delay((OPENING_MIN_MS - (System.currentTimeMillis() - since)).coerceAtLeast(0))
         val now = Together.room.value
@@ -553,7 +558,7 @@ private val GAP = 6.dp
 
 @Composable
 internal fun RoomView(
-    r: Together.Room,
+    r: Room,
     onBack: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
     openInvite: Boolean = false,
@@ -572,7 +577,7 @@ internal fun RoomView(
     // The island sits on the dock, and on the keyboard while it's up.
     KeepChromeOut()
     KeyboardResizes()
-    val island = r.phase != Together.Phase.Ended
+    val island = r.phase != Phase.Ended
     // The keyboard moves every frame as it slides, and the island every frame as it opens:
     // both are read only while laying out and drawing, never here, so the room page isn't
     // composed again on each of those frames; only the island, the list's padding and the fade move.
@@ -653,7 +658,7 @@ internal fun RoomView(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Paused for you. The room keeps playing.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        Button(onClick = { Together.intercept(Together.Control.PlayPause) }) { Text("Catch up") }
+                        Button(onClick = { Together.intercept(Control.PlayPause) }) { Text("Catch up") }
                     }
                 }
             }
@@ -748,7 +753,7 @@ private fun KeyboardResizes() {
  */
 @Composable
 private fun RoomIsland(
-    r: Together.Room,
+    r: Room,
     speaking: Set<String>,
     open: Boolean,
     onOpen: (Boolean) -> Unit,
@@ -760,7 +765,7 @@ private fun RoomIsland(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val live = r.phase == Together.Phase.Live
+    val live = r.phase == Phase.Live
     val inCall by Together.inCall.collectAsState()
     val recording by Together.recording.collectAsState()
     // Its edge takes the colour of what's going on: red while you record, green while anyone talks.
@@ -842,7 +847,7 @@ private fun RoomIsland(
 
 /** What the island says in its top row: the headline and a line under it. */
 @Composable
-private fun islandText(r: Together.Room, speaking: Set<String>, open: Boolean, message: String): Pair<String, String> {
+private fun islandText(r: Room, speaking: Set<String>, open: Boolean, message: String): Pair<String, String> {
     val inCall by Together.inCall.collectAsState()
     val callMuted by Together.callMuted.collectAsState()
     val meSpeaking by Together.speaking.collectAsState()
@@ -858,15 +863,15 @@ private fun islandText(r: Together.Room, speaking: Set<String>, open: Boolean, m
     val others = r.members.size - 1
     val rest = when {
         message.isNotBlank() && !open -> com.darkian.omnity.i18n.Tr.f("Draft: {0}", message)
-        open -> if (r.phase == Together.Phase.Live) "Hold the mic to talk, or call" else "Write to the room"
-        others <= 0 && r.hosting && r.phase == Together.Phase.Live -> "Share the code to bring friends in"
+        open -> if (r.phase == Phase.Live) "Hold the mic to talk, or call" else "Write to the room"
+        others <= 0 && r.hosting && r.phase == Phase.Live -> "Share the code to bring friends in"
         else -> "Tap to chat"
     }
     return when {
-        r.phase == Together.Phase.Connecting -> "Connecting…" to rest
-        r.phase == Together.Phase.FindingHost -> "Looking for the host…" to rest
-        r.phase == Together.Phase.Waiting -> "Waiting to be let in…" to com.darkian.omnity.i18n.Tr.f("{0} has to say yes", r.hostName ?: com.darkian.omnity.i18n.Tr.t("The host"))
-        r.phase == Together.Phase.LostHost -> "Lost touch with the host" to "Still trying…"
+        r.phase == Phase.Connecting -> "Connecting…" to rest
+        r.phase == Phase.FindingHost -> "Looking for the host…" to rest
+        r.phase == Phase.Waiting -> "Waiting to be let in…" to com.darkian.omnity.i18n.Tr.f("{0} has to say yes", r.hostName ?: com.darkian.omnity.i18n.Tr.t("The host"))
+        r.phase == Phase.LostHost -> "Lost touch with the host" to "Still trying…"
         recording == true -> "You're talking" to "Let go to stop"
         recording == false -> "Recording a voice note" to "Let go to send it"
         inCall -> (talking ?: "In the call") to when {
@@ -1028,7 +1033,7 @@ private fun MessageBox(message: String, onChange: (String) -> Unit, onSend: () -
 
 /** The code, how the room is doing, the ways to bring people in, and the way out. */
 @Composable
-private fun CodeCard(r: Together.Room, onInvite: () -> Unit, onCopy: () -> Unit) {
+private fun CodeCard(r: Room, onInvite: () -> Unit, onCopy: () -> Unit) {
     Column(
         Modifier.padding(vertical = GAP).roomCard().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1038,7 +1043,7 @@ private fun CodeCard(r: Together.Room, onInvite: () -> Unit, onCopy: () -> Unit)
         Text(r.code.pretty, fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 2.sp, maxLines = 1)
         Spacer(Modifier.height(10.dp))
         LiveStatus(r)
-        if (r.phase != Together.Phase.Ended) {
+        if (r.phase != Phase.Ended) {
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onInvite, Modifier.weight(1f).height(48.dp)) {
@@ -1064,13 +1069,13 @@ private fun CodeCard(r: Together.Room, onInvite: () -> Unit, onCopy: () -> Unit)
             )
         }
         TextButton(
-            onClick = { if (r.hosting && r.phase != Together.Phase.Ended) confirmEnd = true else Together.leave() },
+            onClick = { if (r.hosting && r.phase != Phase.Ended) confirmEnd = true else Together.leave() },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
             Icon(ImageVector.vectorResource(AppIcons.Logout), null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
             Text(
                 when {
-                    r.phase == Together.Phase.Ended -> "Close"
+                    r.phase == Phase.Ended -> "Close"
                     r.hosting -> "End room"
                     else -> "Leave room"
                 },
@@ -1085,21 +1090,21 @@ private fun CodeCard(r: Together.Room, onInvite: () -> Unit, onCopy: () -> Unit)
  * relays carry it.
  */
 @Composable
-private fun LiveStatus(r: Together.Room) {
+private fun LiveStatus(r: Room) {
     val still = AppSettings.ui.collectAsState().value.reduceAnimation
     val scheme = MaterialTheme.colorScheme
     val (text, busy) = when (r.phase) {
-        Together.Phase.Connecting -> "Connecting…" to true
-        Together.Phase.FindingHost -> "Looking for the host…" to true
-        Together.Phase.Waiting -> com.darkian.omnity.i18n.Tr.f("Waiting for {0} to let you in…", r.hostName ?: com.darkian.omnity.i18n.Tr.t("the host")) to true
-        Together.Phase.Live -> (if (r.hosting) com.darkian.omnity.i18n.Tr.f("Live · {0} joined", r.members.size - 1) else com.darkian.omnity.i18n.Tr.f("In step with {0}", r.hostName ?: com.darkian.omnity.i18n.Tr.t("the host"))) to false
-        Together.Phase.LostHost -> "Lost touch with the host. Still trying…" to true
-        Together.Phase.Ended -> (r.endedReason ?: "The room has ended") to false
+        Phase.Connecting -> "Connecting…" to true
+        Phase.FindingHost -> "Looking for the host…" to true
+        Phase.Waiting -> com.darkian.omnity.i18n.Tr.f("Waiting for {0} to let you in…", r.hostName ?: com.darkian.omnity.i18n.Tr.t("the host")) to true
+        Phase.Live -> (if (r.hosting) com.darkian.omnity.i18n.Tr.f("Live · {0} joined", r.members.size - 1) else com.darkian.omnity.i18n.Tr.f("In step with {0}", r.hostName ?: com.darkian.omnity.i18n.Tr.t("the host"))) to false
+        Phase.LostHost -> "Lost touch with the host. Still trying…" to true
+        Phase.Ended -> (r.endedReason ?: "The room has ended") to false
     }
-    val live = r.phase == Together.Phase.Live
+    val live = r.phase == Phase.Live
     val tone = when {
         live -> LIVE
-        r.phase == Together.Phase.LostHost -> scheme.error
+        r.phase == Phase.LostHost -> scheme.error
         else -> scheme.onSurfaceVariant
     }
     val beat = if (live && !still) rememberInfiniteTransition(label = "live") else null
@@ -1119,7 +1124,7 @@ private fun LiveStatus(r: Together.Room) {
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            text + if (r.relays > 0 && r.phase != Together.Phase.Ended) com.darkian.omnity.i18n.Tr.f(" · {0} relays", r.relays) else "",
+            text + if (r.relays > 0 && r.phase != Phase.Ended) com.darkian.omnity.i18n.Tr.f(" · {0} relays", r.relays) else "",
             style = MaterialTheme.typography.labelLarge,
             color = if (live) tone else scheme.onSurfaceVariant,
             maxLines = 2,
@@ -1131,7 +1136,7 @@ private fun LiveStatus(r: Together.Room) {
 private val LIVE = Color(0xFF4CAF50)
 
 @Composable
-private fun NowInRoom(r: Together.Room) {
+private fun NowInRoom(r: Room) {
     val t = r.track
     Column(Modifier.padding(vertical = GAP).roomCard().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1173,7 +1178,7 @@ private fun NowInRoom(r: Together.Room) {
 
 /** The room's switches, in one card: the host's for the room, a guest's for themselves. */
 @Composable
-private fun RoomSettings(r: Together.Room) {
+private fun RoomSettings(r: Room) {
     Column(Modifier.padding(vertical = GAP).roomCard()) {
         if (r.hosting) {
             ToggleRow(
@@ -1331,7 +1336,7 @@ private val AVATARS = listOf(0xFFFF8A65, 0xFF4FC3F7, 0xFF9CCC65, 0xFFFFD54F, 0xF
 private fun avatarColor(name: String) = Color(AVATARS[Math.floorMod(name.hashCode(), AVATARS.size)])
 
 @Composable
-private fun ChatBubble(line: Together.ChatLine) {
+private fun ChatBubble(line: ChatLine) {
     if (line.system) {
         Text(
             line.text,
@@ -1372,7 +1377,7 @@ private fun ChatBubble(line: Together.ChatLine) {
 
 /** A voice note or a piece of talk: play or stop, and how long it is. */
 @Composable
-private fun VoiceBubble(clip: Together.VoiceClip) {
+private fun VoiceBubble(clip: VoiceClip) {
     val playing by Together.playingClip.collectAsState()
     val isPlaying = playing == clip.id
     Row(verticalAlignment = Alignment.CenterVertically) {

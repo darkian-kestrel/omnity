@@ -88,7 +88,7 @@ kotlin {
 
 /*
  * NewPipeExtractor ships its own org.schabi.newpipe.extractor.utils.Utils, and
- * src/main/java carries a patched copy at the same package path (see that
+ * :shared carries a patched copy at the same package path (see that
  * file for why). A release build merges every input into one dex set, where
  * D8 rejects the duplicate type outright, so the library's copy is stripped
  * from its jar before it reaches dexing, leaving exactly one definition.

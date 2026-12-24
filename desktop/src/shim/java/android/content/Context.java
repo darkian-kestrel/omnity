@@ -1,5 +1,6 @@
 package android.content;
 
+import android.content.res.AssetManager;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,5 +43,15 @@ public class Context {
     /** There are no Android system services here; callers take null as "not available". */
     public <T> T getSystemService(Class<T> type) {
         return null;
+    }
+
+    /** This context is the application's: there is no other to hand back. */
+    public Context getApplicationContext() {
+        return this;
+    }
+
+    /** The i18n tables and other assets, read from the classpath. */
+    public AssetManager getAssets() {
+        return new AssetManager();
     }
 }

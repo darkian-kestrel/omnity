@@ -21,6 +21,9 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import com.darkian.omnity.data.together.ChatLine
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * Pictures of what the desktop gained to match the phone: songs picked in a list with the
@@ -108,13 +111,13 @@ class ParityShots {
     private val people = listOf(Member("me", "Asha", host = true), Member("r", "Ravi"), Member("m", "Meera"))
 
     private fun chat(t0: Long) = listOf(
-        Together.ChatLine("", "Room open. Share the code so friends can join.", system = true, at = t0),
-        Together.ChatLine("", "Ravi joined", system = true, at = t0 + 60_000),
-        Together.ChatLine("Ravi", "this one!! turn it up", at = t0 + 90_000, fromId = "r"),
-        Together.ChatLine("Ravi", "can we do Starboy next?", at = t0 + 95_000, fromId = "r"),
-        Together.ChatLine("Asha", "added it, it's up after this", mine = true, at = t0 + 120_000),
-        Together.ChatLine("", "Meera joined", system = true, at = t0 + 180_000),
-        Together.ChatLine("Meera", "hi all 👋", at = t0 + 200_000, fromId = "m"),
+        ChatLine("", "Room open. Share the code so friends can join.", system = true, at = t0),
+        ChatLine("", "Ravi joined", system = true, at = t0 + 60_000),
+        ChatLine("Ravi", "this one!! turn it up", at = t0 + 90_000, fromId = "r"),
+        ChatLine("Ravi", "can we do Starboy next?", at = t0 + 95_000, fromId = "r"),
+        ChatLine("Asha", "added it, it's up after this", mine = true, at = t0 + 120_000),
+        ChatLine("", "Meera joined", system = true, at = t0 + 180_000),
+        ChatLine("Meera", "hi all 👋", at = t0 + 200_000, fromId = "m"),
     )
 
     @Test fun listenTogether() {
@@ -123,16 +126,16 @@ class ParityShots {
         val t0 = System.currentTimeMillis() - 400_000
         shoot("parity-together-start", 1500, 900) { Page { ListenTogetherContent(null) } }
         shoot("parity-together-start-narrow", 820, 1000) { Page { ListenTogetherContent(null) } }
-        val host = Together.Room(
-            code, hosting = true, myName = "Asha", phase = Together.Phase.Live, relays = 6, members = people.take(1), hostName = "Asha",
+        val host = Room(
+            code, hosting = true, myName = "Asha", phase = Phase.Live, relays = 6, members = people.take(1), hostName = "Asha",
             track = track, myId = "me", askToJoin = true,
             chat = chat(t0).take(1),
         )
         shoot("parity-together-host", 1500, 1000) { Page { ListenTogetherContent(host) } }
         val busy = host.copy(members = people, open = true, chat = chat(t0), requests = listOf(Member("k", "Kabir"), Member("z", "Zoya")))
         shoot("parity-together-host-busy", 1500, 1000) { Page { ListenTogetherContent(busy) } }
-        val guest = Together.Room(
-            code, hosting = false, myName = "Ravi", phase = Together.Phase.Live, relays = 5, members = people, hostName = "Asha",
+        val guest = Room(
+            code, hosting = false, myName = "Ravi", phase = Phase.Live, relays = 5, members = people, hostName = "Asha",
             track = track, myId = "r", open = false,
             chat = chat(t0).map { if (it.fromId == "r") it.copy(mine = true) else if (it.mine) it.copy(mine = false, fromId = "me") else it },
         )

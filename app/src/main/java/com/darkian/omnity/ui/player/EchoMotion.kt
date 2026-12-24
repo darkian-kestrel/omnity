@@ -27,7 +27,7 @@ import kotlin.math.sin
 
 /** A draw-phase clock that freezes in place while paused, hidden or animations are disabled. */
 @Composable
-internal fun rememberEchoPhase(running: Boolean, periodMillis: Int): State<Float> {
+fun rememberEchoPhase(running: Boolean, periodMillis: Int): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(running, periodMillis, lifecycle) {

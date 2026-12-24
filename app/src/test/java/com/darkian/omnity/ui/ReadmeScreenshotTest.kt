@@ -61,6 +61,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.darkian.omnity.data.together.ChatLine
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * The README's screenshots: the app's own screens, drawn with real covers.
@@ -223,14 +226,14 @@ class ReadmeScreenshotTest {
     }
 
     @Test fun together() {
-        val room = Together.Room(
-            code = RoomCode.parse("K7QX-M2PA-9DTE")!!, hosting = true, myName = "Asha", phase = Together.Phase.Live, relays = 6,
+        val room = Room(
+            code = RoomCode.parse("K7QX-M2PA-9DTE")!!, hosting = true, myName = "Asha", phase = Phase.Live, relays = 6,
             members = listOf(Member("a", "Asha", host = true), Member("b", "Ravi"), Member("c", "Meera")),
             hostName = "Asha", track = Track("4NRXx6U8ABQ", "Blinding Lights", "The Weeknd", cover("00")),
             chat = listOf(
-                Together.ChatLine("", "Ravi joined", system = true),
-                Together.ChatLine("Ravi", "this one's a classic"),
-                Together.ChatLine("Asha", "turn it up", mine = true),
+                ChatLine("", "Ravi joined", system = true),
+                ChatLine("Ravi", "this one's a classic"),
+                ChatLine("Asha", "turn it up", mine = true),
             ),
         )
         shoot("together") { RoomView(room, onBack = {}) }

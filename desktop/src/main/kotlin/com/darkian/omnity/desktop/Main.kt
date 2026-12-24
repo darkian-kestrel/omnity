@@ -98,6 +98,8 @@ fun main(args: Array<String>) {
         // Closing the window keeps the music going in the tray, as BitChord's desktop does,
         // when the tray is there and the setting is on; the tray's Quit ends it.
         var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+        // The chosen language, so the window redraws in it (its layout direction, Tr.isRtl) when it changes.
+        val lang by com.darkian.omnity.i18n.Tr.languageFlow.collectAsState()
         val inTray by TrayPrefs.keepPlaying.collectAsState()
         val trayed = inTray && TrayPrefs.supported
         // With the mini player open, closing the window only hides it: the music carries on there.
@@ -112,7 +114,7 @@ fun main(args: Array<String>) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides CrashLog.windowHandler,
             androidx.compose.ui.platform.LocalLayoutDirection provides
-                if (com.darkian.omnity.i18n.Tr.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                if (lang in setOf("ar", "fa", "ur")) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
         Window(
             onCloseRequest = close,

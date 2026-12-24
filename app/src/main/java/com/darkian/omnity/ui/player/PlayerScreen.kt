@@ -149,6 +149,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.darkian.omnity.ui.theme.AppIcons
 import com.darkian.omnity.ui.components.posterGlass
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * The playback position, refreshed every frame while playing and the caller
@@ -3610,7 +3612,7 @@ private fun RemoteMiniPlayer(
 
 /** Shown where "Playing from" goes while in a room: whose room, and how many are in. */
 @Composable
-private fun TogetherPill(room: Together.Room, onClick: () -> Unit) {
+private fun TogetherPill(room: Room, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         label = {
@@ -3626,7 +3628,7 @@ private fun TogetherPill(room: Together.Room, onClick: () -> Unit) {
                         room.hostName ?: com.darkian.omnity.i18n.Tr.t("room")
                     )
 
-                    room.phase == Together.Phase.Live -> com.darkian.omnity.i18n.Tr.f(
+                    room.phase == Phase.Live -> com.darkian.omnity.i18n.Tr.f(
                         "With {0} · {1} listening",
                         room.hostName ?: com.darkian.omnity.i18n.Tr.t("the host"),
                         room.members.size

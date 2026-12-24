@@ -71,6 +71,10 @@ import com.darkian.omnity.data.together.Together
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.darkian.omnity.data.together.ChatLine
+import com.darkian.omnity.data.together.Control
+import com.darkian.omnity.data.together.Phase
+import com.darkian.omnity.data.together.Room
 
 /**
  * Listen together, as on the phone and the web player: start a room and share its code, link or
@@ -90,7 +94,7 @@ internal fun ListenTogetherPage() {
 
 /** The page for [room] (null: not in one), apart from where the room comes from, for pictures of it. */
 @Composable
-internal fun ListenTogetherContent(room: Together.Room?) {
+internal fun ListenTogetherContent(room: Room?) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gutter = Web.gutter(maxWidth)
         val wide = maxWidth >= 940.dp
@@ -178,7 +182,7 @@ private fun StartScreen(wide: Boolean) {
 // ---- In a room -----------------------------------------------------------------------
 
 @Composable
-private fun RoomScreen(r: Together.Room, wide: Boolean, height: Dp) {
+private fun RoomScreen(r: Room, wide: Boolean, height: Dp) {
     val gutter = LocalGutter.current
     val top = LocalPageTop.current + 24.dp
     val bottom = LocalPageBottom.current
@@ -195,7 +199,7 @@ private fun RoomScreen(r: Together.Room, wide: Boolean, height: Dp) {
                     item(key = "settings") { RoomSettings(r) }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (r.phase != Together.Phase.Ended) Invite(r)
+                    if (r.phase != Phase.Ended) Invite(r)
                     Chat(r, Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -207,7 +211,7 @@ private fun RoomScreen(r: Together.Room, wide: Boolean, height: Dp) {
         ) {
             item(key = "head") { RoomHeader(r, title) }
             item(key = "now") { NowInRoom(r) }
-            if (r.phase != Together.Phase.Ended) item(key = "invite") { Invite(r) }
+            if (r.phase != Phase.Ended) item(key = "invite") { Invite(r) }
             if (r.hosting && r.requests.isNotEmpty()) item(key = "requests") { Requests(r) }
             item(key = "people") { Listeners(r) }
             item(key = "settings") { RoomSettings(r) }
@@ -218,7 +222,7 @@ private fun RoomScreen(r: Together.Room, wide: Boolean, height: Dp) {
 
 /** The room's name and how it's going, with End or Leave at the far end. */
 @Composable
-private fun RoomHeader(r: Together.Room, title: String) {
+private fun RoomHeader(r: Room, title: String) {
     var confirm by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -227,7 +231,7 @@ private fun RoomHeader(r: Together.Room, title: String) {
             Box(Modifier.padding(top = 10.dp)) { LiveStatus(r) }
         }
         Spacer(Modifier.width(16.dp))
-        val ended = r.phase == Together.Phase.Ended
+        val ended = r.phase == Phase.Ended
         DangerPill(
             when { ended -> "Close"; r.hosting -> "End the room"; else -> "Leave the room" },
         ) { if (r.hosting && !ended) confirm = true else Together.leave() }
@@ -243,22 +247,22 @@ private fun RoomHeader(r: Together.Room, title: String) {
  * lost or the room ended, grey on the way; and how many relays carry it.
  */
 @Composable
-private fun LiveStatus(r: Together.Room) {
+private fun LiveStatus(r: Room) {
     val text = when (r.phase) {
-        Together.Phase.Connecting -> "Connecting…"
-        Together.Phase.FindingHost -> "Looking for the host…"
-        Together.Phase.Waiting -> "Waiting for ${r.hostName ?: "the host"} to let you in…"
-        Together.Phase.Live -> when {
+        Phase.Connecting -> "Connecting…"
+        Phase.FindingHost -> "Looking for the host…"
+        Phase.Waiting -> "Waiting for ${r.hostName ?: "the host"} to let you in…"
+        Phase.Live -> when {
             r.hosting -> (r.members.size - 1).let { n -> if (n <= 0) "Live · share the code to bring friends in" else if (n == 1) "Live · 1 friend listening" else "Live · $n friends listening" }
             r.holding -> "Paused for you · the room plays on"
             else -> "In step with ${r.hostName ?: "the host"}"
         }
-        Together.Phase.LostHost -> "Lost touch with the host. Trying again…"
-        Together.Phase.Ended -> r.endedReason ?: "The room has ended"
+        Phase.LostHost -> "Lost touch with the host. Trying again…"
+        Phase.Ended -> r.endedReason ?: "The room has ended"
     }
     val tone = when (r.phase) {
-        Together.Phase.Live -> Color(0xFF32D74B)
-        Together.Phase.LostHost, Together.Phase.Ended -> Studio.Destructive
+        Phase.Live -> Color(0xFF32D74B)
+        Phase.LostHost, Phase.Ended -> Studio.Destructive
         else -> PageInk.grey
     }
     Row(
@@ -266,11 +270,11 @@ private fun LiveStatus(r: Together.Room) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
-            if (r.phase == Together.Phase.Live) Box(Modifier.matchParentSize().clip(CircleShape).background(tone.copy(alpha = 0.3f)))
+            if (r.phase == Phase.Live) Box(Modifier.matchParentSize().clip(CircleShape).background(tone.copy(alpha = 0.3f)))
             Box(Modifier.size(7.dp).clip(CircleShape).background(tone))
         }
-        val relays = if (r.relays > 0 && r.phase != Together.Phase.Ended) " · ${r.relays} relays" else ""
-        Text(text + relays, style = PageType.small.copy(fontWeight = FontWeight.SemiBold), color = if (r.phase == Together.Phase.Live) tone else PageInk.text.copy(alpha = 0.8f), modifier = Modifier.padding(start = 6.dp))
+        val relays = if (r.relays > 0 && r.phase != Phase.Ended) " · ${r.relays} relays" else ""
+        Text(text + relays, style = PageType.small.copy(fontWeight = FontWeight.SemiBold), color = if (r.phase == Phase.Live) tone else PageInk.text.copy(alpha = 0.8f), modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -280,7 +284,7 @@ private fun LiveStatus(r: Together.Room) {
  * themselves catches up from here. Then what's next in the room.
  */
 @Composable
-private fun NowInRoom(r: Together.Room) {
+private fun NowInRoom(r: Room) {
     val queue by Player.queue.collectAsState()
     val index by Player.index.collectAsState()
     val playing by Player.playing.collectAsState()
@@ -330,7 +334,7 @@ private fun NowInRoom(r: Together.Room) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Paused for you. The room keeps playing.", style = PageType.cardLine, color = PageInk.text, modifier = Modifier.weight(1f))
-                PageButton("Catch up", primary = true) { Together.intercept(Together.Control.PlayPause) }
+                PageButton("Catch up", primary = true) { Together.intercept(Control.PlayPause) }
             }
         }
         // What's next in the room: the host's queue, which a guest's follows.
@@ -356,7 +360,7 @@ private fun NextRow(s: Song) {
 
 /** People who knocked, each on a card of their own: let them in or turn them away. */
 @Composable
-private fun Requests(r: Together.Room) {
+private fun Requests(r: Room) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (r.requests.size == 1) "1 person asking to join" else "${r.requests.size} people asking to join", style = PageType.cardTitle, color = PageInk.text, modifier = Modifier.semantics { heading() })
         r.requests.forEach { m ->
@@ -381,12 +385,12 @@ private fun Requests(r: Together.Room) {
 
 /** Who's here: each with their initial in their colour, Host and You marked; the host can put someone out. */
 @Composable
-private fun Listeners(r: Together.Room) {
+private fun Listeners(r: Room) {
     var removing by remember { mutableStateOf<Member?>(null) }
     RoomCard(Modifier.fillMaxWidth()) {
         RoomHeading(if (r.members.size == 1) "1 person listening" else "${r.members.size} people listening")
         if (r.members.isEmpty()) Text(
-            if (r.phase == Together.Phase.Live) "Just you so far." else "Who's here shows once you're in.",
+            if (r.phase == Phase.Live) "Just you so far." else "Who's here shows once you're in.",
             style = PageType.cardLine, color = PageInk.grey, modifier = Modifier.padding(top = 8.dp),
         )
         Column(Modifier.padding(top = 6.dp)) {
@@ -419,7 +423,7 @@ private fun Listeners(r: Together.Room) {
 
 /** The room's switches: the host's for the room, a guest's for themselves. */
 @Composable
-private fun RoomSettings(r: Together.Room) {
+private fun RoomSettings(r: Room) {
     val picksPlayNow by Together.picksPlayNow.collectAsState()
     RoomCard(Modifier.fillMaxWidth(), inset = 0.dp) {
         Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) { RoomHeading(if (r.hosting) "Room settings" else "Your settings") }
@@ -451,7 +455,7 @@ private fun RoomSettings(r: Together.Room) {
 
 /** How to bring friends in: a QR code of the room's link to scan, the code to type, and the link to copy. */
 @Composable
-private fun Invite(r: Together.Room) {
+private fun Invite(r: Room) {
     var copied by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(copied) { if (copied != null) { delay(1_600); copied = null } }
     RoomCard(Modifier.fillMaxWidth(), glow = true) {
@@ -484,10 +488,10 @@ private fun Invite(r: Together.Room) {
  * sends. New lines are followed while the end is in sight.
  */
 @Composable
-private fun Chat(r: Together.Room, modifier: Modifier) {
+private fun Chat(r: Room, modifier: Modifier) {
     var text by remember { mutableStateOf("") }
     val list = rememberLazyListState()
-    val live = r.phase == Together.Phase.Live
+    val live = r.phase == Phase.Live
     LaunchedEffect(r.chat.size) { if (r.chat.isNotEmpty()) list.animateScrollToItem(r.chat.lastIndex) }
     val send = { if (text.isNotBlank() && live) { Together.say(text.trim()); text = "" } }
     val shape = RoundedCornerShape(16.dp)
@@ -518,7 +522,7 @@ private fun Chat(r: Together.Room, modifier: Modifier) {
 }
 
 @Composable
-private fun ChatLine(line: Together.ChatLine, firstOfRun: Boolean) {
+private fun ChatLine(line: ChatLine, firstOfRun: Boolean) {
     if (line.system) {
         Text(line.text, style = PageType.small, color = PageInk.grey, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         return
@@ -664,8 +668,8 @@ private fun clipboardText(): String? = runCatching {
 internal fun RoomChip(onOpen: () -> Unit) {
     val room by Together.room.collectAsState()
     val r = room ?: return
-    val live = r.phase == Together.Phase.Live
-    val tone = if (live) Color(0xFF32D74B) else if (r.phase == Together.Phase.LostHost || r.phase == Together.Phase.Ended) Studio.Destructive else PageInk.grey
+    val live = r.phase == Phase.Live
+    val tone = if (live) Color(0xFF32D74B) else if (r.phase == Phase.LostHost || r.phase == Phase.Ended) Studio.Destructive else PageInk.grey
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val people = r.members.size.coerceAtLeast(1)
