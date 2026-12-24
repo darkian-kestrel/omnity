@@ -72,8 +72,6 @@ jobs:
           OBJECTIVE
           Add an optional, user-manageable Dynamic Island feature to Omnity, using https://github.com/ajitpal/dynamic-island as the implementation foundation/reference. It must not replace or compete with Omnity's existing media experience.
 
-          0. Finish migration to :shared
-
           1. INTEGRATE DYNAMIC ISLAND
           - First inspect the current Omnity repository, its architecture, dependencies, Android requirements, and the upstream ajitpal/dynamic-island repository and licence.
           - Reuse/adapt upstream as the foundation where technically and legally appropriate; do not blindly copy code or introduce incompatible dependencies.
