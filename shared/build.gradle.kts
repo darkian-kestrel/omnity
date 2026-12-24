@@ -51,6 +51,14 @@ val newPipeStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>("stripNe
     }
 }
 
+// The Java sources (NewPipe's Utils) compile at the same target as the Kotlin:
+// without this, compileJava takes the running JDK's target (21 on CI) and the
+// Kotlin/Java target check fails the build before anything compiles.
+tasks.withType<JavaCompile>().configureEach {
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
+}
+
 kotlin {
     jvm {
         withJava()
