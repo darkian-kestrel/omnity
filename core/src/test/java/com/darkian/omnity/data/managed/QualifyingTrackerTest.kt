@@ -115,7 +115,7 @@ class QualifyingTrackerTest {
         // At 10 s in, speed doubles: remaining 20 s of media is 10 s of wall time.
         h.tracker.onParametersChanged(2f, 10_000L)
         assertEquals(10_000L, h.tracker.consumedMs)
-        assertEquals(10_000L, h.tracker.scheduled.last())
+        assertEquals(10_000L, h.scheduled.last())
         h.tracker.onTimerFired(30_000L)
         assertEquals(1, h.qualified.size)
     }

@@ -37,7 +37,7 @@ interface FileOps {
 }
 
 /** The real filesystem. Directory fsync uses `Os` and never throws. */
-class RealFileOps : FileOps {
+open class RealFileOps : FileOps {
     override fun exists(file: File): Boolean = file.exists()
     override fun length(file: File): Long = file.length()
     override fun lastModified(file: File): Long = file.lastModified()

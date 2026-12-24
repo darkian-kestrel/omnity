@@ -40,16 +40,17 @@ internal class StartupSelection(
      * or JioSaavn, and its FLAC is fetched once it plays.
      */
     private val losslessNow: () -> Boolean = { true },
-    private val cached: (String) -> ExternalStreams.Rendition? = ExternalStreams::cached,
     /**
      * Whether the song is kept whole in the managed store: a managed hit plays
      * from its file, so no external source is picked at startup and no network
-     * resolve is spent looking for one (§7 lookup order).
+     * resolve is spent looking for one (§7 lookup order). Kept before [cached]
+     * so the trailing-lambda callers of `cached` are unaffected.
      */
     private val managedReady: suspend (String) -> Boolean = { id ->
         com.darkian.omnity.data.managed.ManagedMusic.available &&
             com.darkian.omnity.data.managed.ManagedMusic.readyEntry(id) != null
     },
+    private val cached: (String) -> ExternalStreams.Rendition? = ExternalStreams::cached,
 ) {
     private val mutex = Mutex()
     @Volatile var selected: Uri? = null

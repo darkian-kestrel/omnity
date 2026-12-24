@@ -1713,8 +1713,8 @@ fun PlayerLayout(
                                         if (state.videoAvailable && !state.videoMode &&
                                             com.darkian.omnity.data.isYouTubeId(current.videoId)
                                         ) ({
-                                            if (vm.currentSong.value?.videoId == current.videoId &&
-                                                vm.videoAvailable.value && !vm.videoMode.value
+                                            if (state.song.videoId == current.videoId &&
+                                                state.videoAvailable && !state.videoMode
                                             ) actions.setVideoMode(true)
                                         }) else null
                                     Box(
