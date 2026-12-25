@@ -1,4 +1,4 @@
-name: OpenCode — Dynamic Island v1.11.5 feature expansion
+name: OpenCode — Dynamic Island v1.11.5 focused fixes
 
 on:
   workflow_dispatch:
@@ -61,13 +61,6 @@ jobs:
           set -euo pipefail
           npm install --global @opencode/cli@latest
 
-      - name: Clone the exact upstream implementation
-        run: |
-          set -euo pipefail
-          git clone --depth=1 https://github.com/ajitpal/dynamic-island-android.git "$RUNNER_TEMP/dynamic-island-upstream"
-          git -C "$RUNNER_TEMP/dynamic-island-upstream" rev-parse HEAD | tee "$RUNNER_TEMP/upstream-commit.txt"
-          test -f "$RUNNER_TEMP/dynamic-island-upstream/LICENSE"
-
       - name: Clone Nothing Modes UI reference
         run: |
           set -euo pipefail
@@ -89,263 +82,85 @@ jobs:
           echo "Baseline Gradle exit code: $status"
           exit 0
 
-      - name: Investigate and execute the complete upstream port
+      - name: Implement focused v1.11.5 fixes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
-          You are implementing a complete, fidelity-first port of ajitpal/dynamic-island-android into Omnity. This is not a small adaptation or a bug-fix patch. Execute the work, validate it, and leave a clean, reviewable diff. The workflow—not you—will commit and push.
+          You are working on an EXISTING, already-ported Dynamic Island implementation in Omnity. The original upstream port is complete. This task is ONLY the remaining v1.11.5 work listed below. Do not redo the upstream port, redesign completed features, or reopen previous release requirements.
 
-          REPOSITORIES
-          - Target: this Omnity checkout.
-          - Upstream source: the runner's temporary directory contains dynamic-island-upstream (the exact cloned upstream revision is recorded in upstream-commit.txt). Resolve the RUNNER_TEMP environment variable to locate these files.
-          - UI quality reference: Dotch / Dynamic Notch Island by DotGrid. Dotch is proprietary and no public source repository or open-source licence was found. Do not copy its code or assets. Reproduce the level of polish and the visual qualities described below using Omnity's own implementation.
-          - Nothing Modes reference: GitHub Actions has already cloned https://github.com/Dvorinka/Nothing_Modes into "$RUNNER_TEMP/nothing-modes-reference". The exact commit is recorded in nothing-modes-commit.txt and a file inventory is in nothing-modes-file-inventory.txt. Inspect this LOCAL checkout directly. Do not use webfetch, browser tools, remote browsing, or attempt to retrieve repository files over the network from OpenCode. All Nothing Modes source inspection must use the pre-cloned directory.
+          CURRENT TASK — v1.11.5 ONLY
 
-          MANDATORY STEP 0 — BASELINE AUDIT BEFORE EDITING
-          1. Inspect git status, current HEAD, recent relevant commits, project instructions (AGENTS.md and equivalent), module layout, Gradle configuration, and the current Dynamic Island implementation.
-          2. Read the baseline build/test log baseline-gradle.log under RUNNER_TEMP and record the exact pre-existing failures, if any. Do not attribute pre-existing failures to your changes.
-          3. Inspect the entire upstream repository: source files, resources, manifest, Gradle configuration, dependencies, assets, documentation, and licence. Build a complete inventory of its runtime components and their dependency relationships.
-          4. Inspect every existing Omnity Dynamic Island file and every integration point before changing anything.
-          5. Inspect the complete local Nothing_Modes checkout, including source, resources, theme definitions, typography, icons, components, build configuration, licence and notices. Identify reusable UI/theme implementation and dependencies. Do not access the remote repository; use the pre-cloned local checkout.
-          6. Write a concrete port map and compatibility plan, then execute it. Do not stop after producing a plan.
+          1. FIX THE UNRESOLVED SWIPE-TO-EXPAND BUG (RELEASE BLOCKER)
+          The downward swipe to expand the visible island works on the launcher/Home screen but fails while another app is foregrounded. The user must not have to return Home first.
+          - Reproduce the failure and trace the actual cause in the current Omnity implementation. Inspect overlay window types/flags, touchable regions, window attachment/lifecycle, z-order, insets, gesture dispatch, foreground-app visibility policy, and accessibility/window-focus interactions.
+          - Fix the root cause. Inspect whether the island's visual overlay and touch-capture/gesture window become detached, lose touchability, are clipped, or are blocked/reordered when a third-party app is foregrounded.
+          - The gesture must work over the visible island while ANY ordinary foreground app is open, including chat/messaging apps. Do not add app-specific workarounds and do not rely on the launcher owning the gesture.
+          - The downward gesture must start anywhere on the visible island touch surface, not only in an empty strip near the camera. Preserve normal taps: once downward movement exceeds touch slop, cancel the pending click/ripple and treat it as a swipe; a stationary tap must still invoke its intended action.
+          - Preserve existing source-app suppression: if the island is intentionally hidden because its mirrored source app is foregrounded, there is no visible island to swipe. In all other eligible apps, it must remain interactive.
+          - Add regression tests for gesture arbitration and relevant state transitions. Automated tests alone may not prove Android overlay dispatch works; provide an explicit on-device checklist and report actual results. Do not claim the bug is fixed based only on compilation or unit tests.
+          - Do not modify unrelated overlay behaviour or reimplement the upstream visibility/state machine.
 
-          PRIMARY OBJECTIVE — COMPLETE UPSTREAM PORT
-          Port the entire Dynamic Island implementation, not just selected classes or the visible overlay. Preserve upstream's architecture and runtime behaviour as closely as possible, including every applicable:
-          - service, receiver, manager, controller, repository, model and state holder;
-          - accessibility service, foreground-app tracking, event filtering and lifecycle handling;
-          - notification listener and notification parsing/dispatch;
-          - media-session integration, playback/activity detection and activity prioritisation;
-          - overlay window architecture, including separate drawing/touch windows where upstream uses them;
-          - visibility state machine, hide/show rules, compact/expanded/stacked states and transition coordination;
-          - touch handling, gestures, click targets, drag/position logic and interaction semantics;
-          - animation systems, dimensions, insets, cutout handling, orientation/configuration changes and screen lifecycle;
-          - layouts, drawables, icons, fonts, themes, values, XML resources, assets and supporting utilities;
-          - settings, persistence, permissions/onboarding flows, diagnostics and error handling;
-          - dependencies, build configuration and any other runtime support required for feature parity.
+          2. NOTHING PHONE GLOBAL THEME — REMOVE SMBRAILLE
+          The user wants the Nothing Modes implementation used as the source for a shared global theme system. The workflow has already cloned the reference repository locally.
+          - Inspect "$RUNNER_TEMP/nothing-modes-reference" directly. Its exact commit is recorded in "$RUNNER_TEMP/nothing-modes-commit.txt". Do not use webfetch, browser tools, remote GitHub browsing, or any other network lookup from OpenCode. Do not attempt to fetch source files remotely.
+          - The user confirms Omnity and Nothing_Modes use the same compatible licence. Reuse/port relevant source code, UI components, assets and theme implementation directly where technically applicable. Preserve applicable copyright/licence notices and attribution. Do not waste time re-litigating licence compatibility or default to clean-room recreation.
+          - Remove the SMBraille renderer/theme and its obsolete UI, settings, assets, tests and references. Do not leave dead code or a selectable SMBraille option.
+          - Implement a shared GLOBAL APPLICATION THEME system consumed by both the main Omnity app and the Dynamic Island. Do not create separate theme implementations for app and island.
+          - Implement the Nothing Phone theme using the actual local reference implementation. Selecting it must change the full visual identity: icons, typography/fonts, text hierarchy, colours, backgrounds/surfaces, outlines, borders, shapes, spacing, controls and relevant interaction states—not merely the background colour.
+          - Apply the global theme consistently across major app screens, settings, dialogs, menus, sheets, navigation surfaces and all island states (compact, expanded, queue and notification/activity cards).
+          - Preserve existing navbar-only themes, but rename their section/settings to accurately identify them as navbar/navigation-bar styles. They remain an independent layer that can be applied on top of any global theme and must affect ONLY the navigation bar.
+          - Define precedence: Global Theme controls app + island; Navbar Theme overrides only navbar-specific tokens. Persist both independently and migrate existing navbar selections without losing user settings.
+          - Add theme preview and clear settings labels distinguishing global themes from navbar-only styles. Include suitable system/light/dark variants where supported and sensible font/resource fallbacks.
+          - Add tests for theme propagation to app and island, persistence, navbar overlay precedence, migration, and complete removal of SMBraille references.
+          - In the final report, identify the Nothing_Modes commit SHA and list actual source files/components reused, theme surfaces covered, licence notices preserved, and remaining exceptions.
 
-          Do not selectively omit a component because it appears unnecessary at first glance. Do not replace upstream mechanisms with simpler Omnity-specific equivalents. Do not retain the current reduced implementation as a parallel implementation. Inventory every upstream file and account for each one as ported, adapted for a concrete compatibility reason, or genuinely inapplicable with an explicit explanation. Preserve upstream behaviour even when its implementation looks more elaborate than the existing Omnity code.
+          3. ISLAND ACTION POPOVER — ICON ABOVE LABEL
+          - In the vertical action popover/menu (e.g. More, Repeat, Share, Download, Playlist), each action's icon must appear ABOVE its title, with the title directly BELOW the icon and centered.
+          - Apply consistently to equivalent island action menus, not just the examples.
+          - Keep spacing, touch targets, alignment and screen-edge handling correct. Support long/localised labels and accessibility font scaling.
+          - Use Omnity's existing shared icon system; do not introduce arbitrary/random icons. Preserve each action's current behaviour.
 
-          INTEGRATION BOUNDARY
-          - Integrate the complete port with Omnity's application, playback/media session, notifications, navigation, settings and branding.
-          - Resolve namespace/package collisions, dependency conflicts, manifest merges, resource collisions and application lifecycle differences at the integration boundary.
-          - Do not replace Omnity's Application class, root navigation, unrelated playback stack, or unrelated Gradle architecture.
-          - Avoid duplicate services, competing overlay managers, duplicated event pipelines and dead code from the previous partial port.
-          - Keep upstream attribution and comply with its repository licence. Preserve required copyright and licence notices.
-          - Do not silently change upstream semantics to make the port easier.
+          4. EXPANDED LYRICS MUST GROW DOWNWARD
+          - Fix the expanded lyrics presentation so it expands DOWNWARD from the song/artist header area, not upward over the header or controls.
+          - Keep the song/artist header and all media/action controls visible, unobscured and tappable throughout the expansion animation.
+          - Reserve vertical space for lyrics and reflow content below the header. Do not solve this with z-order tricks that draw lyrics over controls.
+          - If available overlay height is constrained, cap the lyrics region and make its contents internally scrollable rather than allowing it to cover controls.
+          - Reuse Omnity's existing inline lyrics source and synchronisation state. Do not add a second lyrics pipeline, duplicate lines, polling loop or LSS-style repeated output.
+          - Test short/long lyrics, portrait constraints, font scaling, playback controls during expansion, and hit-testing while lyrics are expanded.
 
-          VISUAL QUALITY — DOTCH-LEVEL POLISH, NOT UPSTREAM'S BARE UI
-          The upstream project is the behavioural and architectural foundation, not the final visual-design ceiling. Its UI is currently too rigid and bare. Omnity's island must feel fluid, refined and intentional, comparable in polish and smoothness to Dotch:
-          - camera-cutout-aware floating island with carefully tuned geometry, alignment and proportions;
-          - fluid, continuous compact-to-expanded morphs rather than abrupt size/state swaps;
-          - polished easing, spring/motion curves, coordinated content and container transitions, no jarring jumps or flicker;
-          - refined black/translucent-glass surfaces, subtle depth and highlights, and album-art-derived colour where appropriate;
-          - compact and expanded presentations with deliberate hierarchy, spacing, typography and iconography;
-          - multiple simultaneous activities represented as coherent bubbles or stacked cards rather than a rigid list;
-          - responsive gestures and interaction feedback; configurable dimensions/position where the existing product supports it;
-          - correct behaviour around fullscreen games/videos, status/navigation bars, Recents, Quick Settings, lock screen and system UI.
-          Use Omnity's existing motion/design system where appropriate, but do not let it compromise the upstream state machine or overlay lifecycle. Inspect Dotch references available in the workspace/repository if any; otherwise use the visual requirements above. Do not claim to have copied Dotch source.
+          REQUIRED WORKING METHOD
+          1. Inspect current repository state, git status/HEAD, project instructions (AGENTS.md and equivalents), current Dynamic Island implementation, app theme architecture, navbar theme implementation, popover layout and existing inline lyrics component/state.
+          2. Read the baseline build/test log at "$RUNNER_TEMP/baseline-gradle.log". Record pre-existing failures separately; do not attribute them to this task.
+          3. Trace each requirement to the exact current implementation before editing. Do not assume old release requirements are still outstanding.
+          4. Make the smallest coherent changes that solve these four requirements. Do not re-port upstream, repeat old feature work, or refactor unrelated systems.
+          5. Add/update focused tests and document any behaviour requiring physical-device verification.
 
+          VALIDATION AND ACCEPTANCE
+          - The foreground-app swipe regression is release-blocking. Explicitly report whether it was verified on a physical device while unrelated apps were foregrounded. If no device verification is possible, say so; do not claim verified.
+          - Verify full island touch surface, swipe-versus-tap arbitration, and normal tap actions.
+          - Verify Nothing Phone theme consistency across app and island, independent navbar theme layering, and migration of existing settings.
+          - Verify popover icons are above labels.
+          - Verify lyrics expand downward and all playback/action controls remain visible and tappable.
+          - Run focused tests, then `./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest`.
+          - Compare failures with baseline. Fix failures introduced by this task; do not disable tests or weaken checks.
+          - Run `git diff --check`, inspect `git diff --stat`, and review the complete diff for unrelated changes.
+          - If a requirement cannot be completed safely, report the exact blocker. Do not silently omit it or claim completion.
 
-          V1.11.5 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
-          These requirements are mandatory in addition to the upstream port. They apply to the island and its interaction model, not unrelated Omnity screens.
-
-          A. MIRROR / FOREGROUND SUPPRESSION BUG
-          - The island must NOT render over the app whose activity/media is currently being mirrored or represented by the island. When that source app is the foreground app, hide the island completely; restore it when the user leaves that app, provided the underlying activity is still valid.
-          - Resolve this using reliable foreground-package/activity tracking and the upstream visibility state machine. Do not infer foreground status from playback state, process importance alone, or a transient accessibility event.
-          - Do not confuse "source app is foreground" with "source app is playing in the background": background playback must continue to drive the island over other apps.
-          - Prevent visibility oscillation during activity transitions, Recents, Quick Settings, notification shade, lock screen and System UI windows. Add regression tests for entering/leaving the source app, switching between source apps, and background playback.
-          - Respect user-configured hide/exclusion apps. IMPORTANT: Omnity is not globally exempt from source-app suppression. If Omnity itself is the selected/identified source app whose activity is being mirrored, hide the island while Omnity is foregrounded and restore it when the user leaves Omnity. Do not hide the island merely because Omnity is installed or because its own unrelated activity is foregrounded; suppression must be based on the actual active source-app identity. Add explicit regression coverage for both cases: (a) Omnity is the active mirrored source and must be suppressed, and (b) Omnity is not the active source and must not be suppressed solely due to its package name.
-
-          B. GLASS SURFACE — 120% TARGET
-          - The current glass surface at its existing 100 setting is still too transparent/light. Increase the effective glass opacity/intensity to the requested 120% relative to the current baseline.
-          - Inspect how the current value is represented. Do NOT write an invalid alpha above Android's 1.0 / 100% limit. If the current setting is a normalized alpha, achieve the requested stronger/less-transparent appearance through a correctly bounded alpha plus surface tint, scrim, blur/dim treatment or compositing. If it is a custom percentage/intensity scale, support 120 directly.
-          - Apply consistently to compact and expanded glass surfaces. Preserve legibility, artwork-derived surfaces and dark/light themes. Verify visually against the current baseline; do not silently clamp 120 to 100 and call it done.
-
-          C. PILL TAP AND GESTURE SEMANTICS
-          - A normal tap on the pill/container must NOT expand/open the island.
-          - In the music compact pill, tapping the soundwave/playback-status region toggles playback: playing -> pause icon; paused -> play icon; tapping again resumes. Reflect the actual MediaSession/player state, not just an optimistic local icon.
-          - Tapping the album-art/cover region on the left launches/returns to the mirrored source app. Do not make this region expand the island.
-          - The primary gesture to expand/open the island is a downward swipe starting on the island. It must be reliable, discoverable where appropriate, and not conflict with system shade gestures or upstream drag/position gestures. Add touch-target and gesture arbitration tests.
-          - Keep other controls independently actionable; tapping next/previous must perform track navigation rather than expanding the container.
-
-          IMPORTANT UX CORRECTION — PILL MUST REMAIN UNCHANGED
-          The user's latest clarification overrides any ambiguous interpretation in the earlier requirements:
-          - Do NOT add, move, expose or reposition Next, Previous, Queue, or any other new controls onto the compact pill.
-          - Do NOT redesign or otherwise modify the compact pill's existing layout, dimensions, control placement or visual composition as part of the queue feature. Preserve the existing pill layout. The separately requested mirror visibility fix and glass appearance adjustment still apply.
-          - Next/Previous controls belong in the EXPANDED ISLAND ONLY. If they already exist in the expanded island, keep them there; do not duplicate them in the pill.
-          - The queue icon/button also belongs in the EXPANDED ISLAND ONLY, positioned immediately to the right of the Next button in that expanded island's media-control row.
-          - Add a playback repeat-mode control at the FAR LEFT of this same expanded-island media-control row. It must cycle through the actual supported modes: repeat, repeat-all and shuffle (or accurately expose the player's supported repeat/shuffle states; never show a mode the active player cannot control).
-          - The compact pill's existing tap/gesture behaviour must not be changed to accommodate these controls. Do not add queue or track-navigation hit targets to the pill.
-          - The pill-to-expanded gesture remains the downward swipe specified earlier. Its existing visual contents and hit-target layout otherwise remain intact.
-
-          D. EXPANDED MUSIC CONTROL ROW AND QUEUE ACCESS
-          - The expanded island's media-control row must contain exactly these five controls in this left-to-right order: (1) Repeat/Repeat All/Shuffle mode control at the far left, (2) Previous, (3) Play/Pause, (4) Next, (5) Queue at the far right. Queue is immediately to the right of Next. These controls exist in the EXPANDED island ONLY; do not add them to the compact pill.
-          - Lay out the five controls as a deliberate, balanced and visually symmetrical row with consistent optical spacing, aligned baselines and appropriately sized touch targets. Do not insert the queue button by pushing the existing controls aside, compressing them unevenly, or making the row look crowded. Rework the expanded row's layout intentionally so all five controls fit naturally. Preserve the expanded island's hierarchy and surrounding content.
-          - Tapping it opens a queue panel that extends DOWNWARD BELOW the expanded island, while preserving the expanded island's existing contents and controls above it. The queue must not replace, collapse, swap out, or otherwise take the place of the island's existing content.
-          - Queue entries must be genuinely interactive: tapping an entry seeks/selects/plays that queue item using the active player/session. Clearly distinguish current, upcoming, unavailable and empty states. The queue panel is an additional vertically attached region below the expanded island, not a replacement screen.
-          - Do not fabricate a queue from unrelated media notifications. If the source player does not expose an addressable queue, show a truthful unavailable state and retain working controls.
-          - Preserve the expanded island's content while the queue panel is open. Closing/collapsing the queue must reveal the unchanged expanded island, not reconstruct or lose its state. Preserve queue state across compact/expanded transitions and track changes; avoid stale entries.
-
-          E. SETTINGS / NAVIGATION INFORMATION ARCHITECTURE
-          - Reduce the current need for effectively endless vertical scrolling. Group related settings into clear categories and move substantial groups into dedicated screens/subscreens with a clear back path.
-          - Keep high-frequency essentials discoverable; avoid hiding critical permission, accessibility, notification, media, overlay, battery and troubleshooting states.
-          - Preserve every existing setting and persisted value. This is a reorganisation, not permission to delete options or change defaults silently.
-          - Add search or concise category descriptions if they materially improve discoverability. Ensure settings remain usable on small screens and with large text/TalkBack.
-
-          F. DOTCH FEATURE INVENTORY — IMPLEMENT EVERY FEATURE OMNITY CAN RELIABLY SUPPORT
-          Use Dotch's current official Google Play listing and official privacy policy as the feature reference. The relevant references are:
-          - https://play.google.com/store/apps/details?id=com.dotch
-          - https://dotgridapps.com/dotch/privacy/
-          - https://dotgridapps.com/apps/dotch
-          Do not copy Dotch code, assets, branding or proprietary implementation. Build native Omnity equivalents. Before implementation, create a feature-parity matrix in the final report with each feature marked implemented, already supported, not applicable, or blocked, with evidence/reason. Implement all features in the first three categories where they are genuinely applicable; do not leave feasible features as mere roadmap notes.
-
-          DOTCH FEATURE CATALOGUE TO AUDIT:
-          1. MUSIC ISLAND
-             - Track title/artist/album art, live playback spectrum/waveform, play/pause, previous/next, swipe track navigation, volume control, Up Next/queue, lock-screen media player, lyrics with line-by-line timing where the source provides them, and multiple visual surface/style choices.
-             - Integrate with Android MediaSession/notification metadata and Omnity's own player. Do not require source-app-specific APIs where standard media sessions suffice.
-          2. CALLS AND MESSAGES
-             - Incoming call presentation with answer/decline where Android role/permission/API permits; active-call duration.
-             - Message/conversation notification cards, per-conversation switching, inline reply where RemoteInput is exposed, snooze/mute where supported, and one-time-code detection/copy with privacy-conscious local processing.
-             - Do not claim universal reply/action support: respect the notification's actual actions and Android permission/role boundaries.
-          3. LIVE ACTIVITIES / NOTIFICATION CARDS
-             - Notification-driven live cards for navigation, public transport, taxis/rides, food orders, parcels/deliveries, sports matches, flights and EV charging when supported apps expose usable ongoing/progress notifications.
-             - Generic robust notification-to-live-card rendering should be implemented even when a named provider-specific integration is unavailable. Never fabricate trip/order/flight data.
-             - Support multiple simultaneous activities as bubbles or stacked cards with sensible prioritisation and dismissal/expiry.
-          4. SYSTEM / DEVICE EVENTS
-             - Timers and stopwatch; volume changes and volume UI replacement; charging and battery state; wired/Bluetooth headphone connection and battery when exposed; sound mode/ringer-vibrate-silent changes; downloads/progress; device unlock/lock events where permitted; camera/microphone-in-use indicators where supported.
-             - Two-key or configurable hardware-button shortcut to switch ring/vibrate only if key interception and Android policy make it reliable; otherwise document the limitation.
-             - AirPods connection/battery presentation only to the extent Android Bluetooth profiles expose reliable data; do not promise proprietary Apple battery detail if unavailable.
-          5. SONG RECOGNITION
-             - User-initiated "What's this song?" entry point from a Quick Settings tile and/or island/edge tools, using an available lawful recognition service or documented API. Ask for microphone permission only when needed; never continuously listen. If no credentials/service are available, implement the integration boundary and report the exact blocker rather than inventing recognition.
-          6. STANDBY
-             - Full-screen landscape/bedside experience with clock faces, calendar, weather and music pages; support charging and optional user-configured use unplugged. Weather must use an available provider and location consent or manually selected city. Avoid background battery drain.
-          7. EDGE PANEL
-             - Optional edge handle/panel with app shortcuts, tools/actions, people/contacts and clipboard history/items, subject to Android permissions and privacy. Clipboard access must respect Android's background clipboard restrictions and clearly explain limitations.
-          8. SCREEN / PRIVACY UTILITIES
-             - Screenshot event card with preview and Share/Edit/Copy/Delete actions where scoped media access permits; optional screen recording with explicit user initiation and MediaProjection consent, microphone only if explicitly selected; island search with text input and optional user-initiated voice input.
-             - Camera/microphone privacy indicator interactions only where Android APIs and permissions expose state; never claim to mute another app's capture unless a supported system API actually does so.
-          9. CUSTOMISATION / ACCESSIBILITY
-             - Multiple island visual styles (dot-matrix, Material/system-colour, clean/modern and monochrome/light-strip style where feasible); configurable island position, size, height, alignment and card opening behaviour; app-specific hide/exclusion list; reduced motion; colour-blind-safe presentation; large text; TalkBack; RTL and localisation; System/Light/Dark themes.
-             - Graceful behaviour in fullscreen games/video and on lock screen, with user-controlled options and correct accessibility semantics.
-          10. QUICK ACTIONS / SYSTEM INTEGRATION
-             - Edge-panel/shortcut actions such as notification shade, Quick Settings, Recents, split screen, power menu, lock screen and screenshot only where Android's public AccessibilityService/global-action APIs support them.
-             - Pause/disable island quickly through an Omnity Quick Settings tile or equivalent supported control. Never bypass payment-app security or accessibility trust protections.
-
-          IMPLEMENTATION RULES FOR THE FEATURE CATALOGUE
-          - First inspect the existing Omnity code and upstream port to identify features already implemented; do not duplicate them.
-          - Implement features that are technically supportable with public Android APIs, existing permissions, available services and current project dependencies.
-          - For each feature, identify the required Android API, permission, role, notification action or external service. Add clear onboarding/consent and graceful unsupported states.
-          - Do not add fake/demo cards, hardcoded live data, pretend integrations, empty decorative controls, or controls that do nothing.
-          - Do not introduce undisclosed network transmission, continuous microphone capture, hidden screen capture, or unnecessary sensitive-data retention. Keep notification/message/call/clipboard processing local unless a user explicitly initiates a feature that requires a documented external service.
-          - Do not add a proprietary service dependency, API key placeholder presented as working functionality, or external provider integration that cannot be tested. For blocked features, document the exact missing API/credential/platform restriction and isolate the integration point cleanly.
-          - Prioritise a coherent, tested implementation over a superficial checklist. A feature is not complete until its real data source, interactions, lifecycle, permissions, failure states and tests are addressed.
-
-          ICONOGRAPHY — REUSE OMNITY'S EXISTING ICON SYSTEM
-          The user explicitly asked why the island is using random icons instead of Omnity's existing icons. Correct this as part of the port:
-          - Before changing iconography, audit Omnity's existing drawable/vector assets, Compose or View icon components, icon wrappers, typography/design tokens, and any established icon library already used by the app.
-          - Reuse the existing Omnity icons and conventions for all island controls, status indicators, settings entries and feature cards wherever a semantically matching asset/component exists. Prefer the exact existing app asset/component over a newly introduced substitute.
-          - Do not use arbitrary Unicode glyphs, emoji, random symbols, unrelated Material/system icons, or a second inconsistent icon family as convenient placeholders.
-          - For a genuinely missing semantic icon, first check whether the existing icon set has a close, consistent equivalent. Only if none exists, add a carefully matched icon in the same visual language, stroke/fill weight, optical size and alignment as Omnity's current iconography. Do not replace or redraw existing icons unnecessarily.
-          - Preserve stateful variants (e.g. play/pause, repeat/repeat-all/shuffle, queue, previous/next) and ensure each icon accurately represents the action/state. Add a short icon mapping to the implementation report identifying reused existing assets/components and any genuinely new icons with reasons.
-          - Verify the island visually alongside existing Omnity screens; it must look like a native part of Omnity, not a foreign overlay assembled from unrelated icon packs.
-
-          G. NOTIFICATION REPLACEMENT — SUPPRESS THE ORIGINAL WHEN OMNITY TAKES OWNERSHIP
-          The user explicitly wants Omnity to behave like a genuine activity presentation layer rather than a duplicate-notification overlay. When Omnity successfully converts an eligible third-party notification into an island activity, it must be able to suppress the original Android notification so the user does not see the same event twice.
-          - Inspect the existing NotificationListenerService implementation and Android API/OS-version behaviour. Use the supported notification-listener cancellation API (e.g. cancelNotification using the exact notification key) only after the notification has been parsed, accepted, and successfully committed to Omnity's activity model/rendering pipeline.
-          - Treat capture and suppression as separate stages. Never cancel first and hope the island can reconstruct the event later. If parsing, activity creation, rendering handoff or persistence fails, leave the original notification untouched.
-          - Implement this as a first-class, user-configurable Notification Replacement feature. Provide a global enable/disable setting and per-app exclusions at minimum. Default to opt-in unless the existing product already has an explicit user-approved replacement setting.
-          - Preserve actionable semantics: copy through supported PendingIntent/RemoteInput actions and other legitimate notification actions where Android permits. Island interactions must invoke the original action rather than merely imitate its appearance.
-          - Handle notification updates, replacements, removals, grouping, group summaries/children, ongoing notifications, duplicate posts, timeouts and app reposts. Keep the island activity synchronized with the source notification lifecycle without creating duplicate cards or repeatedly dismissing/reposting in a loop.
-          - Do not indiscriminately cancel critical/system/security alerts, emergency alerts, calls, or notifications whose ongoing/foreground-service status or platform restrictions make cancellation unsafe or unsupported. Apply explicit category/flag eligibility checks and document limitations. Do not break another app's foreground service or imply that its underlying activity/service has stopped merely because its notification was dismissed.
-          - If Android rejects cancellation, the notification is non-dismissible, or the notification is excluded/unsupported, retain the original notification and report/handle the fallback gracefully. Never hide it through a misleading visual trick.
-          - Keep notification content and action processing local. Do not transmit notification text, OTPs, message content or identifiers to external services.
-          - Add tests for successful replacement, parse/render failure fallback, excluded apps, grouped notifications, updates/reposts, actionable notifications, non-dismissible/ongoing cases and cancellation failures. Include a concise implementation report describing actual API behaviour and unsupported cases.
-          - The result should be one coherent presentation of each supported event: island activity when replacement succeeds, original notification when it does not. Do not leave both visible for the same successfully replaced event.
-
-          H. MUSIC LYRICS IN THE EXPANDED ISLAND
-          - In the expanded music island, display the currently active inline lyric line(s) BETWEEN the song title/artist information and the playback progress bar, matching the natural hierarchy and spacing of that layout.
-          - Reuse Omnity's existing in-line lyrics implementation from its music player: the same lyric source, current-line state, timing/synchronisation, text styling rules and update stream. Inspect the existing player implementation and integrate its actual component/state rather than inventing another lyrics renderer or fetching lyrics a second time.
-          - Do not reproduce the repeated/duplicated lyric output from the existing LSS implementation. Do not create a second lyric feed, repeated scrolling text, repeated lines, or a separate polling/synchronisation loop. The island should display the same current lyric content the music player already displays, once, and advance in lockstep with the player's existing lyric state.
-          - When lyrics are unavailable, unsynced, disabled, or the current track has no lyric data, handle that state cleanly without fabricated text or excessive empty space. If unsynced lyrics are supported by the existing player, preserve its existing presentation behaviour; do not pretend they are line-synchronised.
-          - Ensure lyrics update correctly on track changes, seeks, pause/resume, playback speed changes and player lifecycle transitions. Avoid stale lines from the previous track. Keep the expanded island layout responsive to short and long lyric lines and accessibility text scaling.
-
-          I. ISLAND SWIPE RECOGNITION — FULL SURFACE, NOT JUST THE CAMERA GAP
-          - The downward swipe-to-expand gesture must be recognised when it starts anywhere on the island's actual touch surface, including directly over the compact pill, album-cover region, soundwave/playback-status region and other visible island content. Do not restrict gesture initiation to an empty strip or gap near the camera cutout.
-          - Resolve tap-versus-swipe arbitration explicitly. A pointer-down may begin over a tappable cover or playback control, but once movement exceeds the configured touch slop in the downward direction, cancel the pending click/pressed/ripple action and treat the sequence as a swipe. Do not leave a tap highlight, and do not invoke the underlying tap action after a swipe. A stationary/short movement must still activate the intended tap target normally.
-          - Support the gesture across the full island bounds while preserving independent tap actions. Use a single coherent gesture coordinator or equivalent arbitration rather than competing listeners that consume events inconsistently. Account for pointer IDs, touch slop, velocity, cancellation, multi-touch, and gesture completion.
-          - The downward swipe must expand the island while the user is inside ANY ordinary foreground app (for example, a messaging or chat app), not only while on the launcher/home screen. The overlay's gesture/touch window and visibility/lifecycle must remain correctly attached and interactive over other apps. Do not require the user to return Home first.
-          - Keep source-app foreground suppression rules intact: when the active mirrored source app is foregrounded and the island is intentionally hidden, there is no visible island surface to swipe. In all other eligible foreground apps, the visible island must accept the gesture.
-          - Test downward swipes initiated over every pill hit region, over non-interactive island content, on Home and while several unrelated apps are foregrounded. Also test ordinary taps, upward/horizontal movement, cancelled gestures and interaction with system shade/edge gestures so the island neither misses swipes nor steals unrelated gestures.
-
-          G. FIX EXPANSION GESTURE OVER OTHER APPS — PRIORITY REGRESSION
-          The prior implementation did not fix the user's reported issue: downward swipe expansion works on the launcher/Home screen but fails while another app (including a chat app) is foregrounded. Treat this as an unresolved release-blocking bug, not as an already completed requirement.
-          - Reproduce and trace the failure on-device or with the closest available instrumented environment. Inspect overlay window types/flags, touchable regions, window attachment/lifecycle, z-order, insets, gesture dispatch, foreground-app visibility policy, and any accessibility/window-focus interactions.
-          - The visible island's full touch surface must remain attached and receive touch input above ordinary third-party foreground apps. Do not rely on the launcher owning the gesture, and do not implement an app-specific workaround for the chat app.
-          - Fix the actual root cause. Check whether a separate visual overlay and touch-capture window become detached, lose touchability, are clipped to the camera gap, or are blocked by another window when an app is foregrounded. Keep the upstream visibility state machine and avoid stealing unrelated app interactions.
-          - Downward swipe from any point on the visible island must expand it over Home AND over unrelated foreground applications. The user must not have to return Home first.
-          - Preserve source-app suppression: when the mirrored source app itself is foregrounded and the island is hidden, no gesture surface should be visible; over all other eligible apps, it must work.
-          - Add regression coverage for Home, Omnity's own screens when not the mirrored source, and at least two unrelated foreground apps. Where automated tests cannot faithfully exercise Android overlay dispatch, add an explicit on-device validation checklist and report actual device results. A passing unit test or compilation alone is not evidence this bug is fixed.
-          - Do not mark this requirement complete unless the gesture has been verified while an unrelated app is foregrounded.
-
-          H. NOTHING PHONE GLOBAL THEME SYSTEM — REPLACE SMBRAILLE
-          Remove the SMBraille theme/renderer and all SMBraille-specific UI, settings, assets, tests and references that are no longer relevant. Do not leave a dead theme option, orphan renderer, random-dot fallback or SMBraille-labelled control behind.
-          - Use the pre-cloned local checkout at "$RUNNER_TEMP/nothing-modes-reference" as the actual source implementation, not merely a visual inspiration. The user confirms Omnity and Nothing_Modes use the same compatible licence. Reuse/port relevant UI and theme code, assets and components directly where technically applicable, retaining copyright/licence notices and required attribution. Do not waste time re-litigating licence compatibility or fall back to clean-room recreation solely because of GPL-3.0; still preserve applicable per-file notices.
-          - Inspect its actual theme/design-system code, typography, iconography, components, colour tokens, surfaces, outlines, spacing, shapes and interaction states; do not merely imitate its README description.
-          - Build a GLOBAL APPLICATION THEME SYSTEM. Themes must be first-class shared design tokens/components consumed by both the main Omnity application and the Dynamic Island. Avoid separate hardcoded theme implementations that drift apart.
-          - Add a real Nothing Phone theme based on the reference design language. Selecting it must change the complete visual language, not just the background: typography/fonts, icon style, icon weights, text hierarchy, colour palette/accent, backgrounds/surfaces, outlines/borders, corner radii, spacing, component treatments, controls, feedback and relevant animations. Use appropriate available fonts and include their licences if bundled.
-          - Theme application must be consistent across all major app screens, settings, dialogs, menus, sheets, navigation surfaces, widgets where supported, and every island state (compact, expanded, queue, notification/activity cards). Avoid mixed themes where the app uses Nothing styling but the island retains unrelated icons/fonts/colours.
-          - Preserve the existing navbar-only themes. Rename them according to what they actually theme (for example, "Navigation Bar Styles" / "Navbar Themes"), and keep them as an independent, isolated layer that can be applied on top of any global app theme. They must change only the navbar appearance and must not overwrite global typography, icons, surfaces, colours or island styling.
-          - Define explicit composition/precedence: Global App Theme supplies the whole app + island design system; Navbar Theme overrides only navbar-specific tokens. Changing either setting must not mutate the other. Persist both selections independently and migrate existing saved navbar-theme choices without losing user settings.
-          - Remove SMBraille from theme selectors and replace it with Nothing Phone. Keep other existing global themes if present, but distinguish them from the isolated navbar themes.
-          - Add theme preview and ensure settings accurately communicate the difference between global themes and navbar-only styles. Support system/light/dark variants where the theme system and reference design support them; provide sensible fallback on devices lacking a particular font/resource.
-          - Add tests for token propagation into both app and island, theme switching/persistence, navbar overlay precedence, migration of old navbar theme settings, and absence of SMBraille references/dead code.
-          - Add a final theme parity report listing reference files/components reused or independently recreated, licensing decision, global tokens, app surfaces covered, island surfaces covered, and remaining exceptions.
-
-          I. ISLAND ACTION POPOVER — LABELS BELOW ICONS
-          - The vertical action popover/menu shown for actions such as More, Repeat, Share, Download and Playlist currently places each text label ABOVE/alongside its circular icon. Change the item layout so each item's icon is above and its title is directly BELOW that icon, centered as a single vertical item.
-          - Keep the popover's vertical sequence, spacing, touch target size and alignment deliberate. Ensure labels do not collide with adjacent icons, clip at screen edges, or overlap the island/media content. Handle long/localised labels and accessibility font scaling.
-          - Apply the same icon-over-label composition consistently to all equivalent island action popovers, not just the five visible examples. Keep icon assets from Omnity's shared icon system and preserve each action's behaviour.
-
-          J. EXPANDED LYRICS MUST GROW DOWNWARD, PRESERVING CONTROLS
-          - The expanded lyrics presentation currently grows/unravels UPWARD and overlays/hides the island's actionable controls. Fix the expansion anchor and layout direction: when lyrics expand, the lyrics region must extend DOWNWARD from its song/artist header area, not upward over the header or control row.
-          - Keep the song/artist header and all media/action controls visible, unobscured, and tappable throughout the lyric expansion animation. The progress bar and playback controls must not be pushed behind an expanding lyrics layer or covered by it.
-          - Use a layout/measurement strategy that reserves vertical space below the header for lyrics and reflows the remaining content downward as appropriate. Do not rely on z-order tricks that visually place lyrics over controls. If the available overlay height is constrained, cap the lyrics region and make the lyrics content internally scrollable rather than expanding into the controls.
-          - Preserve the existing inline lyrics source and synchronisation state; no duplicate lyric pipeline, repeated lines or LSS-style repeated output. Keep line updates and track/seek lifecycle behaviour intact.
-          - Animate expansion/collapse with a stable top anchor and downward growth. Test short/long lyrics, portrait constraints, font scaling, playback controls during expansion, and touch interaction on every control while lyrics are expanded. Add regression tests asserting controls remain visible and hit-testable.
-
-          REGRESSION AND ACCEPTANCE REQUIREMENTS
-          1. The complete upstream runtime component inventory is accounted for; no arbitrary scope reduction.
-          2. Existing partial Omnity Dynamic Island implementation is replaced or fully reconciled; no competing implementations remain.
-          3. Accessibility service remains discoverable and enableable; notification/media permissions and onboarding remain functional.
-          4. Island remains stable across app launches, Recents, Quick Settings open/close, notification shade transitions, foreground-app changes, playback start/pause/track change/stop, and source-app foreground/background transitions. Specifically prevent the observed endless flash/disappear loop.
-          5. Overlay lifecycle does not repeatedly detach/recreate windows or oscillate visibility because of transient accessibility events.
-          6. Compact/expanded interactions, tap targets, gestures, multiple activities and media controls work.
-          7. Animations are smooth and coherent; visual design is not a bare upstream clone.
-          9. Add or update automated tests for critical state transitions, theme propagation and interaction regressions.
-          10. Run relevant tests, compile/build checks, and git diff --check. Review the entire diff for accidental unrelated changes.
-
-          VALIDATION
-          - First run focused tests/compile tasks after each coherent port stage.
-          - Run the relevant Omnity app tests and `./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest` at the end.
-          - If the final checks fail, investigate and fix failures introduced by your changes. Compare against the Step 0 baseline log; do not hide or relabel pre-existing failures.
-          - Do not disable tests, lint, minification, or compiler checks to manufacture a pass.
-          - Run `git diff --check`, inspect `git diff --stat`, and inspect the complete diff.
-          - Produce a final report with upstream revision, full component inventory accounting, integration deviations and reasons, Dotch-inspired UI work, Nothing_Modes source reuse and theme integration, tests and exact results, and any unresolved blocker.
-
-          EXECUTION RULES
-          - Implement the complete port. Do not stop after research, a plan, or a partial subset.
-          - Do not commit, push, create tags, dispatch workflows, or publish. The workflow owns those operations.
-          - The release target is exactly v1.11.5. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
+          SCOPE BOUNDARIES
+          - This is a focused v1.11.5 update to the existing Dynamic Island implementation, NOT another upstream port.
+          - Do not clone, inspect, or port ajitpal/dynamic-island-android. That work belongs to an already completed release.
+          - Do not reimplement completed queue, repeat controls, mirror suppression, notification replacement, glass intensity, or other prior-release features unless a regression is directly caused by one of the four tasks above.
+          - Do not audit or implement the full Dotch feature catalogue in this run.
+          - Do not commit, push, create tags, dispatch workflows or publish. The workflow owns those operations.
           - Do not edit .github/workflows/*.
-          - Set the Omnity app versionName to exactly 1.11.5 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.5.md with accurate release notes for the completed Dynamic Island port, v1.11.5 island interaction/queue/glass/foreground fixes, settings navigation improvements, Nothing Phone global theme integration, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
+          - Set app versionName to exactly 1.11.5 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
+          - Create docs/releases/1.11.5.md describing ONLY changes actually completed in this focused update. Do not list previously released features as new work.
           - Do not modify unrelated Omnity features.
-          - Do not add TDLib build jobs or rebuild TDLib as part of this task.
-          - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
+          - Do not add TDLib build jobs or rebuild TDLib.
+          - The workflow will commit and push validated source changes, create the v1.11.5 tag, and dispatch the official release workflow. Never overwrite an existing tag or published release.
           PROMPT
-
           opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
 
       - name: Validate patch and compile/test
@@ -369,7 +184,7 @@ jobs:
           test "$version" = "1.11.5" || { echo "::error::Expected versionName 1.11.5, found '$version'."; exit 1; }
           test -s docs/releases/1.11.5.md || { echo "::error::Missing release notes docs/releases/1.11.5.md."; exit 1; }
 
-      - name: Commit and push validated port
+      - name: Commit and push validated v1.11.5 fixes
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -378,11 +193,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: expand Dynamic Island with v1.11.5 features"
+          git commit -m "fix: complete focused Dynamic Island v1.11.5 work"
           commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
           echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
-          echo "Committed and pushed Dynamic Island v1.11.5 to $TARGET_BRANCH."
+          echo "Committed and pushed focused Dynamic Island v1.11.5 fixes to $TARGET_BRANCH."
 
       - name: Create v1.11.5 tag
         env:
