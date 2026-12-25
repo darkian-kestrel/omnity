@@ -1,0 +1,245 @@
+name: OpenCode — repair v1.11.0 release build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Branch containing the v1.11.0 source"
+        required: true
+        default: "main"
+        type: string
+      release_tag:
+        description: "Existing release tag to repair"
+        required: true
+        default: "v1.11.0"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: opencode-release-repair-\${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  tdlib:
+    uses: ./.github/workflows/tdlib.yml
+
+  investigate-fix-validate-release:
+    needs: tdlib
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TARGET_BRANCH: \${{ inputs.target_branch }}
+      RELEASE_TAG: \${{ inputs.release_tag }}
+      EXPECTED_BROKEN_COMMIT: a4a913225f0241cf9c5921aea24122eccf0fe5ad
+    steps:
+      - name: Check out target branch
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ inputs.target_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download cached TDLib Android libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: tdlib-android
+          path: third_party/tdlib/out
+
+      - name: Verify release recovery target
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$RELEASE_TAG" != "v1.11.0" ]]; then
+            echo "::error::This recovery workflow is scoped to v1.11.0; refusing tag '$RELEASE_TAG'."
+            exit 1
+          fi
+
+          git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          actual_tag_commit="$(git rev-parse "$RELEASE_TAG^{commit}")"
+          if [[ "$actual_tag_commit" != "$EXPECTED_BROKEN_COMMIT" ]]; then
+            echo "::error::Expected $RELEASE_TAG to point to $EXPECTED_BROKEN_COMMIT, found $actual_tag_commit. Refusing to move an unexpected tag."
+            exit 1
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::A GitHub release for $RELEASE_TAG already exists. Refusing to rewrite a published release."
+            exit 1
+          fi
+
+          git merge-base --is-ancestor "$EXPECTED_BROKEN_COMMIT" HEAD || {
+            echo "::error::Target branch does not contain the commit currently tagged $RELEASE_TAG."
+            exit 1
+          }
+
+          echo "Confirmed $RELEASE_TAG currently points to the known failed build commit."
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install OpenCode CLI
+        run: npm install --global @opencode/cli@latest
+
+      - name: Investigate and fix the TV release R8 failure
+        env:
+          MODEL: opencode/muse-ember-1.1-free
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
+          You are repairing the failed Omnity v1.11.0 release build. This is a targeted regression investigation, not a feature ticket.
+
+          REPRODUCED FAILURE
+          Repository: darkian-kestrel/omnity
+          Failed release commit: a4a913225f0241cf9c5921aea24122eccf0fe5ad
+          Workflow run: https://github.com/darkian-kestrel/omnity/actions/runs/51698315587
+          Failure task: :tv:minifyReleaseWithR8
+
+          R8 reported these missing application classes:
+          - com.darkian.omnity.ui.components.GlassKt
+          - com.darkian.omnity.ui.components.Haptics and Haptics$Pattern
+          - com.darkian.omnity.ui.components.HapticsKt
+          - com.darkian.omnity.ui.components.LensSource
+          - com.darkian.omnity.ui.components.PlayerMorph
+          - com.darkian.omnity.ui.components.SystemInsetsKt
+          - com.darkian.omnity.ui.player.EchoMotionKt
+          - com.darkian.omnity.ui.player.ExpressiveControlsKt
+          - com.darkian.omnity.ui.theme.ExpressiveKt
+
+          R8 says these are referenced by compiled TV UI classes, including BottomChromeKt, SideChromeKt, and PlayerButtonsKt. The failure is at R8 minification, not an SDK download, signing, or resource-packaging failure. There were Kotlin metadata parsing warnings too; do not assume they caused the missing-class failure.
+
+          OBJECTIVE
+          Find the actual reason the TV release program contains references to these classes but R8 cannot resolve their definitions. The failure may be related to the :shared migration, source-set ownership, module dependency wiring, or another concrete build configuration defect. Prove the cause from the repository and Gradle outputs before changing anything.
+
+          MANDATORY INVESTIGATION
+          1. Inspect the exact current checkout, including settings.gradle.kts, :tv, :app, :core, :shared, relevant source directories, sourceSets, Gradle convention/configuration files, and dependency declarations.
+          2. Locate every definition of the missing classes and every reference to them. Determine which module/source set owns each definition and which module compiles each caller.
+          3. Inspect the TV release compile/runtime classpaths and Gradle dependency graph. Use dependencyInsight and task inputs/outputs where useful.
+          4. Compare the TV debug and release variant classpaths/configuration. Determine why the issue only appears during release R8 processing.
+          5. Establish whether the migration moved these definitions into :shared or another module without making them available to the TV application, or whether a different source-set/variant/dependency problem is responsible.
+          6. Reproduce the failure with :tv:minifyReleaseWithR8 or :tv:assembleRelease before editing. Preserve the relevant diagnostic output.
+          7. Inspect the generated missing_rules.txt only as diagnostic evidence. Do not blindly apply its suggested keep rules.
+
+          FIX REQUIREMENTS
+          - Fix the underlying source-set, module dependency, variant, or packaging defect.
+          - Preserve the intended multiplatform module boundaries and avoid introducing an app-to-TV or other circular dependency.
+          - Do not move code back out of :shared merely to make TV compile unless repository evidence proves that ownership is architecturally wrong.
+          - Do not add -dontwarn, -ignorewarnings, broad keep rules, or disable minification to hide missing application classes.
+          - Do not delete TV functionality or replace real implementations with stubs.
+          - Do not make unrelated feature changes or change the v1.11.0 version.
+          - Do not modify release signing or publishing configuration.
+          - Do not use Web Search. This is a non-interactive GitHub Actions run.
+
+          VALIDATION
+          - Re-run the focused TV release minification/build task after the fix.
+          - Verify the full release build with ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true --max-workers=2 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease assembleRelease.
+          - Run relevant tests or compile checks affected by the fix.
+          - Review the complete diff and run git diff --check.
+          - Report the proven root cause, the exact files changed, why the fix is correct, and the exact validation commands/results.
+
+          EXECUTION RULES
+          1. Audit first; do not guess based on the missing class names.
+          2. Execute the investigation and implement the fix. Do not stop after a plan.
+          3. Do not commit, push, create/move tags, dispatch workflows, or publish anything. The workflow performs those operations only after independent validation.
+          4. Do not edit .github/workflows/*.
+          5. If the root cause cannot be established or safely fixed, leave the repository changes uncommitted and report the blocker. Never manufacture a passing build by suppressing R8 errors.
+          PROMPT
+
+          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
+
+      - name: Check patch
+        run: |
+          set -euo pipefail
+          git diff --check
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "::error::OpenCode produced no changes. Refusing to continue."
+            exit 1
+          fi
+          git status --short
+
+      - name: Independently build all release APKs
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 \
+            -Djava.net.preferIPv4Stack=true --max-workers=2 \
+            -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease \
+            assembleRelease
+
+      - name: Upload release APKs built with CI debug signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnity-v1.11.0-release-build-verification
+          path: |
+            app/build/outputs/apk/release/*.apk
+            tv/build/outputs/apk/release/*.apk
+            wear/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Commit and push validated fix
+        id: commit
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: resolve TV release R8 missing classes"
+          gh auth setup-git
+          git push origin "HEAD:$TARGET_BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Retarget existing v1.11.0 tag to the validated fix
+        env:
+          GH_TOKEN: \${{ github.token }}
+          COMMIT_SHA: \${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git tag -fa "$RELEASE_TAG" "$COMMIT_SHA" -m "Omnity $RELEASE_TAG"
+          gh auth setup-git
+          git push --force origin "refs/tags/$RELEASE_TAG"
+          echo "$RELEASE_TAG now points to validated fix commit $COMMIT_SHA."
+
+      - name: Dispatch and monitor the official signed release workflow
+        env:
+          GH_TOKEN: \${{ github.token }}
+          COMMIT_SHA: \${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --ref "$RELEASE_TAG"
+
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq ".[] | select(.event == \"workflow_dispatch\" and .headSha == \"$COMMIT_SHA\") | .databaseId" | head -n 1)"
+            if [ -n "$run_id" ]; then
+              break
+            fi
+            sleep 10
+          done
+
+          if [ -z "$run_id" ]; then
+            echo "::error::Release workflow was dispatched but its run could not be located."
+            exit 1
+          fi
+
+          echo "Monitoring official release run $run_id."
+          gh run watch "$run_id" --exit-status
