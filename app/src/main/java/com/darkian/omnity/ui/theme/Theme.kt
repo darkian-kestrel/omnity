@@ -79,6 +79,25 @@ fun OmnityTheme(
     content: @Composable () -> Unit,
 ) {
     val dark = settings.isDark()
+    // v1.11.5 global theme: the Nothing Phone identity (ported colours,
+    // typography and shapes) replaces the generated scheme wholesale, while
+    // the light/dark/system mode above still decides dark vs light.
+    if (settings.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+        val nothingShapes = NothingShapes
+        MaterialTheme(
+            colorScheme = if (dark) NothingDarkScheme else NothingLightScheme,
+            typography = NothingTypography,
+            shapes = nothingShapes,
+        ) {
+            CompositionLocalProvider(
+                LocalArtworkSeed provides artworkSeed,
+                LocalAppShapes provides nothingShapes,
+                com.darkian.omnity.ui.components.LocalFocusRingColor provides MaterialTheme.colorScheme.primary,
+                content = content,
+            )
+        }
+        return
+    }
     val seed = artworkSeed?.takeIf { settings.colorFromArtwork }
     val useWallpaper = seed == null && settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // The Material look (Material 3 Expressive) takes its hue from the same place, the wallpaper

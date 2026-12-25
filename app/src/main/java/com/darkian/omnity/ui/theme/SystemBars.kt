@@ -35,6 +35,29 @@ private fun Context.activity(): Activity? = when (this) {
     else -> null
 }
 
+/**
+ * The navigation-bar-only layer's colour (v1.11.5), or null to keep the
+ * transparent edge-to-edge bar. Only an explicitly picked navbar style sets
+ * a colour; following the global theme (the default, and every migrated
+ * install) leaves the bar exactly as it was. Affects ONLY the navigation
+ * bar — never screens or the island.
+ */
+internal fun navbarOverrideColor(
+    global: com.darkian.omnity.data.settings.GlobalTheme,
+    navbar: com.darkian.omnity.data.settings.NavbarStyle,
+    dark: Boolean,
+): Int? {
+    if (navbar == com.darkian.omnity.data.settings.NavbarStyle.FOLLOW_GLOBAL) if (global == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+        return if (dark) NothingNavbarColors.NOTHING_DARK else NothingNavbarColors.NOTHING_LIGHT
+    } else return null
+    return when (com.darkian.omnity.data.settings.effectiveNavbarStyle(global, navbar)) {
+        com.darkian.omnity.data.settings.NavbarStyle.NOTHING -> if (dark) NothingNavbarColors.NOTHING_DARK else NothingNavbarColors.NOTHING_LIGHT
+        com.darkian.omnity.data.settings.NavbarStyle.MONO_DARK -> NothingNavbarColors.MONO_DARK
+        com.darkian.omnity.data.settings.NavbarStyle.MONO_LIGHT -> NothingNavbarColors.MONO_LIGHT
+        com.darkian.omnity.data.settings.NavbarStyle.FOLLOW_GLOBAL -> null
+    }
+}
+
 /** Transparent system bars expose the same edge-to-edge backdrop as the content. */
 @Suppress("DEPRECATION")
 @Composable
@@ -42,7 +65,9 @@ fun SystemBars(background: Color) {
     val view = LocalView.current
     val window = view.context.activity()?.window ?: return
     val dark = darkSystemIcons(background)
-    DisposableEffect(window, dark) {
+    val themeSettings by AppSettings.theme.collectAsState()
+    val navOverride = navbarOverrideColor(themeSettings.globalTheme, themeSettings.navbarStyle, dark)
+    DisposableEffect(window, dark, navOverride) {
         val controller = WindowCompat.getInsetsController(window, view)
         val oldStatus = controller.isAppearanceLightStatusBars
         val oldNavigation = controller.isAppearanceLightNavigationBars
@@ -50,7 +75,7 @@ fun SystemBars(background: Color) {
         val navigationColor = window.navigationBarColor
         val oldContrast = if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced else false
         window.statusBarColor = Color.Transparent.toArgb()
-        window.navigationBarColor = Color.Transparent.toArgb()
+        window.navigationBarColor = navOverride ?: Color.Transparent.toArgb()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         controller.isAppearanceLightStatusBars = dark
         controller.isAppearanceLightNavigationBars = dark

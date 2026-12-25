@@ -90,7 +90,8 @@ import com.darkian.omnity.data.local.LocalMusic
 import com.darkian.omnity.data.releases.NewReleases
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.AudioQuality
-import com.darkian.omnity.data.settings.DynamicIslandStyle
+import com.darkian.omnity.data.settings.GlobalTheme
+import com.darkian.omnity.data.settings.NavbarStyle
 import com.darkian.omnity.dynamicisland.DynamicIslandAccess
 import com.darkian.omnity.dynamicisland.DynamicIslandController
 import com.darkian.omnity.dynamicisland.InboxActivity
@@ -397,7 +398,7 @@ fun SettingsScreen(
                                     } else if (c.key == "island") {
                                         when {
                                             !DynamicIslandController.isSupported() -> "Needs Android 12 or later"
-                                            islandSettings.enabled -> "On · ${islandSettings.style.label} style"
+                                            islandSettings.enabled -> "On · ${islandSettings.theme} palette"
                                             else -> "Off · a pill around the camera hole"
                                         }
                                     } else {
@@ -616,7 +617,8 @@ private fun settingsSections(
     val pendingUpdate by UpdateCheck.pending.collectAsState()
     var updateBytes by remember { mutableStateOf(0L) }
     var playerStyleDialog by remember { mutableStateOf(false) }
-    var islandStyleDialog by remember { mutableStateOf(false) }
+    var globalThemeDialog by remember { mutableStateOf(false) }
+    var navbarStyleDialog by remember { mutableStateOf(false) }
     var islandThemeDialog by remember { mutableStateOf(false) }
     var islandRecordingAudioDialog by remember { mutableStateOf(false) }
     var islandToolsDialog by remember { mutableStateOf(false) }
@@ -832,20 +834,29 @@ private fun settingsSections(
             onDismiss = { playerStyleDialog = false },
         )
     }
-    if (islandStyleDialog) {
+    if (globalThemeDialog) {
         ChoiceSheet(
-            title = "Dynamic Island style",
-            options = DynamicIslandStyle.entries,
-            selected = island.style,
+            title = "Global theme",
+            options = GlobalTheme.entries,
+            selected = theme.globalTheme,
             label = { "${it.label} · ${it.summary}" },
-            // Presentation only: the activities and their buttons stay exactly as they are.
-            onSelect = { s -> AppSettings.updateDynamicIsland { it.copy(style = s) } },
-            onDismiss = { islandStyleDialog = false },
+            onSelect = { g -> AppSettings.updateTheme { it.copy(globalTheme = g) } },
+            onDismiss = { globalThemeDialog = false },
+        )
+    }
+    if (navbarStyleDialog) {
+        ChoiceSheet(
+            title = "Navigation bar style",
+            options = NavbarStyle.entries,
+            selected = theme.navbarStyle,
+            label = { "${it.label} · ${it.summary}" },
+            onSelect = { s -> AppSettings.updateTheme { it.copy(navbarStyle = s) } },
+            onDismiss = { navbarStyleDialog = false },
         )
     }
     if (islandThemeDialog) {
         ChoiceSheet(
-            title = "Dynamic Island theme",
+            title = "Island palette (island only)",
             options = Themes.all,
             selected = Themes.byId(island.theme),
             label = { it.name },
@@ -1654,6 +1665,24 @@ private fun settingsSections(
                         PillSegmented(ThemeMode.entries, theme.mode, { it.label }, { m -> AppSettings.updateTheme { it.copy(mode = m) } })
                     })
                 },
+                Entry("Global theme", "global theme nothing phone app island whole identity fonts colours shapes") {
+                    NavRow(
+                        "Global theme",
+                        { globalThemeDialog = true },
+                        summary = "One identity for the whole app AND the Dynamic Island: ${theme.globalTheme.summary}. Light/dark above still applies",
+                        icon = ImageVector.vectorResource(AppIcons.Palette),
+                        value = theme.globalTheme.label,
+                    )
+                },
+                Entry("Navigation bar style", "navigation bar navbar nav bar style layer bottom bar system bars") {
+                    NavRow(
+                        "Navigation bar style",
+                        { navbarStyleDialog = true },
+                        summary = "Navigation bar ONLY — an independent layer on top of the global theme; it never restyles screens or the island",
+                        icon = ImageVector.vectorResource(AppIcons.Palette),
+                        value = theme.navbarStyle.label,
+                    )
+                },
                 Entry("Color from artwork", "tint album cover") {
                     ToggleRow("Color from artwork", theme.colorFromArtwork, { v -> AppSettings.updateTheme { it.copy(colorFromArtwork = v) } }, summary = "Tint the app with the playing song's cover", icon = ImageVector.vectorResource(AppIcons.AutoAwesome))
                 },
@@ -2160,18 +2189,6 @@ private fun settingsSections(
                         disabledReason = "Needs Android 12 or later",
                     )
                 },
-                Entry("Dynamic Island style", "style smbraille braille toilet metal default pill look") {
-                    val supported = DynamicIslandController.isSupported()
-                    NavRow(
-                        "Dynamic Island style",
-                        { islandStyleDialog = true },
-                        summary = "How the pill is drawn; what it shows stays the same",
-                        icon = ImageVector.vectorResource(AppIcons.Palette),
-                        value = island.style.label,
-                        enabled = supported && island.enabled,
-                        disabledReason = if (!supported) "Needs Android 12 or later" else "Turn on Dynamic Island above",
-                    )
-                },
                 Entry("Notification access", "permission notifications listener access allow mirror other apps") {
                     // Only the system listener page can grant this; the row says where it stands
                     // and reads it again on the way back from that page.
@@ -2389,11 +2406,11 @@ private fun settingsSections(
                         summary = "Bigger text in the expanded card", icon = ImageVector.vectorResource(AppIcons.FormatSize),
                         enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
                 },
-                Entry("Island theme", "island theme palette black glass light rose ocean lavender graphite look") {
+                Entry("Island palette (island only)", "island palette theme black glass light rose ocean lavender graphite nothing look colours surface") {
                     NavRow(
-                        "Island theme",
+                        "Island palette (island only)",
                         { islandThemeDialog = true },
-                        summary = "The pill's colours and surface",
+                        summary = "Colours ONLY the island pill — not the app, not the navigation bar. The Nothing global theme overrides it while selected",
                         icon = ImageVector.vectorResource(AppIcons.Palette),
                         value = Themes.byId(island.theme).name,
                         enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",

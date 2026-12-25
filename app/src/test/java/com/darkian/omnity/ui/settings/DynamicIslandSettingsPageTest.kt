@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.darkian.omnity.data.library.LibraryStore
 import com.darkian.omnity.data.settings.AppSettings
-import com.darkian.omnity.data.settings.DynamicIslandStyle
 import com.darkian.omnity.data.settings.ThemeMode
 import com.darkian.omnity.data.settings.ThemeSettings
 import com.darkian.omnity.ui.theme.OmnityTheme
@@ -32,9 +31,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Dynamic Island: the switch and the style persist (the values the island's
- * services read), the style is offered in order with Default first, and the two access
- * rows say where Android stands (off, in Robolectric) with a route to Android's pages.
+ * Settings › Dynamic Island: the switch persists (the value the island's
+ * services read), the removed second pill style is not offered (v1.11.5), and
+ * the two access rows say where Android stands (off, in Robolectric) with a
+ * route to Android's pages.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,16 +47,16 @@ class DynamicIslandSettingsPageTest {
     @Before fun setUp() {
         AppSettings.init(context)
         LibraryStore.init(context)
-        AppSettings.updateDynamicIsland { it.copy(enabled = false, style = DynamicIslandStyle.DEFAULT) }
+        AppSettings.updateDynamicIsland { it.copy(enabled = false) }
         AppSettings.flush()
     }
 
     @After fun tearDown() {
-        AppSettings.updateDynamicIsland { it.copy(enabled = false, style = DynamicIslandStyle.DEFAULT) }
+        AppSettings.updateDynamicIsland { it.copy(enabled = false) }
         AppSettings.flush()
     }
 
-    @Test fun switchStyleAndAccessRows() {
+    @Test fun switchAndAccessRows() {
         compose.setContent {
             OmnityTheme(ThemeSettings().copy(mode = ThemeMode.DARK, dynamicColor = false)) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -65,10 +65,11 @@ class DynamicIslandSettingsPageTest {
             }
         }
         compose.waitForIdle()
-        // Starts off, Default selected, both permissions honestly off.
+        // Starts off, no second pill style offered (removed in v1.11.5), both
+        // permissions honestly off.
         assertFalse(AppSettings.dynamicIsland.value.enabled)
-        compose.onNodeWithText("Dynamic Island style").assertExists()
-        compose.onNodeWithText("Default").assertExists()
+        compose.onNodeWithText("Dynamic Island style").assertDoesNotExist()
+        compose.onNodeWithText("Smbraille").assertDoesNotExist()
         compose.onNodeWithText("Notification access").assertExists()
         compose.onNodeWithText("Accessibility access").assertExists()
         assertTrue(compose.onAllNodesWithText("Off").fetchSemanticsNodes().size >= 2)
@@ -78,24 +79,11 @@ class DynamicIslandSettingsPageTest {
         compose.waitForIdle()
         assertTrue(AppSettings.dynamicIsland.value.enabled)
 
-        // The style sheet offers Default then Smbraille, and picking one persists
-        // without touching the switch (presentation only).
-        compose.onNodeWithText("How the pill is drawn; what it shows stays the same").performClick()
-        compose.waitForIdle()
-        // The sheet shows each style's name with its line under it.
-        compose.onNodeWithText("The original pill: artwork, animated bars and transport controls", substring = true).assertExists()
-        compose.onNodeWithText("Braille-dot text with metal colours", substring = true).assertExists()
-        compose.onNodeWithText("Smbraille").performClick()
-        compose.waitForIdle()
-        assertEquals(DynamicIslandStyle.SMBRAILLE, AppSettings.dynamicIsland.value.style)
-        assertTrue(AppSettings.dynamicIsland.value.enabled)
-
-        // Turning back off persists off and keeps the style choice. (Nothing is granted
-        // under Robolectric, so the on-summary names the missing access.)
+        // Turning back off persists off. (Nothing is granted under Robolectric,
+        // so the on-summary names the missing access.)
         compose.onNodeWithText("On, but the pill needs notification access and accessibility access below to show anything").performClick()
         compose.waitForIdle()
         assertFalse(AppSettings.dynamicIsland.value.enabled)
-        assertEquals(DynamicIslandStyle.SMBRAILLE, AppSettings.dynamicIsland.value.style)
     }
 
     /** v1.11.3: the island page is essentials plus subscreens — a group row opens

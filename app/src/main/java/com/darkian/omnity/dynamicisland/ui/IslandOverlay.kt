@@ -217,6 +217,7 @@ class IslandOverlay(
         if (foregroundTracker.flush(System.currentTimeMillis()) != null) {
             IslandDebug.foreground = foregroundTracker.confirmed ?: ""
             refresh()
+            reassertWindows()
         }
     }
     private var statusBarHidden = false
@@ -338,6 +339,7 @@ class IslandOverlay(
         compactGap.requestLayout()
         lastKey = ""; lastSig = ""
         refresh()
+        reassertWindows()
     }
 
     fun setForeground(pkg: String) {
@@ -347,6 +349,7 @@ class IslandOverlay(
             IslandDebug.foreground = changed
             handler.removeCallbacks(foregroundFlush)
             refresh()
+            reassertWindows()
         } else {
             // Confirm a stable candidate even if no further event arrives.
             handler.removeCallbacks(foregroundFlush)
@@ -469,7 +472,7 @@ class IslandOverlay(
 
     private fun render(target: Mode, a: IslandActivity?) {
         val privacyNow = prefs.fPrivacyDots && (IslandRepository.cameraInUse.value || IslandRepository.micInUse.value)
-        val sig = listOf(target, expandedId, queueOpen, inputFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value,
+        val sig = listOf(target, expandedId, queueOpen, inputFor, binder.lyricsExpandedFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value,
             if (target == Mode.EXPANDED && isPanel(expandedId)) System.nanoTime() else 0).joinToString("|")
         if (sig == lastSig && target != Mode.HIDDEN) return
         lastSig = sig
@@ -529,10 +532,8 @@ class IslandOverlay(
                 compactRight.setPadding(0, 0, if (privacy) dp(22) else dp(12), 0)
                 binder.bindCompact(act, compactLeft, compactRight, (g.compactH * 0.74f).roundToInt())
                 // Upstream's widths again (v1.11.3): the default media pill is
-                // the narrow artwork+soundwave pill; only Omnity's Smbraille
-                // word needs the wider pill.
-                val wide = act.kind in setOf(Kind.MESSAGE, Kind.NOTE, Kind.NAVIGATION, Kind.GENERIC) ||
-                    (act.kind == Kind.MEDIA && prefs.smbrailleStyle)
+                // the narrow artwork+soundwave pill.
+                val wide = act.kind in setOf(Kind.MESSAGE, Kind.NOTE, Kind.NAVIGATION, Kind.GENERIC)
                 val extra = (g.compactH * (if (wide) 5.2f else 3.2f) * prefs.widthScale).roundToInt()
                 applyLook(act)
                 setBubble(secondary)
@@ -689,13 +690,19 @@ class IslandOverlay(
 
     private fun pillRadius(h: Int) = h / 2f * prefs.roundness
 
-    /** Colour, transparency and optional accent outline chosen in settings. */
-    override val palette get() = Themes.byId(prefs.theme)
+    /**
+     * Colour, transparency and optional accent outline chosen in settings.
+     * Precedence (v1.11.5): the Nothing global theme wins for the island;
+     * otherwise the island-only palette ([DynamicIslandSettings.theme])
+     * applies. The navigation-bar style never reaches the island.
+     */
+    override val palette get() = if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+        Themes.byId("nothing")
+    } else {
+        Themes.byId(prefs.theme)
+    }
 
     private fun applyLook(a: IslandActivity?, idle: Boolean = false) {
-        // Omnity's Smbraille drawing style: presentation only, switched here so the shared
-        // upstream state machine (this file) and binder stay byte-for-byte upstream-shaped.
-        binder.smbraille = prefs.smbrailleStyle
         if (idle) {
             // Must match the camera hole exactly: pure opaque black (or red while calibrating).
             try { pillBg.colors = null } catch (_: Exception) {}
@@ -803,19 +810,63 @@ class IslandOverlay(
         if (touchAttached) applyWindow(touchView, touchParams, touch = true)
     }
 
-    /** The touch window takes touches only while the island shows (the drawing window never does, unless it's alone). */
+    /**
+     * The touch window takes touches only while the island shows (the drawing
+     * window never does, unless it's alone). v1.11.5: the flag change is
+     * pushed to the window manager immediately — previously it only mutated
+     * the params object and reached the window on the next setWindow, so a
+     * render that early-returned (unchanged signature) or a foreground-app
+     * transition could leave the visible island with a NOT_TOUCHABLE touch
+     * window: visible on the launcher, dead over another app.
+     */
     private fun setTouchable(on: Boolean) {
         val lp = if (touchAttached) touchParams else params
-        lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val newFlags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (newFlags == lp.flags) return
+        lp.flags = newFlags
+        if (touchAttached) {
+            applyWindow(touchView, touchParams, touch = true, force = true)
+        }
+        if (!touchAttached && attached) {
+            applyWindow(root, params, touch = false, force = true)
+        }
     }
 
-    private fun applyWindow(v: View, p: WindowManager.LayoutParams, touch: Boolean) {
+    private fun applyWindow(v: View, p: WindowManager.LayoutParams, touch: Boolean, force: Boolean = false) {
         val k = "${p.x},${p.y},${p.width},${p.height},${p.flags},${p.softInputMode}"
-        if (k == (if (touch) touchApplied else drawApplied)) return
+        if (!force && k == (if (touch) touchApplied else drawApplied)) return
         try {
             wm.updateViewLayout(v, p)
             if (touch) touchApplied = k else drawApplied = k
         } catch (_: Exception) {}
+    }
+
+    /**
+     * v1.11.5 foreground-transition hardening: re-assert both windows after
+     * the confirmed foreground package changes. Re-adds a touch window the
+     * system dropped, re-applies the current touchable state (visible island
+     * = touchable over ANY foreground app; hidden-by-suppression = not),
+     * and clears the apply-cache so the layout is pushed again. Source-app
+     * suppression is untouched: a suppressed island renders HIDDEN, gets
+     * NOT_TOUCHABLE, and there is correctly nothing to swipe.
+     */
+    private fun reassertWindows() {
+        if (!attached) return
+        if (touchAttached && !touchView.isAttachedToWindow) {
+            touchAttached = false
+            try {
+                wm.addView(touchView, touchParams)
+                touchAttached = true
+            } catch (_: Exception) {}
+        } else if (!touchAttached) {
+            try {
+                wm.addView(touchView, touchParams)
+                touchAttached = true
+            } catch (_: Exception) {}
+        }
+        drawApplied = ""; touchApplied = ""
+        setTouchable(mode != Mode.HIDDEN)
+        setWindow(curW, curH)
     }
 
     /**
@@ -836,12 +887,24 @@ class IslandOverlay(
         return handled
     }
 
-    /** Whether a screen point falls on the pill itself (not the bubble/spacer beside it). */
+    /**
+     * Whether a screen point falls on the pill's touch surface. The primary
+     * test is the pill rect; during a resize animation its laid-out rect can
+     * lag the touch window, so a point inside the touch window itself (which
+     * covers exactly the island + bubble slack) also counts — a stationary
+     * tap there still passes through untouched, so the bubble keeps its tap.
+     */
     private fun isInsidePill(rawX: Float, rawY: Float): Boolean {
         if (pill.width <= 0 || pill.height <= 0) return true // touch window covers only the island
         pill.getLocationOnScreen(pillLoc)
-        return rawX >= pillLoc[0] && rawX < pillLoc[0] + pill.width &&
-            rawY >= pillLoc[1] && rawY < pillLoc[1] + pill.height
+        if (rawX >= pillLoc[0] && rawX < pillLoc[0] + pill.width &&
+            rawY >= pillLoc[1] && rawY < pillLoc[1] + pill.height) return true
+        if (touchView.width > 0 && touchView.height > 0) {
+            touchView.getLocationOnScreen(pillLoc)
+            return rawX >= pillLoc[0] && rawX < pillLoc[0] + touchView.width &&
+                rawY >= pillLoc[1] && rawY < pillLoc[1] + touchView.height
+        }
+        return false
     }
 
     /** Sends a synthesized ACTION_CANCEL through the island views (clears pressed/click state). */
@@ -1024,6 +1087,7 @@ class IslandOverlay(
         handler.removeCallbacks(collapseRunnable)
         val wasInput = input != null
         queueOpen = false
+        binder.lyricsExpandedFor = null
         expandedId = null
         stickyPeekId = null
         if (wasInput) endInput()
@@ -1092,6 +1156,12 @@ class IslandOverlay(
         preferredId = id
         val a = IslandRepository.get(id)
         if (a != null && (a.actions.isNotEmpty() || a.text != null)) expand(id) else collapse()
+    }
+
+    /** v1.11.5: lyrics expanded/collapsed in the binder — re-measure the card so it reflows downward. */
+    override fun lyricsExpansionChanged() {
+        lastSig = ""; lastKey = ""
+        refresh(force = true)
     }
 
     override fun media(a: IslandActivity, cmd: ContentBinder.MediaCmd) {

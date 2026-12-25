@@ -71,16 +71,20 @@ ScreenCapture, Plan, Recordings — package-adjusted under
 `dynamicisland/recording/`, cards posted to the island repository instead of
 the module SDK) as the island's native Record tool.
 
-The Smbraille style renders the SMbraille FIGlet font by Sam Hocevar (2006), from TOIlet's
-`smbraille.tlf`, under the Do What The Fuck You Want To Public License, Version 2:
+The Nothing Phone global theme (v1.11.5) is ported from Nothing Modes
+(https://github.com/tdvorak/nothing-modes — `ui/theme/NothingModesTheme.kt`,
+`NothingTypography.kt`, `NothingShapes.kt`, `NothingSpacing.kt` and the bundled
+fonts `doto.ttf`, `space_grotesk.ttf`, `space_mono_regular.ttf`,
+`space_mono_bold.ttf`) at commit 5bc79e99113893ccfbbdb95b6f33ab166158820e,
+under the GNU General Public License v3 — the same licence as Omnity. Ported
+files keep their attribution headers: `ui/theme/NothingTheme.kt` (app +
+island) and the "nothing" palette in `dynamicisland/ui/Theme.kt`. Fonts:
+Space Grotesk and Space Mono under the SIL Open Font License; Doto (Google)
+under the SIL Open Font License 1.1 (see the reference's
+`ui/src/main/assets/doto_ofl.txt`). No proprietary Nothing assets are copied.
 
-> This font is free software. It comes without any warranty, to the extent permitted by
-> applicable law. You can redistribute it and/or modify it under the terms of the Do What
-> The Fuck You Want To Public License, Version 2, as published by Sam Hocevar.
-
-The glyph shapes are generated from that font file into
-`app/src/main/java/com/darkian/omnity/dynamicisland/ui/Smbraille.kt`; the metal colouring
-reproduces `toilet -F metal`'s band assignment (see that file). Omnity never runs `toilet`.
+(History: the former braille-dot pill style and its renderer were removed in
+v1.11.5, replaced by this global theme system.)
 
 > MIT License
 >

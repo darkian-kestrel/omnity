@@ -11,7 +11,6 @@ package com.darkian.omnity.dynamicisland.core
 import android.content.Context
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.DynamicIslandSettings
-import com.darkian.omnity.data.settings.DynamicIslandStyle
 import com.darkian.omnity.dynamicisland.core.tools.ToolLayout
 
 class Prefs(context: Context) {
@@ -186,8 +185,9 @@ class Prefs(context: Context) {
     /** 50..200 % animation speed. */
     val animSpeed get() = island.animSpeed / 100f
 
-    /** Omnity's drawing style (Default pill, or the Smbraille treatment). */
-    val smbrailleStyle: Boolean get() = island.style == DynamicIslandStyle.SMBRAILLE
+    /** v1.11.5 shared global theme (app + island); the island palette ([theme]) layers under it. */
+    val globalTheme: com.darkian.omnity.data.settings.GlobalTheme
+        get() = AppSettings.theme.value.globalTheme
 
     // Per-app control
     fun seenApps(): Set<String> = island.seenApps

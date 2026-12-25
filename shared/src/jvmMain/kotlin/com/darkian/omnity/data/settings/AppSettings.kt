@@ -218,8 +218,45 @@ enum class TextWeight(val label: String, val minimum: Int) {
     REGULAR("Regular", 400), MEDIUM("Medium", 500), BOLD("Bold", 700),
 }
 
+/**
+ * The shared GLOBAL application theme (v1.11.5): one identity for the whole
+ * app and the Dynamic Island. [OMNITY] is Omnity's own generated scheme;
+ * [NOTHING] is the Nothing Phone theme ported from Nothing Modes (GPL-3.0,
+ * commit 5bc79e99113893ccfbbdb95b6f33ab166158820e — see THIRD_PARTY_NOTICES.md).
+ * The light/dark/system choice stays [ThemeSettings.mode] on top of either.
+ */
+@Serializable
+enum class GlobalTheme(val label: String, val summary: String) {
+    OMNITY("Omnity", "Omnity's own colours, fonts and shapes"),
+    NOTHING("Nothing Phone", "Nothing's black-and-white hardware identity: Space Grotesk, dot-matrix numerals, crimson signal colour"),
+}
+
+/**
+ * The navigation-bar-only style layer (v1.11.5): an independent layer applied
+ * ONLY to the navigation bar, on top of any [GlobalTheme]. It never restyles
+ * app screens or the island. Existing installs carry no saved value here, so
+ * they migrate to [FOLLOW_GLOBAL], which changes nothing they already see.
+ */
+@Serializable
+enum class NavbarStyle(val label: String, val summary: String) {
+    FOLLOW_GLOBAL("Follow global theme", "The navigation bar takes the global theme's colours"),
+    NOTHING("Nothing", "Nothing black-and-white navigation bar"),
+    MONO_DARK("Mono dark", "Matte black navigation bar"),
+    MONO_LIGHT("Mono light", "Warm paper navigation bar"),
+}
+
+/** Which global theme a resolved navigation-bar style follows (precedence: navbar layer > global theme). */
+fun effectiveNavbarStyle(global: GlobalTheme, navbar: NavbarStyle): NavbarStyle = when (navbar) {
+    NavbarStyle.FOLLOW_GLOBAL -> if (global == GlobalTheme.NOTHING) NavbarStyle.NOTHING else NavbarStyle.MONO_DARK
+    else -> navbar
+}
+
 @Serializable
 data class ThemeSettings(
+    /** The shared global theme for app + island (v1.11.5; absent in old saves, reads as Omnity). */
+    val globalTheme: GlobalTheme = GlobalTheme.OMNITY,
+    /** Navigation-bar-only override layer (v1.11.5; absent in old saves, follows the global theme). */
+    val navbarStyle: NavbarStyle = NavbarStyle.FOLLOW_GLOBAL,
     val mode: ThemeMode = ThemeMode.SYSTEM,
     /** Material You wallpaper colors, on Android 12 and later. */
     val dynamicColor: Boolean = false,
@@ -1186,16 +1223,11 @@ data class LyricsSettings(
 val DEFAULT_LYRICS_SOURCES = LyricsSource.entries.map(::LyricsSourceEntry)
 
 /**
- * How the Dynamic Island pill is drawn, in the order Settings offers them. [DEFAULT] is the
- * pill the upstream Dynamic Island for Android draws; [SMBRAILLE] is a native treatment of
- * the braille-dot text `toilet -f smbraille -F metal` makes. The style changes presentation
- * only: which activities run, and what their buttons do, is the same either way.
+ * How the Dynamic Island pill is drawn. There is one pill style (the upstream
+ * treatment); the v1.11.5 global theme system (see [GlobalTheme]) colours it.
+ * The former `style` field and its second renderer were removed in v1.11.5:
+ * saves carrying them still decode (the field is simply no longer read).
  */
-@Serializable
-enum class DynamicIslandStyle(val label: String, val summary: String) {
-    DEFAULT("Default", "The original pill: artwork, animated bars and transport controls"),
-    SMBRAILLE("Smbraille", "Braille-dot text with metal colours, like toilet -f smbraille -F metal"),
-}
 
 /**
  * The optional Dynamic Island (Settings › Dynamic Island): off until turned on, and doing
@@ -1212,7 +1244,6 @@ enum class DynamicIslandStyle(val label: String, val summary: String) {
 @Serializable
 data class DynamicIslandSettings(
     val enabled: Boolean = false,
-    val style: DynamicIslandStyle = DynamicIslandStyle.DEFAULT,
     // Features (upstream Prefs defaults: all on)
     val fMessages: Boolean = true,
     val fMedia: Boolean = true,
@@ -1254,7 +1285,12 @@ data class DynamicIslandSettings(
     val islandColor: Int = 0xFF000000.toInt(),
     val opacity: Int = 100,
     val outline: Boolean = false,
-    /** Island palette theme id (see the overlay's Themes); forgotten ids read as black. */
+    /**
+     * Island-only palette id (Settings › Dynamic Island › Island palette; see the
+     * overlay's Themes). This layer colours ONLY the island and is independent of
+     * the global theme and the navigation-bar style; the Nothing global theme
+     * takes precedence over it for the island while it is selected (v1.11.5).
+     */
     val theme: String = "glass",
     val holeAdjust: Int = 0,
     val calibrate: Boolean = false,

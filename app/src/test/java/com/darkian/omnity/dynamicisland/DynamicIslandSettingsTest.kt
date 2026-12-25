@@ -2,35 +2,28 @@ package com.darkian.omnity.dynamicisland
 
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.DynamicIslandSettings
-import com.darkian.omnity.data.settings.DynamicIslandStyle
 import com.darkian.omnity.data.settings.SettingsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The island's settings: off and Default until chosen, kept across restarts, tolerant of old saves. */
+/** The island's settings: off until chosen, kept across restarts, tolerant of old saves. */
 class DynamicIslandSettingsTest {
 
-    @Test fun startsOffWithTheDefaultStyleFirst() {
+    @Test fun startsOff() {
         val fresh = DynamicIslandSettings()
         assertFalse(fresh.enabled)
-        assertEquals(DynamicIslandStyle.DEFAULT, fresh.style)
-        // The order Settings offers them in: Default (upstream's pill) first, then Smbraille.
-        assertEquals(
-            listOf(DynamicIslandStyle.DEFAULT, DynamicIslandStyle.SMBRAILLE),
-            DynamicIslandStyle.entries,
-        )
     }
 
     @Test fun theChoiceRoundTripsThroughTheSavedDocument() {
         val state = SettingsState(
-            dynamicIsland = DynamicIslandSettings(enabled = true, style = DynamicIslandStyle.SMBRAILLE),
+            dynamicIsland = DynamicIslandSettings(enabled = true),
         )
         val saved = AppSettings.json.encodeToString(SettingsState.serializer(), state)
         val back = AppSettings.json.decodeFromString(SettingsState.serializer(), saved)
         assertEquals(state.dynamicIsland, back.dynamicIsland)
-        assertEquals(true, back.dynamicIsland.enabled)
-        assertEquals(DynamicIslandStyle.SMBRAILLE, back.dynamicIsland.style)
+        assertTrue(back.dynamicIsland.enabled)
     }
 
     @Test fun settingsSavedBeforeTheIslandExistedReadBackOffAndDefault() {
@@ -39,13 +32,15 @@ class DynamicIslandSettingsTest {
         assertEquals(DynamicIslandSettings(), back.dynamicIsland)
     }
 
-    @Test fun aStyleFromAnotherVersionFallsBackToDefaultInsteadOfFailing() {
+    @Test fun aRemovedStyleFieldFromAnOldSaveIsIgnoredNotFatal() {
+        // v1.11.5 removed the second pill style: saves carrying the old field
+        // (any value, known or unknown) still decode, keeping every other choice.
         val back = AppSettings.json.decodeFromString(
             SettingsState.serializer(),
-            """{"dynamicIsland":{"enabled":true,"style":"SOME_FUTURE_STYLE"}}""",
+            """{"dynamicIsland":{"enabled":true,"style":"SOME_FUTURE_STYLE","theme":"ocean"}}""",
         )
-        assertEquals(true, back.dynamicIsland.enabled)
-        assertEquals(DynamicIslandStyle.DEFAULT, back.dynamicIsland.style)
+        assertTrue(back.dynamicIsland.enabled)
+        assertEquals("ocean", back.dynamicIsland.theme)
     }
 
     @Test fun theStateSerializerIsThePersistedOne() {
@@ -58,6 +53,5 @@ class DynamicIslandSettingsTest {
             DynamicIslandSettings(enabled = true),
             AppSettings.json.decodeFromString(SettingsState.serializer(), encoded).dynamicIsland,
         )
-        assertEquals(DynamicIslandStyle.DEFAULT.name, DynamicIslandStyle.entries.first().name)
     }
 }

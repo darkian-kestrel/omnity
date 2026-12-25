@@ -18,9 +18,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import androidx.core.content.ContextCompat
 import com.darkian.omnity.R
 import com.darkian.omnity.dynamicisland.core.ActionStyle
@@ -60,6 +57,8 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         fun toolLongPress(id: String) {}
         /** A row in the "all activities" list was tapped. */
         fun stackPick(id: String) {}
+        /** v1.11.5: expanded lyrics were toggled; the overlay re-measures and reflows the card downward. */
+        fun lyricsExpansionChanged() {}
     }
 
     enum class MediaCmd { PREV, TOGGLE, NEXT, CYCLE_MODE }
@@ -77,14 +76,12 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
     private val pal get() = host.palette
 
     /**
-     * Omnity's Smbraille drawing style (Settings › Dynamic Island › Style): when set, the
-     * text this binder writes through [label] is rendered with the real SMbraille font
-     * (see [Smbraille]) in toilet's metal bands, instead of plain text. Presentation only:
-     * the activity, its actions and this binder's structure are upstream's either way.
-     * Buttons, the reply field and tool labels the user must tap/read at a glance are set
-     * by other code in this file and stay plain (SMbraille has no buttons).
+     * v1.11.5 expanded-lyrics state: the activity id whose lyrics region is
+     * expanded (null = collapsed). The region lives below the header in the
+     * card's own column, so expanding it reflows the controls downward; it
+     * never overlays them. Reset when the track/activity changes.
      */
-    var smbraille: Boolean = false
+    var lyricsExpandedFor: String? = null
 
     // ------------------------------------------------------------------ compact
 
@@ -102,12 +99,6 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         left.addView(lead, FrameLayout.LayoutParams(size, size, Gravity.START or Gravity.CENTER_VERTICAL))
 
         val trailing: View = when {
-            a.kind == Kind.MEDIA && smbraille -> {
-                // Smbraille style: the compact pill's right side is the braille word, as the
-                // previous Omnity presenter drew it (bars stay the Default style's right side).
-                val word = (a.compactText ?: a.title).toString().trim().split(Regex("\\s+")).firstOrNull().orEmpty()
-                label(word.ifBlank { a.title }, a.accent, 13f, bold = true).also { right.addView(it, trailingParams()) }
-            }
             a.kind == Kind.MEDIA -> {
                 // The compact pill, unchanged (v1.11.3 correction): upstream's
                 // layout — artwork left, soundwave right, nothing else. The
@@ -144,7 +135,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         }
         // Decorative trailing art stays out of TalkBack; the media pill's
         // transport targets are real controls and stay reachable.
-        if (!(a.kind == Kind.MEDIA && !smbraille)) {
+        if (a.kind != Kind.MEDIA) {
             trailing.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     }
@@ -222,16 +213,26 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         }
         col.addView(header)
 
-        // v1.11.4: the currently sung line sits between the title/artist and
-        // the progress bar. It is the player's own synced line (see
-        // IslandLyrics): one line, once — never a second feed or a repeat.
-        // No synced lyrics on this activity (another app's session, plain
-        // lyrics, still loading) adds no view at all; during an instrumental
-        // break the reserved line simply stays blank.
+        // v1.11.4/5 lyrics: the currently sung line sits between the
+        // title/artist header and the progress bar — the player's own synced
+        // line (see IslandLyrics): one feed, no polling, no repeat. Tapping
+        // it expands the full lyrics DOWNWARD from the header: the region is
+        // a child of this same vertical column (header first, controls after
+        // it), capped and internally scrollable, so expanding reflows every
+        // control below it and can never draw over the header or controls.
+        // No synced lyrics adds no view at all; during an instrumental break
+        // the reserved line simply stays blank.
         var lyricLabel: TextView? = null
+        var lyricLineViews: List<View> = emptyList()
+        var lyricScroll: android.widget.ScrollView? = null
         if (a.kind == Kind.MEDIA && a.lyricSynced != null && a.media != null) {
-            val offset = lyricsOffset(AppSettings.lyrics.value.offsets[a.lyricVideoId], a.lyricSynced)
-            val now = IslandLyrics.currentText(a.lyricSynced.lines, mediaPosition(a.media!!) + offset) ?: ""
+            if (lyricsExpandedFor != null && lyricsExpandedFor != a.id) lyricsExpandedFor = null
+            val synced = a.lyricSynced
+            val offset = lyricsOffset(AppSettings.lyrics.value.offsets[a.lyricVideoId], synced)
+            val posNow = mediaPosition(a.media) + offset
+            val now = IslandLyrics.currentText(synced.lines, posNow) ?: ""
+            val nowIndex = IslandLyrics.currentIndex(synced.lines, posNow)
+            val lyricsBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             val tv = label(now, pal.fg2, 14f, maxLines = 2)
             // Reserve one line's height so an instrumental break (nothing
             // sung) neither leaves a hole nor lets the card jump/clip when
@@ -239,13 +240,48 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             tv.minHeight = (TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP, 14f * scale * 1.35f, ctx.resources.displayMetrics,
             )).toInt()
+            val expanded = lyricsExpandedFor == a.id
+            tv.isClickable = true
+            tv.contentDescription = if (expanded) "Collapse lyrics" else "Show all lyrics"
+            tv.setOnClickListener {
+                lyricsExpandedFor = if (lyricsExpandedFor == a.id) null else a.id
+                host.lyricsExpansionChanged()
+            }
             lyricLabel = tv
-            col.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+            lyricsBox.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            if (expanded) {
+                val linesCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                val views = synced.lines.mapIndexed { i, line ->
+                    if (line.text.isBlank()) {
+                        View(ctx).apply { minimumHeight = dp(10) }
+                    } else {
+                        label(line.text.trim(), if (i == nowIndex) pal.fg else pal.fg2, 14f, bold = i == nowIndex, maxLines = 3)
+                    }.also { v ->
+                        linesCol.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+                    }
+                }
+                lyricLineViews = views
+                val capDp = IslandLyrics.expandedCapDp(
+                    screenHeightDp = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density).toInt(),
+                    headerAndControlsDp = 340,
+                )
+                val scroll = android.widget.ScrollView(ctx).apply {
+                    isVerticalScrollBarEnabled = false
+                    addView(linesCol)
+                }
+                lyricScroll = scroll
+                lyricsBox.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(capDp)).apply { topMargin = dp(6) })
+                if (nowIndex in views.indices) {
+                    val target = views[nowIndex]
+                    scroll.post { scroll.scrollTo(0, target.top.coerceAtLeast(0)) }
+                }
+            }
+            col.addView(lyricsBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         }
 
         // Media controls
         if (a.kind == Kind.MEDIA && a.media != null) {
-            col.addView(mediaSection(a, lyricLabel), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+            col.addView(mediaSection(a, lyricLabel, lyricLineViews, lyricScroll), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         } else if (a.progress >= 0) {
             col.addView(LineProgress(ctx).apply { color = a.accent; progress = a.progress },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(12) })
@@ -267,9 +303,9 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             // Always offer an explicit "Open" so tapping the island can be used just to preview.
             val acts = if (canOpen && a.onTap == null) base.take(2) + IslandAction("Open", onClick = { host.open(a) }) else base.take(3)
             if (acts.isNotEmpty() && a.kind != Kind.MEDIA) {
-                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 acts.forEach { act ->
-                    row.addView(actionButton(act, a), LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+                    row.addView(actionButton(act, a), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
                 }
                 col.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
             }
@@ -287,7 +323,12 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         return pos.coerceAtLeast(0L)
     }
 
-    private fun mediaSection(a: IslandActivity, lyricLabel: TextView? = null): View {
+    private fun mediaSection(
+        a: IslandActivity,
+        lyricLabel: TextView? = null,
+        lyricLineViews: List<View> = emptyList(),
+        lyricScroll: android.widget.ScrollView? = null,
+    ): View {
         val c = a.media!!
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val bar = LineProgress(ctx).apply { color = pal.fg }
@@ -323,6 +364,23 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                     if (text != lastLyric) {
                         lastLyric = text
                         applyLabelText(lyricLabel, text, pal.fg2, 14f, 2)
+                        // Expanded region (v1.11.5): move the highlight to the
+                        // sung line and keep it scrolled into view — same feed.
+                        if (lyricLineViews.isNotEmpty()) {
+                            val idx = IslandLyrics.currentIndex(synced.lines, pos + offset)
+                            lyricLineViews.forEachIndexed { i, v ->
+                                if (v is TextView) {
+                                    val cur = i == idx
+                                    v.setTextColor(if (cur) pal.fg else pal.fg2)
+                                    v.typeface = if (cur) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+                                }
+                            }
+                            val sv = lyricScroll
+                            if (sv != null && idx in lyricLineViews.indices) {
+                                val target = lyricLineViews[idx]
+                                sv.post { sv.scrollTo(0, target.top.coerceAtLeast(0)) }
+                            }
+                        }
                     }
                 }
             }
@@ -490,21 +548,58 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         return col
     }
 
-    private fun actionButton(act: IslandAction, a: IslandActivity?): View = TextView(ctx).apply {
-        text = act.title
-        setTextColor(if (act.style == ActionStyle.NORMAL) pal.fg else Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+    /**
+     * v1.11.5 vertical action popover item: the action's icon sits ABOVE its
+     * title, the title centred directly below the icon (long/localised labels
+     * wrap to two lines and ellipsise; text size follows accessibility
+     * scaling). The icon comes from Omnity's symbol_* set (see ActionIcons).
+     */
+    private fun actionButton(act: IslandAction, a: IslandActivity?): View {
+        val fg = if (act.style == ActionStyle.NORMAL) pal.fg else Color.WHITE
         val bg = when (act.style) {
             ActionStyle.POSITIVE -> Colors.GREEN
             ActionStyle.NEGATIVE -> Colors.RED
             ActionStyle.NORMAL -> pal.surface
         }
-        background = rounded(bg, dp(20).toFloat())
-        foreground = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
-        setOnClickListener { if (a != null) host.perform(a, act) else act.onClick?.invoke() }
+        val iconRes = when (com.darkian.omnity.dynamicisland.core.ActionIcons.forTitle(act.title, act.style)) {
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.OPEN -> R.drawable.symbol_open_in_new_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.SHARE -> R.drawable.symbol_share
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.DOWNLOAD -> R.drawable.symbol_download_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.PLAYLIST -> R.drawable.symbol_playlist_add_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.REPEAT -> R.drawable.symbol_repeat_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.MORE -> R.drawable.symbol_more_horiz
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.CHECK -> R.drawable.symbol_check_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.CLOSE -> R.drawable.symbol_close_rounded
+            com.darkian.omnity.dynamicisland.core.ActionIconKind.GENERIC -> R.drawable.symbol_more_horiz
+        }
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            minimumHeight = dp(56)
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            background = rounded(bg, dp(20).toFloat())
+            foreground = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+            isClickable = true
+            contentDescription = act.title
+            addView(ImageView(ctx).apply {
+                setImageResource(iconRes)
+                setColorFilter(fg)
+                contentDescription = null
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(TextView(ctx).apply {
+                text = act.title
+                setTextColor(fg)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4)
+            })
+            setOnClickListener { if (a != null) host.perform(a, act) else act.onClick?.invoke() }
+        }
     }
 
     /** "✨ Suggest" chip, then the suggested replies (tap one to put it in the text field). */
@@ -745,59 +840,19 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
     private fun label(text: CharSequence, color: Int, sp: Float, bold: Boolean = false, maxLines: Int = 1) =
         TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (smbraille) sp * 0.62f else sp) * scale)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale)
             if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
-            this.maxLines = if (smbraille) Int.MAX_VALUE else maxLines
+            this.maxLines = maxLines
             ellipsize = TextUtils.TruncateAt.END
             includeFontPadding = false
             setLineSpacing(0f, 1.05f)
             applyLabelText(this, text, color, sp, maxLines)
         }
 
-    /**
-     * Writes a label's text (plain, or Smbraille when the style is on). Tickers that refresh
-     * a clock call this too, so a Smbraille chrono stays braille instead of flipping plain.
-     * In Smbraille mode the source text is wrapped to the island's width and each source
-     * line becomes two braille rows in toilet's metal bands (see [Smbraille.metalBand]);
-     * at most [maxLines] source lines are kept.
-     */
+    /** Writes a label's text; tickers that refresh a clock call this too. */
     private fun applyLabelText(tv: TextView, text: CharSequence, color: Int, sp: Float, maxLines: Int) {
-        if (!smbraille) {
-            tv.setTextColor(color)
-            tv.text = text
-            return
-        }
-        tv.typeface = android.graphics.Typeface.MONOSPACE
-        val sourceLines = maxLines.coerceAtLeast(1)
-        val out = SpannableStringBuilder()
-        var first = true
-        for (src in wrappedFor(text.toString(), sp, sourceLines)) {
-            val rows = Smbraille.render(src)
-            for ((y, row) in rows.withIndex()) {
-                if (!first) out.append("\n")
-                first = false
-                val start = out.length
-                out.append(row)
-                for (x in row.indices) {
-                    if (row[x] == ' ') continue
-                    val band = Smbraille.metalBand(x, y)
-                    out.setSpan(
-                        ForegroundColorSpan(Smbraille.METAL_COLORS[band]),
-                        start + x, start + x + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                    )
-                }
-            }
-        }
-        tv.text = out
-    }
-
-    /** Source lines that fit the island at [sp]: braille columns are wide, so wrap early. */
-    private fun wrappedFor(text: String, sp: Float, maxSourceLines: Int): List<String> {
-        val widthDp = ctx.resources.displayMetrics.widthPixels / ctx.resources.displayMetrics.density
-        // Monospace braille at sp pt is ~0.58*sp dp per column; a glyph averages ~3 columns.
-        val cols = ((widthDp - 84f) / (sp * 0.62f * 0.58f)).toInt().coerceIn(12, 64)
-        val chars = (cols / 3).coerceAtLeast(4)
-        return Smbraille.wrap(text, chars).take(maxSourceLines)
+        tv.setTextColor(color)
+        tv.text = text
     }
 
     private fun Drawable.copy(): Drawable = constantState?.newDrawable()?.mutate() ?: this

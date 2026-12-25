@@ -1,0 +1,1 @@
+Dynamic Island fixes: swipe down to expand now works over any app, expanded lyrics grow downward under the header, and action icons sit above their labels. Plus a shared Nothing Phone global theme for the app and island (Settings → Appearance → Global theme), with the former second pill style removed.

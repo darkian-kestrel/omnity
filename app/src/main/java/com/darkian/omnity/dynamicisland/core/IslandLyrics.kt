@@ -50,6 +50,32 @@ object IslandLyrics {
     fun currentText(lines: List<LyricLine>, positionMs: Long): String? =
         currentLine(lines, positionMs)?.text?.trim()?.takeIf { it.isNotEmpty() }
 
+    /**
+     * v1.11.5: the index of [currentLine] in [lines] (or -1 during a break /
+     * before the first line), for highlighting and scrolling the expanded
+     * lyrics region. Same momentAt source as [currentLine] — no second feed.
+     */
+    fun currentIndex(lines: List<LyricLine>, positionMs: Long): Int {
+        if (lines.isEmpty()) return -1
+        val cur = lines.momentAt(positionMs).current ?: return -1
+        if (cur.text.isBlank()) return -1
+        return lines.indexOf(cur)
+    }
+
+    /**
+     * v1.11.5 expanded-lyrics layout cap: the region below the header grows
+     * downward inside the card's column and is capped (in dp) so it can never
+     * cover the header or push the controls off the available island height;
+     * longer lyrics scroll inside the cap. Pure logic, unit-tested.
+     */
+    fun expandedCapDp(screenHeightDp: Int, headerAndControlsDp: Int, wantDp: Int = EXPANDED_CAP_DP): Int {
+        val room = (screenHeightDp / 2) - headerAndControlsDp
+        return wantDp.coerceAtMost(room.coerceAtLeast(MIN_EXPANDED_CAP_DP))
+    }
+
+    const val EXPANDED_CAP_DP = 176
+    const val MIN_EXPANDED_CAP_DP = 72
+
     /** Stable signature for the overlay's rebuild check (arrival/track change). */
     fun signature(videoId: String?, synced: Lyrics.Synced?): String {
         if (videoId == null || synced == null || synced.lines.isEmpty()) return ""

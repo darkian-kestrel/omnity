@@ -116,7 +116,7 @@ internal val SETTINGS_CATEGORIES = listOf(
     SettingsCategory(
         "look", "Appearance", "Theme, colour, page layout, glass, language and icon", AppIcons.Palette,
         listOf(
-            "Theme" to listOf("Theme", "Material look", "Pure black", "Fonts & readability"),
+            "Theme" to listOf("Theme", "Global theme", "Navigation bar style", "Material look", "Pure black", "Fonts & readability"),
             "Colour" to listOf("Color from artwork", "Material You", "Accent color", "Palette style", "Mini player takes the cover's colour"),
             "Pages" to listOf(
                 "Page layout", "Page buttons", "Full-screen playlist covers", "Playlist page background", "Liked Music cover",
@@ -129,7 +129,7 @@ internal val SETTINGS_CATEGORIES = listOf(
     SettingsCategory(
         "island", "Dynamic Island", "A pill around the camera hole for music, messages, calls and timers", AppIcons.DynamicIsland,
         listOf(
-            "Dynamic Island" to listOf("Dynamic Island", "Dynamic Island style"),
+            "Dynamic Island" to listOf("Dynamic Island"),
             "Access" to listOf("Notification access", "Accessibility access"),
             "Idle pill" to listOf("Idle pill", "Idle pill left", "Idle pill right"),
             "What it shows" to listOf(
@@ -143,7 +143,7 @@ internal val SETTINGS_CATEGORIES = listOf(
                 "Island hide foreground app", "Island unlock animation", "Island connectivity glimpses",
             ),
             "Look" to listOf(
-                "Island popup width", "Island popup large text", "Island theme", "Island opacity",
+                "Island popup width", "Island popup large text", "Island palette (island only)", "Island opacity",
                 "Island roundness", "Island size", "Island outline", "Island animation speed",
                 "Island calibrate camera hole",
             ),
