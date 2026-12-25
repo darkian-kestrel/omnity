@@ -1,0 +1,224 @@
+name: OpenCode — restore Dynamic Island upstream parity
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Omnity branch to update"
+        required: true
+        default: "main"
+        type: string
+      model:
+        description: "OpenCode model"
+        required: true
+        default: "opencode/muse-ember-1.1-free"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opencode-dynamic-island-port-${{ inputs.target_branch }}
+  cancel-in-progress: false
+
+jobs:
+  port-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TARGET_BRANCH: ${{ inputs.target_branch }}
+      MODEL: ${{ inputs.model }}
+    steps:
+      - name: Check out Omnity target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install OpenCode and the Toilet reference renderer
+        run: |
+          set -euo pipefail
+          npm install --global @opencode/cli@latest
+          sudo apt-get update
+          sudo apt-get install --yes toilet figlet
+
+      - name: Clone the exact upstream implementation
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/ajitpal/dynamic-island-android.git "$RUNNER_TEMP/dynamic-island-upstream"
+          git -C "$RUNNER_TEMP/dynamic-island-upstream" rev-parse HEAD | tee "$RUNNER_TEMP/upstream-commit.txt"
+          test -f "$RUNNER_TEMP/dynamic-island-upstream/LICENSE"
+
+      - name: Step 0 — record the unmodified baseline
+        id: baseline
+        continue-on-error: true
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 \
+            :app:compileDebugKotlin :app:testDebugUnitTest \
+            2>&1 | tee "$RUNNER_TEMP/baseline-gradle.log"
+          status=${PIPESTATUS[0]}
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          echo "Baseline Gradle exit code: $status"
+          exit 0
+
+      - name: Inspect the exact SMBraille reference output
+        run: |
+          set -euo pipefail
+          {
+            echo "=== toilet -f smbraille -F metal ==="
+            toilet -f smbraille -F metal "Omnity"
+            echo
+            echo "=== installed SMBraille FIGlet font ==="
+            find /usr/share -type f -iname '*smbraille*' -print
+            font="$(find /usr/share -type f -iname 'smbraille.flf' -print -quit)"
+            if [ -n "$font" ]; then
+              sed -n '1,100p' "$font"
+            fi
+          } | tee "$RUNNER_TEMP/smbraille-reference.txt"
+
+      - name: Investigate and execute the complete upstream port
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
+          You are implementing a complete, fidelity-first port of ajitpal/dynamic-island-android into Omnity. This is not a small adaptation or a bug-fix patch. Execute the work, validate it, and leave a clean, reviewable diff. The workflow—not you—will commit and push.
+
+          REPOSITORIES
+          - Target: this Omnity checkout.
+          - Upstream source: $RUNNER_TEMP/dynamic-island-upstream (exact cloned upstream revision is recorded in $RUNNER_TEMP/upstream-commit.txt).
+          - UI quality reference: Dotch / Dynamic Notch Island by DotGrid. Dotch is proprietary and no public source repository or open-source licence was found. Do not copy its code or assets. Reproduce the level of polish and the visual qualities described below using Omnity's own implementation.
+          - SMBraille reference: the actual command is `toilet -f smbraille -F metal`. The installed `toilet` command and font definition are available in this runner. The exact reference output and font file are captured in $RUNNER_TEMP/smbraille-reference.txt.
+
+          MANDATORY STEP 0 — BASELINE AUDIT BEFORE EDITING
+          1. Inspect git status, current HEAD, recent relevant commits, project instructions (AGENTS.md and equivalent), module layout, Gradle configuration, and the current Dynamic Island implementation.
+          2. Read the baseline build/test log at $RUNNER_TEMP/baseline-gradle.log and record the exact pre-existing failures, if any. Do not attribute pre-existing failures to your changes.
+          3. Inspect the entire upstream repository: source files, resources, manifest, Gradle configuration, dependencies, assets, documentation, and licence. Build a complete inventory of its runtime components and their dependency relationships.
+          4. Inspect every existing Omnity Dynamic Island file and every integration point before changing anything.
+          5. Inspect the SMBraille reference output and the actual FIGlet font definition. Determine precisely how the font's glyphs, layout, smushing/spacing and metal colour filter work. Do not infer the font from a screenshot or approximate it with randomly placed dots.
+          6. Write a concrete port map and compatibility plan, then execute it. Do not stop after producing a plan.
+
+          PRIMARY OBJECTIVE — COMPLETE UPSTREAM PORT
+          Port the entire Dynamic Island implementation, not just selected classes or the visible overlay. Preserve upstream's architecture and runtime behaviour as closely as possible, including every applicable:
+          - service, receiver, manager, controller, repository, model and state holder;
+          - accessibility service, foreground-app tracking, event filtering and lifecycle handling;
+          - notification listener and notification parsing/dispatch;
+          - media-session integration, playback/activity detection and activity prioritisation;
+          - overlay window architecture, including separate drawing/touch windows where upstream uses them;
+          - visibility state machine, hide/show rules, compact/expanded/stacked states and transition coordination;
+          - touch handling, gestures, click targets, drag/position logic and interaction semantics;
+          - animation systems, dimensions, insets, cutout handling, orientation/configuration changes and screen lifecycle;
+          - layouts, drawables, icons, fonts, themes, values, XML resources, assets and supporting utilities;
+          - settings, persistence, permissions/onboarding flows, diagnostics and error handling;
+          - dependencies, build configuration and any other runtime support required for feature parity.
+
+          Do not selectively omit a component because it appears unnecessary at first glance. Do not replace upstream mechanisms with simpler Omnity-specific equivalents. Do not retain the current reduced implementation as a parallel implementation. Inventory every upstream file and account for each one as ported, adapted for a concrete compatibility reason, or genuinely inapplicable with an explicit explanation. Preserve upstream behaviour even when its implementation looks more elaborate than the existing Omnity code.
+
+          INTEGRATION BOUNDARY
+          - Integrate the complete port with Omnity's application, playback/media session, notifications, navigation, settings and branding.
+          - Resolve namespace/package collisions, dependency conflicts, manifest merges, resource collisions and application lifecycle differences at the integration boundary.
+          - Do not replace Omnity's Application class, root navigation, unrelated playback stack, or unrelated Gradle architecture.
+          - Avoid duplicate services, competing overlay managers, duplicated event pipelines and dead code from the previous partial port.
+          - Keep upstream attribution and comply with its repository licence. Preserve required copyright and licence notices.
+          - Do not silently change upstream semantics to make the port easier.
+
+          VISUAL QUALITY — DOTCH-LEVEL POLISH, NOT UPSTREAM'S BARE UI
+          The upstream project is the behavioural and architectural foundation, not the final visual-design ceiling. Its UI is currently too rigid and bare. Omnity's island must feel fluid, refined and intentional, comparable in polish and smoothness to Dotch:
+          - camera-cutout-aware floating island with carefully tuned geometry, alignment and proportions;
+          - fluid, continuous compact-to-expanded morphs rather than abrupt size/state swaps;
+          - polished easing, spring/motion curves, coordinated content and container transitions, no jarring jumps or flicker;
+          - refined black/translucent-glass surfaces, subtle depth and highlights, and album-art-derived colour where appropriate;
+          - compact and expanded presentations with deliberate hierarchy, spacing, typography and iconography;
+          - multiple simultaneous activities represented as coherent bubbles or stacked cards rather than a rigid list;
+          - responsive gestures and interaction feedback; configurable dimensions/position where the existing product supports it;
+          - correct behaviour around fullscreen games/videos, status/navigation bars, Recents, Quick Settings, lock screen and system UI.
+          Use Omnity's existing motion/design system where appropriate, but do not let it compromise the upstream state machine or overlay lifecycle. Inspect Dotch references available in the workspace/repository if any; otherwise use the visual requirements above. Do not claim to have copied Dotch source.
+
+          SMBRAILLE — IMPLEMENT THE REAL FONT, NOT RANDOM DOTS
+          Current Omnity SMBraille output looks like arbitrary dots and is not acceptable. The user expects the recognizable SMBraille FIGlet font style produced by `toilet -f smbraille -F metal`.
+          - Use the installed Toilet command and the captured font file/output as the source of truth.
+          - Inspect the FIGlet .flf font header, glyph definitions, hardblank, layout rules, glyph width/height, spacing/smushing behaviour and the metal filter's colour treatment.
+          - Trace how arbitrary input strings are transformed into composed multi-row glyph output. Reproduce the actual glyph shapes and layout in the Android renderer. This is a font/rendering problem, not a request to scatter braille dots or draw a generic 3x5 dot matrix.
+          - Implement a proper reusable SMBraille font renderer or equivalent Android-native glyph mapping/layout engine. It must support the characters Omnity actually displays, handle unsupported characters deliberately, and render whole strings consistently.
+          - Reproduce the metal appearance as a visual treatment where feasible, while keeping text legible at island sizes.
+          - Do not invoke the Toilet binary at runtime in the Android app. Use it as a development/reference tool and implement the rendering natively.
+          - Add tests for glyph mapping, spacing/layout, unsupported characters and representative strings. Compare rendered output against the reference for several inputs, not only one word.
+          - If the existing font file's licence does not permit bundling, preserve its algorithmic behaviour with a clean-room implementation and document the source/licensing decision. Do not silently copy an unlicensed font asset.
+
+          REGRESSION AND ACCEPTANCE REQUIREMENTS
+          1. The complete upstream runtime component inventory is accounted for; no arbitrary scope reduction.
+          2. Existing partial Omnity Dynamic Island implementation is replaced or fully reconciled; no competing implementations remain.
+          3. Accessibility service remains discoverable and enableable; notification/media permissions and onboarding remain functional.
+          4. Island remains stable across app launches, Recents, Quick Settings open/close, notification shade transitions, foreground-app changes, playback start/pause/track change/stop, and source-app foreground/background transitions. Specifically prevent the observed endless flash/disappear loop.
+          5. Overlay lifecycle does not repeatedly detach/recreate windows or oscillate visibility because of transient accessibility events.
+          6. Compact/expanded interactions, tap targets, gestures, multiple activities and media controls work.
+          7. Animations are smooth and coherent; visual design is not a bare upstream clone.
+          8. SMBraille is recognizably the actual `toilet -f smbraille -F metal` font treatment, not random dots.
+          9. Add or update automated tests for the critical state transitions and SMBraille renderer.
+          10. Run relevant tests, compile/build checks, and git diff --check. Review the entire diff for accidental unrelated changes.
+
+          VALIDATION
+          - First run focused tests/compile tasks after each coherent port stage.
+          - Run the relevant Omnity app tests and `./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest` at the end.
+          - If the final checks fail, investigate and fix failures introduced by your changes. Compare against the Step 0 baseline log; do not hide or relabel pre-existing failures.
+          - Do not disable tests, lint, minification, or compiler checks to manufacture a pass.
+          - Run `git diff --check`, inspect `git diff --stat`, and inspect the complete diff.
+          - Produce a final report with upstream revision, full component inventory accounting, integration deviations and reasons, Dotch-inspired UI work, SMBraille renderer method/licensing, tests and exact results, and any unresolved blocker.
+
+          EXECUTION RULES
+          - Implement the complete port. Do not stop after research, a plan, or a partial subset.
+          - Do not commit, push, create tags, dispatch other workflows, or publish. The workflow owns the commit.
+          - Do not edit .github/workflows/*.
+          - Do not modify unrelated Omnity features or version numbers.
+          - Do not add TDLib build jobs or rebuild TDLib as part of this task.
+          - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
+          PROMPT
+
+          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
+
+      - name: Validate patch and compile/test
+        run: |
+          set -euo pipefail
+          git diff --check
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "::error::OpenCode produced no source changes."
+            exit 1
+          fi
+          ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 \
+            :app:compileDebugKotlin :app:testDebugUnitTest
+          git diff --check
+          git status --short
+          git diff --stat
+
+      - name: Commit and push validated port
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: restore full Dynamic Island upstream parity"
+          git push origin "HEAD:$TARGET_BRANCH"
+          echo "Committed and pushed Dynamic Island upstream port to $TARGET_BRANCH."
