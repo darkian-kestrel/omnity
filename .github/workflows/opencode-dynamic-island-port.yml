@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: opencode-dynamic-island-port-${{ inputs.target_branch }}
@@ -188,9 +189,12 @@ jobs:
 
           EXECUTION RULES
           - Implement the complete port. Do not stop after research, a plan, or a partial subset.
-          - Do not commit, push, create tags, dispatch other workflows, or publish. The workflow owns the commit.
+          - Do not commit, push, create tags, dispatch workflows, or publish. The workflow owns those operations.
+          - The release target is exactly v1.11.1. Do not move or overwrite any existing tag or published release.
           - Do not edit .github/workflows/*.
-          - Do not modify unrelated Omnity features or version numbers.
+          - Set the Omnity app versionName to exactly 1.11.1 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
+          - Create docs/releases/1.11.1.md with accurate release notes for the completed Dynamic Island port, Dotch-level visual refinement, and the actual SMBraille renderer. Do not claim features that were not implemented.
+          - Do not modify unrelated Omnity features.
           - Do not add TDLib build jobs or rebuild TDLib as part of this task.
           - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
           PROMPT
@@ -211,7 +215,15 @@ jobs:
           git status --short
           git diff --stat
 
+      - name: Verify v1.11.1 release metadata
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*versionName = "\\(.*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          test "$version" = "1.11.1" || { echo "::error::Expected versionName 1.11.1, found '$version'."; exit 1; }
+          test -s docs/releases/1.11.1.md || { echo "::error::Missing release notes docs/releases/1.11.1.md."; exit 1; }
+
       - name: Commit and push validated port
+        id: commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -220,5 +232,45 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "feat: restore full Dynamic Island upstream parity"
+          commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
-          echo "Committed and pushed Dynamic Island upstream port to $TARGET_BRANCH."
+          echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
+          echo "Committed and pushed Dynamic Island v1.11.1 to $TARGET_BRANCH."
+
+      - name: Create v1.11.1 tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin refs/tags/v1.11.1 >/dev/null 2>&1; then
+            echo "::error::Tag v1.11.1 already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          if gh release view v1.11.1 >/dev/null 2>&1; then
+            echo "::error::Release v1.11.1 already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          git tag -a v1.11.1 "$COMMIT_SHA" -m "Omnity v1.11.1"
+          gh auth setup-git
+          git push origin refs/tags/v1.11.1
+
+      - name: Dispatch and monitor official signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --ref v1.11.1
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq ".[] | select(.event == \\"workflow_dispatch\\" and .headSha == \\"$COMMIT_SHA\\") | .databaseId" | head -n 1)"
+            if [ -n "$run_id" ]; then break; fi
+            sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::Release was dispatched but its run could not be located."
+            exit 1
+          fi
+          echo "Monitoring official signed release run $run_id."
+          gh run watch "$run_id" --exit-status
