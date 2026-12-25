@@ -19,7 +19,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: opencode-release-repair-\${{ inputs.release_tag }}
+  group: opencode-release-repair-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -31,14 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      TARGET_BRANCH: \${{ inputs.target_branch }}
-      RELEASE_TAG: \${{ inputs.release_tag }}
+      TARGET_BRANCH: ${{ inputs.target_branch }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
       EXPECTED_BROKEN_COMMIT: a4a913225f0241cf9c5921aea24122eccf0fe5ad
     steps:
       - name: Check out target branch
         uses: actions/checkout@v4
         with:
-          ref: \${{ inputs.target_branch }}
+          ref: ${{ inputs.target_branch }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -50,7 +50,7 @@ jobs:
 
       - name: Verify release recovery target
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ "$RELEASE_TAG" != "v1.11.0" ]]; then
@@ -197,7 +197,7 @@ jobs:
       - name: Commit and push validated fix
         id: commit
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -210,8 +210,8 @@ jobs:
 
       - name: Retarget existing v1.11.0 tag to the validated fix
         env:
-          GH_TOKEN: \${{ github.token }}
-          COMMIT_SHA: \${{ steps.commit.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
           git tag -fa "$RELEASE_TAG" "$COMMIT_SHA" -m "Omnity $RELEASE_TAG"
@@ -221,8 +221,8 @@ jobs:
 
       - name: Dispatch and monitor the official signed release workflow
         env:
-          GH_TOKEN: \${{ github.token }}
-          COMMIT_SHA: \${{ steps.commit.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
           gh workflow run release.yml --ref "$RELEASE_TAG"
