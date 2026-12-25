@@ -218,7 +218,7 @@ jobs:
       - name: Verify v1.11.1 release metadata
         run: |
           set -euo pipefail
-          version="$(sed -n 's/.*versionName = "\\(.*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
           test "$version" = "1.11.1" || { echo "::error::Expected versionName 1.11.1, found '$version'."; exit 1; }
           test -s docs/releases/1.11.1.md || { echo "::error::Missing release notes docs/releases/1.11.1.md."; exit 1; }
 
