@@ -9,6 +9,24 @@ data class Palette(
     val stroke: Int = 0, val bgAlpha: Float = 1f,
 )
 
+/**
+ * v1.11.2 glass strength. The glass surface at the existing 100% opacity
+ * setting was still too transparent, so the effective surface alpha is the
+ * user's opacity times the theme's own alpha times this boost — correctly
+ * bounded to Android's 0..255 range (never a raw 120 alpha). At 100% on the
+ * glass theme (bgAlpha 0.62) that is 190 instead of the old 158: the
+ * requested 120% relative strength, composited with the surface tint.
+ */
+object GlassSurface {
+    const val BOOST = 1.2f
+
+    /** Effective background alpha (0..255) for a persisted opacity percent. */
+    fun effectiveAlpha(opacityPercent: Int, bgAlpha: Float): Int {
+        val pct = opacityPercent.coerceIn(0, 100) / 100f
+        return kotlin.math.round(255f * pct * bgAlpha.coerceIn(0f, 1f) * BOOST).toInt().coerceIn(40, 255)
+    }
+}
+
 object Themes {
     val all = listOf(
         Palette("black", "iPhone Black", 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFAEAEB2.toInt(), 0xFF8E8E93.toInt(), 0xFF2C2C2E.toInt()),

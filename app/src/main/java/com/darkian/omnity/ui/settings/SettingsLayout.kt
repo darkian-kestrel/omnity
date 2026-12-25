@@ -22,6 +22,13 @@ internal val FOLDED_GROUPS = mapOf(
     "Pages" to 3,
     "Music videos" to 3,
     "On the player" to 3,
+    // v1.11.2: the Dynamic Island page's long groups start folded so the
+    // page is a short scan of essentials, with "See more" one tap away
+    // (search always shows every match).
+    "What it shows" to 6,
+    "Behaviour" to 4,
+    "Look" to 4,
+    "Tools and inbox" to 3,
 )
 
 /** Subsections drawn as a card with no heading over it: the page's title already says what it is. */
@@ -38,6 +45,10 @@ internal val GROUP_NOTES = mapOf(
     "YouTube Music" to "A Google account can have Personal and Brand profiles. Each has its own library, likes and history.",
     "Connected services" to "Each one is optional. Spotify brings over your playlists; songs still play through Omnity's own sources.",
     "Access" to "Both are used only for the Dynamic Island, on this phone: notifications and media sessions to mirror in the pill, and a service to draw it over the status bar and notice when Omnity itself is in front. Nothing leaves the phone.",
+    "What it shows" to "Turn each kind of activity on or off. Everything is mirrored on this phone only.",
+    "Behaviour" to "Swipe down on the pill to expand it. Tap the artwork to open its app, and the soundwave bars to play or pause.",
+    "Look" to "Colours, surface, size and camera-hole fit. At 100% the glass surface runs at the stronger 120% setting.",
+    "Tools and inbox" to "The long-press tools panel, the edge handle, Standby and the kept-notification inbox.",
 )
 
 /**
@@ -115,7 +126,7 @@ internal val SETTINGS_CATEGORIES = listOf(
                 "Island system glimpses", "Island everything else", "Island privacy dots",
             ),
             "Behaviour" to listOf(
-                "Island pop ups peek", "Island peek seconds", "Island tap preview", "Island haptics",
+                "Island pop ups peek", "Island peek seconds", "Island haptics",
                 "Island privacy lock", "Island hide landscape", "Island hide fullscreen",
                 "Island hide foreground app", "Island unlock animation", "Island connectivity glimpses",
             ),
@@ -127,6 +138,7 @@ internal val SETTINGS_CATEGORIES = listOf(
             "Tools and inbox" to listOf(
                 "Island tools panel", "Island tools per page", "Island notification inbox",
                 "Island inbox retention", "Open island inbox",
+                "Island edge panel", "Open standby", "Standby weather city",
             ),
             "Apps" to listOf("Island blocked apps", "Island move to island apps"),
             "Smart inbox" to listOf("Island smart digest catch me up", "Island smart replies"),

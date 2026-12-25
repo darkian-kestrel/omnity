@@ -58,6 +58,7 @@ class MediaTracker(
                 val cb = object : MediaController.Callback() {
                     override fun onPlaybackStateChanged(state: PlaybackState?) { publish() }
                     override fun onMetadataChanged(metadata: MediaMetadata?) { publish() }
+                    override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) { publish() }
                     override fun onSessionDestroyed() {
                         handler.post {
                             controllers.remove(c.sessionToken)?.let { (cc, cbb) -> cc.unregisterCallback(cbb) }
@@ -92,6 +93,14 @@ class MediaTracker(
             ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val isPlaying = playing != null
         val pkg = c.packageName
+        // The session's own queue, when it exposes one (v1.11.2). Framework
+        // sessions may publish no queue at all; that stays an honest
+        // UNAVAILABLE state in the queue panel, never a fabricated list.
+        val queue = queueOf(c)
+        val queueState = when {
+            queue.isEmpty() -> if (c.queue.isNullOrEmpty()) QueueState.UNAVAILABLE else QueueState.EMPTY
+            else -> QueueState.AVAILABLE
+        }
         IslandRepository.upsert(
             IslandActivity(
                 id = ID, kind = Kind.MEDIA, packageName = pkg, title = title, text = artist,
@@ -99,11 +108,33 @@ class MediaTracker(
                 accent = Colors.vivid(art) ?: Colors.PINK,
                 isPlaying = isPlaying, media = c, contentIntent = c.sessionActivity,
                 appLabel = NotificationParser.appLabel(ctx, pkg),
+                queue = queue, queueState = queueState,
                 // Paused media lingers for a minute (like iOS), then disappears.
                 expiresAt = if (isPlaying) 0L else System.currentTimeMillis() + 60_000,
                 priority = if (isPlaying) Kind.MEDIA.basePriority else 15,
-                contentHash = Objects.hash(title, artist, isPlaying, pkg),
+                contentHash = Objects.hash(title, artist, isPlaying, pkg, queue.size, queueState),
             )
+        )
+    }
+
+    /** Maps the controller's queue to island entries, marking the playing one. */
+    private fun queueOf(c: MediaController): List<QueueEntry> {
+        val raw = try { c.queue } catch (e: Exception) { null } ?: return emptyList()
+        val meta = c.metadata
+        val entries = raw.mapNotNull { item ->
+            val desc = item.description ?: return@mapNotNull null
+            val title = desc.title?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            QueueEntry(
+                queueId = item.queueId,
+                title = title,
+                subtitle = desc.subtitle?.toString(),
+            )
+        }
+        if (entries.isEmpty()) return entries
+        return QueueMapping.markCurrent(
+            entries,
+            meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+            meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
         )
     }
 }

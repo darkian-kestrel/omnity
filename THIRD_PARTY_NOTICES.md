@@ -56,7 +56,13 @@ standalone activities are replaced by Omnity's Settings page and a ported Inbox 
 the external add-on module ecosystem (module-sdk, ModuleRegistry, Catalog, ModuleUpdates and
 the modules/* apps) is not bundled because those modules only serve a host signed with the
 upstream release certificate. See `docs/releases/1.11.1.md` for the full inventory. Adapted
-files carry the notice at their head.
+files carry the notice at their head. v1.11.2 (see `docs/releases/1.11.2.md`)
+extends the island with foreground suppression, the 120% glass surface, tap
+targets and the Up Next queue from the active media session, plus native
+Standby (weather from Open-Meteo, no API key, for a user-named city), edge
+panel, search, volume and screenshot tools; its two-key ring shortcut,
+clipboard-history/contacts edge items and island screen recording stay
+unimplemented for the platform reasons given there.
 
 The Smbraille style renders the SMbraille FIGlet font by Sam Hocevar (2006), from TOIlet's
 `smbraille.tlf`, under the Do What The Fuck You Want To Public License, Version 2:

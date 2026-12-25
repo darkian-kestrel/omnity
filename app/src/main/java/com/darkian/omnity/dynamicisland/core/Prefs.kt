@@ -153,7 +153,12 @@ class Prefs(context: Context) {
     val popupWidth get() = island.popupWidth.coerceIn(0, 2)
     val popupLargeText get() = b(POPUP_LARGE_TEXT)
     val peek get() = b(PEEK)
-    /** Tap the compact island to preview the full notification instead of opening the app. */
+    /**
+     * Retired by v1.11.2's gesture model: a container tap no longer expands
+     * or opens anything (swipe down expands; artwork/bars are the tap
+     * targets). The persisted value is preserved for compatibility and no
+     * longer drives behaviour; see docs/releases/1.11.2.md.
+     */
     val tapPreview get() = b(TAP_PREVIEW)
     val unlockAnim get() = b(UNLOCK_ANIM)
     val connectivity get() = b(CONNECTIVITY)
@@ -243,6 +248,14 @@ class Prefs(context: Context) {
     var note: String
         get() = island.note
         set(v) = update { it.copy(note = v) }
+
+    /** v1.11.2: edge handle that opens the tools/apps panel. Off by default. */
+    val edgePanelEnabled get() = island.edgePanelEnabled
+    fun setEdgePanelEnabled(v: Boolean) = update { it.copy(edgePanelEnabled = v) }
+
+    /** Manually chosen Standby weather city; empty means weather stays off. */
+    val standbyCity get() = island.standbyCity
+    fun setStandbyCity(v: String) = update { it.copy(standbyCity = v.trim()) }
 
     fun kindEnabled(k: Kind) = when (k) {
         Kind.CALL -> fCalls

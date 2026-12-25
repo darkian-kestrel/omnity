@@ -2269,11 +2269,6 @@ private fun settingsSections(
                         },
                     )
                 },
-                Entry("Island tap preview", "island behaviour tap preview expand first open app") {
-                    ToggleRow("Tap previews first", island.tapPreview, { v -> AppSettings.updateDynamicIsland { it.copy(tapPreview = v) } },
-                        summary = "Tap the pill once to see the card, again to open the app", icon = ImageVector.vectorResource(AppIcons.TouchApp),
-                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
-                },
                 Entry("Island haptics", "island behaviour haptics buzz vibration tick taps") {
                     ToggleRow("Haptics", island.haptics, { v -> AppSettings.updateDynamicIsland { it.copy(haptics = v) } },
                         summary = "A small tick when the island opens and changes", icon = ImageVector.vectorResource(AppIcons.Vibration),
@@ -2339,7 +2334,7 @@ private fun settingsSections(
                 Entry("Island opacity", "island opacity transparent glass see through background") {
                     SettingRow(
                         "Island opacity",
-                        summary = "${island.opacity}%",
+                        summary = "${island.opacity}% · the glass surface runs 20% stronger than this setting (120% at 100%)",
                         icon = ImageVector.vectorResource(AppIcons.BlurOn),
                         enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
                         below = {
@@ -2479,6 +2474,51 @@ private fun settingsSections(
                         icon = ImageVector.vectorResource(AppIcons.Notifications),
                         enabled = DynamicIslandController.isSupported(),
                         disabledReason = "Needs Android 12 or later",
+                    )
+                },
+                Entry("Island edge panel", "island edge handle panel side tools shortcuts clipboard pinned apps") {
+                    ToggleRow("Edge handle panel", island.edgePanelEnabled, { v -> AppSettings.updateDynamicIsland { it.copy(edgePanelEnabled = v) } },
+                        summary = "A handle on the right edge: tap it for tools, pinned apps and what's on the clipboard now",
+                        icon = ImageVector.vectorResource(AppIcons.Dock),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Open standby", "island standby bedside nightstand clock calendar weather full screen landscape charging") {
+                    NavRow(
+                        "Open Standby",
+                        { context.startActivity(Intent(context, com.darkian.omnity.dynamicisland.StandbyActivity::class.java)) },
+                        summary = "Full-screen clock, calendar and weather, and what's playing",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        enabled = DynamicIslandController.isSupported(),
+                        disabledReason = "Needs Android 12 or later",
+                    )
+                },
+                Entry("Standby weather city", "island standby weather city town place open meteo no location permission") {
+                    SettingRow(
+                        "Standby weather city",
+                        summary = if (island.standbyCity.isBlank()) "No city: Standby weather stays off (no location is read)" else island.standbyCity,
+                        icon = ImageVector.vectorResource(AppIcons.Explore),
+                        enabled = DynamicIslandController.isSupported(),
+                        disabledReason = "Needs Android 12 or later",
+                        below = {
+                            var city by remember { mutableStateOf(island.standbyCity) }
+                            TextField(
+                                value = city,
+                                onValueChange = { v ->
+                                    city = v
+                                    AppSettings.updateDynamicIsland { it.copy(standbyCity = v) }
+                                },
+                                singleLine = true,
+                                placeholder = { Text("City, e.g. London") },
+                                shape = AppShapes.large,
+                                colors = TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
                     )
                 },
                 Entry("Island blocked apps", "island per app never show blocklist excluded apps") {

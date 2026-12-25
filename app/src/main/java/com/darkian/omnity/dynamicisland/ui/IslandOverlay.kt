@@ -85,7 +85,9 @@ class IslandOverlay(
         const val INBOX_ID = "__inbox"
         /** Long-press the circle: every running activity in a list. */
         const val STACK_ID = "__stack"
-        fun isPanel(id: String?) = id == TOOLS_ID || id == INBOX_ID || id == STACK_ID
+        /** v1.11.2: the media session's Up Next queue. */
+        const val QUEUE_ID = "__queue"
+        fun isPanel(id: String?) = id == TOOLS_ID || id == INBOX_ID || id == STACK_ID || id == QUEUE_ID
     }
 
     private val ctx: Context = ContextThemeWrapper(base, R.style.DynamicIslandOverlay)
@@ -196,7 +198,17 @@ class IslandOverlay(
     @Volatile private var inboxCache: List<InboxEntry> = emptyList()
     @Volatile private var inboxUnread = 0
     private val dismissed = HashMap<String, Int>()
-    private var foregroundPkg: String? = null
+    // v1.11.2: confirmed foreground tracking (see ForegroundTracker). Raw
+    // window events are noisy across Recents/QS/shade transitions; only a
+    // package that stays front-most is confirmed.
+    private val foregroundTracker = com.darkian.omnity.dynamicisland.core.ForegroundTracker(base.packageName)
+    private val transientPackages = mutableSetOf<String>()
+    private val foregroundFlush = Runnable {
+        if (foregroundTracker.flush(System.currentTimeMillis()) != null) {
+            IslandDebug.foreground = foregroundTracker.confirmed ?: ""
+            refresh()
+        }
+    }
     private var statusBarHidden = false
     private var seenStatusBar = false
     private var input: ContentBinder.InputState? = null
@@ -318,11 +330,21 @@ class IslandOverlay(
     }
 
     fun setForeground(pkg: String) {
-        if (pkg == foregroundPkg) return
-        foregroundPkg = pkg
-        IslandDebug.foreground = pkg
-        refresh()
+        val now = System.currentTimeMillis()
+        val changed = foregroundTracker.onWindowEvent(pkg, now, transientPackages)
+        if (changed != null) {
+            IslandDebug.foreground = changed
+            handler.removeCallbacks(foregroundFlush)
+            refresh()
+        } else {
+            // Confirm a stable candidate even if no further event arrives.
+            handler.removeCallbacks(foregroundFlush)
+            handler.postDelayed(foregroundFlush, com.darkian.omnity.dynamicisland.core.ForegroundTracker.STABLE_MS + 50)
+        }
     }
+
+    /** Input-method packages feed the tracker as transients (keyboard windows). */
+    fun addTransientPackages(pkgs: Set<String>) { transientPackages += pkgs }
 
     // ------------------------------------------------------------------ geometry
 
@@ -375,9 +397,10 @@ class IslandOverlay(
     private fun isVisible(a: IslandActivity): Boolean {
         if (!prefs.kindEnabled(a.kind)) return false
         dismissed[a.id]?.let { if (it == a.contentHash) return false else dismissed.remove(a.id) }
-        if (prefs.hideForegroundApp && a.kind != Kind.CALL && a.kind != Kind.SYSTEM &&
-            a.packageName != ctx.packageName && a.packageName == foregroundPkg
-        ) return false
+        // v1.11.2: hide while the mirrored source app is the confirmed
+        // foreground app. Background playback keeps the island (suppression
+        // keys on foreground only), and Omnity itself is never a source.
+        if (foregroundTracker.suppresses(a, prefs.hideForegroundApp)) return false
         return true
     }
 
@@ -413,6 +436,8 @@ class IslandOverlay(
             val a = visible.firstOrNull { it.id == id }
             if (a == null || !a.peek) { stickyPeekId = null; if (expandedId == id) expandedId = null }
         }
+        // The queue panel closes when its media session goes away.
+        if (expandedId == QUEUE_ID && visible.none { it.kind == Kind.MEDIA }) expandedId = null
         val exp = expandedId
         val expActivity = if (exp != null && !isPanel(exp)) visible.firstOrNull { it.id == exp } else null
         if (exp != null && !isPanel(exp) && expActivity == null) expandedId = null
@@ -489,7 +514,8 @@ class IslandOverlay(
                 compactLeft.setPadding((g.compactH * 0.18f).roundToInt(), 0, 0, 0)
                 compactRight.setPadding(0, 0, if (privacy) dp(22) else dp(12), 0)
                 binder.bindCompact(act, compactLeft, compactRight, (g.compactH * 0.74f).roundToInt())
-                val wide = act.kind in setOf(Kind.MESSAGE, Kind.NOTE, Kind.NAVIGATION, Kind.GENERIC)
+                val wide = act.kind in setOf(Kind.MESSAGE, Kind.NOTE, Kind.NAVIGATION, Kind.GENERIC) ||
+                    (act.kind == Kind.MEDIA && !prefs.smbrailleStyle)
                 val extra = (g.compactH * (if (wide) 5.2f else 3.2f) * prefs.widthScale).roundToInt()
                 applyLook(act)
                 setBubble(secondary)
@@ -512,6 +538,10 @@ class IslandOverlay(
                     binder.expanded { buildInbox(topPad, inboxCache, inboxUnread, isLocked()) }
                 } else if (expandedId == STACK_ID) {
                     binder.expanded { buildStack(topPad, stack.all.take(com.darkian.omnity.dynamicisland.core.IslandStack.LIST_MAX), stack.primary?.id, stack.count) }
+                } else if (expandedId == QUEUE_ID) {
+                    val media = IslandRepository.get(com.darkian.omnity.dynamicisland.core.MediaTracker.ID) ?: a
+                        ?: IslandActivity(id = QUEUE_ID, kind = Kind.MEDIA, packageName = ctx.packageName, title = "Up next", queueState = com.darkian.omnity.dynamicisland.core.QueueState.UNAVAILABLE)
+                    binder.expanded { buildQueue(topPad, media) }
                 } else {
                     binder.expanded { buildExpanded(a!!, topPad, if (inputFor == a.id) input else null) }
                 }
@@ -556,6 +586,7 @@ class IslandOverlay(
     private fun sigOf(a: IslandActivity?): String = if (a == null) "-" else listOf(
         a.id, a.kind, a.title, a.text, a.compactText, a.progress, a.indeterminate, a.chronoBase, a.countDown, a.incoming, a.isPlaying,
         a.accent, a.image?.let { imageSig(it) }, a.actions.joinToString(",") { it.title }, hideContent(a),
+        a.queueState, a.queue.joinToString(";") { "${it.queueId}:${it.title}:${it.isCurrent}" },
     ).joinToString("¦")
 
     /**
@@ -641,7 +672,9 @@ class IslandOverlay(
             return
         }
         val p = palette
-        val alpha = (255 * prefs.opacity * p.bgAlpha).roundToInt().coerceIn(40, 255)
+        // v1.11.2: 120% of the old glass strength at the same setting,
+        // bounded to a valid alpha (see GlassSurface).
+        val alpha = GlassSurface.effectiveAlpha((prefs.opacity * 100).roundToInt(), p.bgAlpha)
         val col = (alpha shl 24) or (p.bg and 0x00FFFFFF)
         // Omnity polish (the upstream pill is flat): a quiet vertical gradient — a lit top
         // edge falling to a deeper base — so the glass/black surface has the depth and
@@ -658,7 +691,13 @@ class IslandOverlay(
                 return (alpha shl 24) or
                     ((f(r).toInt().coerceIn(0, 255) shl 16) or (f(g).toInt().coerceIn(0, 255) shl 8) or f(b).toInt().coerceIn(0, 255))
             }
-            pillBg.colors = intArrayOf(shade(p.bg, 0.10f, 0f), col, shade(p.bg, 0f, 0.28f))
+            // Artwork-derived sheen on the lit edge (media only): a whisper
+            // of the cover's accent in the top stop, surface stays glass.
+            val topRgb = if (a?.kind == Kind.MEDIA && a.image != null) {
+                fun ch(rgb: Int, acc: Int, shift: Int) = (((rgb shr shift) and 0xFF) * 0.88f + ((acc shr shift) and 0xFF) * 0.12f).toInt()
+                (ch(p.bg, a.accent, 16) shl 16) or (ch(p.bg, a.accent, 8) shl 8) or ch(p.bg, a.accent, 0)
+            } else p.bg
+            pillBg.colors = intArrayOf(shade(topRgb, 0.10f, 0f), col, shade(p.bg, 0f, 0.28f))
         } catch (_: Exception) {
             pillBg.setColor(col)
         }
@@ -779,22 +818,29 @@ class IslandOverlay(
 
     // ------------------------------------------------------------------ gestures
 
+    private fun Mode.toGestureMode() = when (this) {
+        Mode.HIDDEN -> com.darkian.omnity.dynamicisland.core.IslandOverlayMode.HIDDEN
+        Mode.IDLE -> com.darkian.omnity.dynamicisland.core.IslandOverlayMode.IDLE
+        Mode.COMPACT -> com.darkian.omnity.dynamicisland.core.IslandOverlayMode.COMPACT
+        Mode.EXPANDED -> com.darkian.omnity.dynamicisland.core.IslandOverlayMode.EXPANDED
+    }
+
     private val gestures = object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            when (mode) {
-                Mode.IDLE -> if (dismissed.isNotEmpty()) { dismissed.clear(); haptic(); refresh() } else bounce()
-                Mode.COMPACT -> primary?.let {
-                    // "Preview first": show the full content in the island; tap again (or Open) to go to the app.
-                    if (prefs.tapPreview && it.kind != Kind.TOOL) { haptic(); expand(it.id) } else open(it)
+            // v1.11.2: a container tap never expands or opens anything. The
+            // artwork and soundwave regions are click targets in the binder
+            // (open source app / toggle playback) and consume their taps
+            // before they reach this detector; taps that do reach it land on
+            // the pill background. Expanded cards collapse on container tap;
+            // the explicit Open button remains the way to the app.
+            when (com.darkian.omnity.dynamicisland.core.IslandGestures.tap(mode.toGestureMode())) {
+                com.darkian.omnity.dynamicisland.core.IslandGesture.COLLAPSE -> if (input == null) collapse()
+                else -> {
+                    if (mode == Mode.IDLE && dismissed.isNotEmpty()) { dismissed.clear(); haptic(); refresh() }
+                    else if (mode == Mode.IDLE) bounce()
                 }
-                Mode.EXPANDED -> {
-                    val id = expandedId
-                    val a = if (id != null && !isPanel(id)) IslandRepository.get(id) else null
-                    if (a != null && input == null) open(a) else if (input == null) collapse()
-                }
-                Mode.HIDDEN -> Unit
             }
             return true
         }
@@ -810,31 +856,33 @@ class IslandOverlay(
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (abs(velocityY) > abs(velocityX)) {
-                if (velocityY > 0) { // swipe down = expand
-                    when (mode) {
-                        Mode.COMPACT -> primary?.let { expand(it.id) }
-                        Mode.IDLE -> if (prefs.inboxEnabled) openInboxPanel() else expand(TOOLS_ID)
-                        else -> Unit
-                    }
-                } else { // swipe up = collapse / dismiss
-                    when (mode) {
-                        Mode.EXPANDED -> if (input == null) collapse()
-                        Mode.COMPACT -> primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
-                        else -> Unit
-                    }
-                }
-            } else { // swipe sideways = dismiss the animation back to the pill (activity keeps running, like iOS)
-                when (mode) {
-                    Mode.EXPANDED -> if (expandedId == TOOLS_ID && input == null) {
-                        // Swipe between tool pages.
-                        val pages = ToolLayout.pages(prefs.tools, prefs.toolsPerPage).size
-                        if (pages > 1) { toolsPage = (toolsPage + (if (velocityX < 0) 1 else pages - 1)) % pages; haptic(); rescheduleCollapse(); lastKey = ""; lastSig = ""; refresh() }
-                        else collapse()
-                    } else if (input == null) collapse()
-                    Mode.COMPACT -> primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
-                    else -> Unit
-                }
+            val horizontal = abs(velocityX) >= abs(velocityY)
+            // Tools paging keeps its sideways swipe while the tools panel is up.
+            if (horizontal && mode == Mode.EXPANDED && expandedId == TOOLS_ID && input == null) {
+                val pages = ToolLayout.pages(prefs.tools, prefs.toolsPerPage).size
+                if (pages > 1) {
+                    toolsPage = (toolsPage + (if (velocityX < 0) 1 else pages - 1)) % pages
+                    haptic(); rescheduleCollapse(); lastKey = ""; lastSig = ""; refresh()
+                } else collapse()
+                return true
+            }
+            val idleDown = if (prefs.inboxEnabled) com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_INBOX
+                else com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_TOOLS
+            val decision = com.darkian.omnity.dynamicisland.core.IslandGestures.fling(
+                mode.toGestureMode(), primary?.kind, velocityX, velocityY, idleDown,
+            )
+            when (decision) {
+                com.darkian.omnity.dynamicisland.core.IslandGesture.EXPAND -> primary?.let { expand(it.id) }
+                com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_TOOLS -> expand(TOOLS_ID)
+                com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_INBOX -> openInboxPanel()
+                com.darkian.omnity.dynamicisland.core.IslandGesture.COLLAPSE -> if (input == null) collapse()
+                com.darkian.omnity.dynamicisland.core.IslandGesture.DISMISS ->
+                    primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
+                com.darkian.omnity.dynamicisland.core.IslandGesture.NEXT ->
+                    primary?.let { media(it, ContentBinder.MediaCmd.NEXT) }
+                com.darkian.omnity.dynamicisland.core.IslandGesture.PREVIOUS ->
+                    primary?.let { media(it, ContentBinder.MediaCmd.PREV) }
+                com.darkian.omnity.dynamicisland.core.IslandGesture.NONE -> Unit
             }
             return true
         }
@@ -956,6 +1004,20 @@ class IslandOverlay(
         rescheduleCollapse()
     }
 
+    override fun openQueue(a: IslandActivity) {
+        haptic()
+        expand(QUEUE_ID)
+    }
+
+    override fun playQueueItem(a: IslandActivity, entry: com.darkian.omnity.dynamicisland.core.QueueEntry) {
+        haptic()
+        val c = a.media ?: return
+        if (!entry.isCurrent) {
+            try { c.transportControls.skipToQueueItem(entry.queueId) } catch (_: Exception) {}
+        }
+        collapse()
+    }
+
     /** Resolve a saved tool id into what the tools grid shows. */
     private fun toolCell(id: String): ContentBinder.ToolCell? {
         // Upstream also resolves "mod:…" tool ids from add-on modules here. Omnity does not
@@ -989,7 +1051,34 @@ class IslandOverlay(
                 collapse()
             }
             id == "stopwatch" -> { IslandTools.startStopwatch(ctx); collapse() }
-            id == "screenshot" -> { collapse(); handler.postDelayed({ globalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) }, 450) }
+            id == "screenshot" -> {
+                collapse()
+                handler.postDelayed({
+                    globalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+                    handler.postDelayed({ captureScreenshotCard() }, 900)
+                }, 450)
+            }
+            id == "search" -> startInput(TOOLS_ID, "Search…") { q ->
+                val query = q.trim()
+                if (query.isNotEmpty()) {
+                    val intent = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                        putExtra("query", query)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (!launchIntentTry(intent)) {
+                        launchIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://duckduckgo.com/?q=" + android.net.Uri.encode(query))))
+                    }
+                }
+            }
+            id == "standby" -> { collapse(); launchIntent(Intent(ctx, com.darkian.omnity.dynamicisland.StandbyActivity::class.java)) }
+            id == "recognize" -> {
+                collapse()
+                if (com.darkian.omnity.widget.RecognizeOverlay.usable(ctx)) {
+                    com.darkian.omnity.widget.RecognizeOverlay.show(ctx)
+                } else {
+                    flash("What's this song?", "Turn on “Listen over other apps” in Settings › Playback, then try again")
+                }
+            }
             id == "note" -> startInput(TOOLS_ID, "Pin a note to the island…") { IslandTools.pinNote(ctx, it) }
             id == "inbox" -> openInboxPanel()
             id == "otp" -> copyLatestOtp()
@@ -1072,6 +1161,81 @@ class IslandOverlay(
         )
     }
 
+    // ------------------------------------------------------------------ screenshot card (v1.11.2)
+
+    /**
+     * After the screenshot tool fires, find the capture the system just saved
+     * and show it as an island card with Share/Edit/Copy (and Delete where
+     * scoped storage allows it: screenshots belong to SystemUI, so on many
+     * phones the delete asks the system to confirm or is refused — the card
+     * says so instead of pretending).
+     */
+    private fun captureScreenshotCard() {
+        Thread {
+            val found = latestScreenshotUri()
+            handler.post { if (found != null) showScreenshotCard(found) }
+        }.start()
+    }
+
+    /** The newest screenshot-named image in MediaStore, when it is fresh. */
+    private fun latestScreenshotUri(): android.net.Uri? = try {
+        val resolver = ctx.contentResolver
+        resolver.query(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(
+                android.provider.MediaStore.Images.Media._ID,
+                android.provider.MediaStore.Images.Media.DATE_ADDED,
+            ),
+            "${android.provider.MediaStore.Images.Media.DISPLAY_NAME} LIKE ?",
+            arrayOf("%Screenshot%"),
+            "${android.provider.MediaStore.Images.Media.DATE_ADDED} DESC",
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else if (cursor.getLong(1) < System.currentTimeMillis() / 1000 - 20) null
+            else android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))
+        }
+    } catch (_: Exception) { null }
+
+    private fun showScreenshotCard(uri: android.net.Uri) {
+        val thumb = try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) ctx.contentResolver.loadThumbnail(uri, android.util.Size(320, 320), null)
+            else null
+        } catch (_: Exception) { null } ?: return
+        val now = System.currentTimeMillis()
+        IslandRepository.upsert(
+            IslandActivity(
+                id = "sys:screenshot", kind = Kind.SYSTEM, packageName = ctx.packageName,
+                title = "Screenshot", text = "Saved to Pictures/Screenshots",
+                icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_screenshot), tintIcon = true,
+                image = thumb, accent = Colors.BLUE, compactText = "Shot",
+                peek = true, peekMs = 6000,
+                expiresAt = now + 30_000, contentHash = uri.hashCode(),
+                actions = listOf(
+                    IslandAction("Share", onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/*"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        launchIntent(send)
+                    }),
+                    IslandAction("Edit", onClick = {
+                        val edit = Intent(Intent.ACTION_EDIT).apply {
+                            setDataAndType(uri, "image/*")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        launchIntent(edit)
+                    }),
+                    IslandAction("Copy", onClick = {
+                        ctx.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newUri(ctx.contentResolver, "Screenshot", uri))
+                        flash("Screenshot copied", "Paste it where you need it")
+                    }),
+                ),
+            )
+        )
+    }
+
     // ------------------------------------------------------------------ inbox panel
 
     private fun openInboxPanel() {
@@ -1113,6 +1277,12 @@ class IslandOverlay(
     }
 
     private fun isLocked() = prefs.privacyLock && ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    private fun launchIntentTry(intent: Intent): Boolean = try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
+        true
+    } catch (_: Exception) { false }
 
     /** Start an activity from the overlay (works with Android 14+ background-start rules). */
     private fun launchIntent(intent: Intent) {

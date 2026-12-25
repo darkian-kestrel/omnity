@@ -40,6 +40,10 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         fun open(a: IslandActivity)
         fun perform(a: IslandActivity, act: IslandAction)
         fun media(a: IslandActivity, cmd: MediaCmd)
+        /** Opens the media session's queue panel (v1.11.2 Up Next). */
+        fun openQueue(a: IslandActivity) {}
+        /** Plays the tapped queue entry on the active session. */
+        fun playQueueItem(a: IslandActivity, entry: com.darkian.omnity.dynamicisland.core.QueueEntry) {}
         fun tool(id: String)
         fun openInbox(e: com.darkian.omnity.dynamicisland.core.inbox.InboxEntry)
         fun inboxAction(action: String)
@@ -84,7 +88,15 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
     fun bindCompact(a: IslandActivity, left: FrameLayout, right: FrameLayout, size: Int) {
         left.removeAllViews(); right.removeAllViews()
         val hidden = host.hideContent(a)
-        left.addView(leading(a, size), FrameLayout.LayoutParams(size, size, Gravity.START or Gravity.CENTER_VERTICAL))
+        // v1.11.2 tap targets: the artwork (left) returns to the source app; it
+        // never expands the island. The container tap does nothing.
+        val lead = leading(a, size).apply {
+            isClickable = true
+            contentDescription = "Open ${a.appLabel ?: a.title}"
+            setOnClickListener { host.open(a) }
+            background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+        }
+        left.addView(lead, FrameLayout.LayoutParams(size, size, Gravity.START or Gravity.CENTER_VERTICAL))
 
         val trailing: View = when {
             a.kind == Kind.MEDIA && smbraille -> {
@@ -93,8 +105,29 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 val word = (a.compactText ?: a.title).toString().trim().split(Regex("\\s+")).firstOrNull().orEmpty()
                 label(word.ifBlank { a.title }, a.accent, 13f, bold = true).also { right.addView(it, trailingParams()) }
             }
-            a.kind == Kind.MEDIA -> EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying }
-                .also { right.addView(it, FrameLayout.LayoutParams((size * 0.85f).toInt(), (size * 0.7f).toInt(), Gravity.END or Gravity.CENTER_VERTICAL)) }
+            a.kind == Kind.MEDIA -> {
+                // v1.11.2 media pill rights: soundwave toggles playback (state
+                // from the session itself), then Next, then the queue.
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+                val eq = EqualizerView(ctx).apply {
+                    color = a.accent; playing = a.isPlaying
+                    isClickable = true
+                    contentDescription = if (a.isPlaying) "Pause" else "Play"
+                    setOnClickListener { host.media(a, MediaCmd.TOGGLE) }
+                }
+                row.addView(eq, LinearLayout.LayoutParams((size * 0.85f).toInt(), (size * 0.7f).toInt()).apply { marginEnd = dp(4) })
+                fun mini(res: Int, desc: String, click: () -> Unit) = ImageView(ctx).apply {
+                    setImageResource(res); setColorFilter(pal.fg)
+                    setPadding(dp(5), dp(5), dp(5), dp(5))
+                    background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+                    contentDescription = desc
+                    isClickable = true
+                    setOnClickListener { click() }
+                }.also { row.addView(it, LinearLayout.LayoutParams(size, size).apply { marginStart = dp(2) }) }
+                mini(R.drawable.di_ic_next, "Next track") { host.media(a, MediaCmd.NEXT) }
+                mini(R.drawable.di_ic_queue, "Up next queue") { host.openQueue(a) }
+                row.also { right.addView(it, trailingParams()) }
+            }
             a.kind == Kind.PROGRESS -> {
                 val ring = ProgressRing(ctx).apply { color = a.accent; progress = a.progress; indeterminate = a.indeterminate || a.progress < 0 }
                 right.addView(ring, FrameLayout.LayoutParams((size * 0.8f).toInt(), (size * 0.8f).toInt(), Gravity.END or Gravity.CENTER_VERTICAL))
@@ -114,7 +147,11 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 label(txt, color, 13f, bold = true).also { right.addView(it, trailingParams()) }
             }
         }
-        trailing.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        // Decorative trailing art stays out of TalkBack; the media pill's
+        // transport targets are real controls and stay reachable.
+        if (!(a.kind == Kind.MEDIA && !smbraille)) {
+            trailing.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
     }
 
     private fun trailingParams() = FrameLayout.LayoutParams(
@@ -170,8 +207,13 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
         when {
             a.kind == Kind.MEDIA -> header.addView(
-                EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying },
-                LinearLayout.LayoutParams(dp(22), dp(18))
+                EqualizerView(ctx).apply {
+                    color = a.accent; playing = a.isPlaying
+                    isClickable = true
+                    contentDescription = if (a.isPlaying) "Pause" else "Play"
+                    setOnClickListener { host.media(a, MediaCmd.TOGGLE) }
+                },
+                LinearLayout.LayoutParams(dp(36), dp(24)).apply { marginStart = dp(4) }
             )
             a.chronoBase > 0 -> {
                 val tv = label(chronoText(a), a.accent, 24f, bold = true)
@@ -258,8 +300,118 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         btn(R.drawable.di_ic_prev, MediaCmd.PREV, dp(44))
         btn(if (a.isPlaying) R.drawable.di_ic_pause else R.drawable.di_ic_play, MediaCmd.TOGGLE, dp(52))
         btn(R.drawable.di_ic_next, MediaCmd.NEXT, dp(44))
+        // Up Next queue, immediately right of Next (v1.11.2).
+        ImageView(ctx).apply {
+            setImageResource(R.drawable.di_ic_queue); setColorFilter(pal.fg)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+            contentDescription = "Up next queue"
+            setOnClickListener { host.openQueue(a) }
+        }.also {
+            controls.addView(it, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(14) })
+        }
         box.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+
+        // Device volume (v1.11.2): the island's own volume UI, bound to the
+        // music stream. The session's own output volume is not addressable
+        // through MediaController, so this is the honest control.
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
+        if (am != null) {
+            var dragging = false
+            val slider = android.widget.SeekBar(ctx).apply {
+                max = com.darkian.omnity.dynamicisland.core.VolumeScale.SLIDER_MAX
+                progress = com.darkian.omnity.dynamicisland.core.VolumeScale.toSlider(
+                    am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC),
+                    am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC),
+                )
+                contentDescription = "Volume"
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (fromUser) am.setStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            com.darkian.omnity.dynamicisland.core.VolumeScale.toLevel(progress, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)),
+                            0,
+                        )
+                    }
+                    override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) { dragging = true }
+                    override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) { dragging = false }
+                })
+            }
+            val volRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            volRow.addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.di_ic_volume); setColorFilter(pal.fg2)
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
+            volRow.addView(slider, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            box.addView(volRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            host.addTicker {
+                if (!dragging) {
+                    slider.progress = com.darkian.omnity.dynamicisland.core.VolumeScale.toSlider(
+                        am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC),
+                        am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC),
+                    )
+                }
+            }
+        }
         return box
+    }
+
+    /**
+     * The Up Next queue panel (v1.11.2): the active session's own queue.
+     * Unavailable and empty states say so plainly; a tap plays that entry.
+     */
+    fun buildQueue(topPad: Int, a: IslandActivity): View {
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), topPad, dp(18), dp(14))
+        }
+        col.addView(label("Up next", pal.fg3, 12f).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        when (a.queueState) {
+            com.darkian.omnity.dynamicisland.core.QueueState.UNAVAILABLE -> {
+                col.addView(label("This player doesn't share its queue with the island, so there is no list to show. Play, pause and skip still work.", pal.fg2, 14f, maxLines = 4).apply { gravity = Gravity.CENTER },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
+            }
+            com.darkian.omnity.dynamicisland.core.QueueState.EMPTY -> {
+                col.addView(label("The queue is empty.", pal.fg2, 14f).apply { gravity = Gravity.CENTER },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
+            }
+            com.darkian.omnity.dynamicisland.core.QueueState.AVAILABLE -> {
+                val scroll = android.widget.ScrollView(ctx)
+                val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                a.queue.forEach { e ->
+                    val row = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(48)
+                        setPadding(dp(4), dp(6), dp(4), dp(6))
+                        background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+                        isClickable = true
+                        contentDescription = buildString {
+                            append(e.title)
+                            if (!e.subtitle.isNullOrBlank()) append(". ").append(e.subtitle)
+                            if (e.isCurrent) append(". Now playing")
+                        }
+                        setOnClickListener { host.playQueueItem(a, e) }
+                    }
+                    if (e.isCurrent) {
+                        row.addView(EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying },
+                            LinearLayout.LayoutParams(dp(20), dp(16)).apply { marginEnd = dp(10) })
+                    } else {
+                        row.addView(View(ctx).apply { background = circle(pal.fg3) },
+                            LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(6); marginEnd = dp(16) })
+                    }
+                    val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                    texts.addView(label(e.title, if (e.isCurrent) a.accent else pal.fg, 14.5f, bold = e.isCurrent))
+                    if (!e.subtitle.isNullOrBlank()) texts.addView(label(e.subtitle, pal.fg2, 13f))
+                    row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    if (e.isCurrent) row.addView(label("Playing", a.accent, 12f, bold = true))
+                    list.addView(row)
+                }
+                scroll.addView(list)
+                col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            }
+        }
+        return col
     }
 
     private fun actionButton(act: IslandAction, a: IslandActivity?): View = TextView(ctx).apply {

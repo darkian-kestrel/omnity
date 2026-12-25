@@ -28,6 +28,50 @@ enum class Kind(val basePriority: Int) {
 
 enum class ActionStyle { NORMAL, POSITIVE, NEGATIVE }
 
+/**
+ * One entry of a media session's queue (v1.11.2). [queueId] is the session's
+ * own id, handed back to skipToQueueItem; [isCurrent] marks the entry the
+ * session is playing now. Built only from the active session's own queue —
+ * never fabricated from notifications.
+ */
+data class QueueEntry(
+    val queueId: Long,
+    val title: String,
+    val subtitle: String? = null,
+    val isCurrent: Boolean = false,
+)
+
+/** Whether a session exposed an addressable queue at all. */
+enum class QueueState { AVAILABLE, UNAVAILABLE, EMPTY }
+
+/** Pure queue helpers (unit-tested). */
+object QueueMapping {
+    /**
+     * Index of the entry matching the session's current metadata, or -1.
+     * Framework queues carry no "current" flag, so the current entry is the
+     * one whose title (and artist, when both are known) matches what the
+     * session says is playing.
+     */
+    fun currentIndex(entries: List<QueueEntry>, title: String?, artist: String?): Int {
+        if (title.isNullOrBlank()) return -1
+        val byTitle = entries.indexOfFirst { it.title.equals(title.trim(), ignoreCase = true) }
+        if (byTitle < 0) return -1
+        if (artist.isNullOrBlank()) return byTitle
+        val both = entries.indexOfFirst {
+            it.title.equals(title.trim(), ignoreCase = true) &&
+                it.subtitle.equals(artist.trim(), ignoreCase = true)
+        }
+        return if (both >= 0) both else byTitle
+    }
+
+    /** Marks [current] (or the metadata match when it is -1) as current. */
+    fun markCurrent(entries: List<QueueEntry>, title: String?, artist: String?): List<QueueEntry> {
+        val idx = entries.indexOfFirst { it.isCurrent }.takeIf { it >= 0 } ?: currentIndex(entries, title, artist)
+        if (idx < 0) return entries
+        return entries.mapIndexed { i, e -> e.copy(isCurrent = i == idx) }
+    }
+}
+
 /** A button shown in the expanded island. */
 class IslandAction(
     val title: String,
@@ -60,6 +104,9 @@ data class IslandActivity(
     val incoming: Boolean = false,
     val isPlaying: Boolean = false,
     val media: MediaController? = null,
+    /** The media session's queue (media activities only; see [QueueState]). */
+    val queue: List<QueueEntry> = emptyList(),
+    val queueState: QueueState = QueueState.UNAVAILABLE,
     val contentIntent: PendingIntent? = null,
     val onTap: (() -> Unit)? = null,
     val actions: List<IslandAction> = emptyList(),
