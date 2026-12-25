@@ -1,4 +1,4 @@
-name: OpenCode — Dynamic Island v1.11.3 feature expansion
+name: OpenCode — Dynamic Island v1.11.4 feature expansion
 
 on:
   workflow_dispatch:
@@ -157,7 +157,7 @@ jobs:
           Use Omnity's existing motion/design system where appropriate, but do not let it compromise the upstream state machine or overlay lifecycle. Inspect Dotch references available in the workspace/repository if any; otherwise use the visual requirements above. Do not claim to have copied Dotch source.
 
 
-          V1.11.3 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
+          V1.11.4 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
           These requirements are mandatory in addition to the upstream port. They apply to the island and its interaction model, not unrelated Omnity screens.
 
           A. MIRROR / FOREGROUND SUPPRESSION BUG
@@ -322,10 +322,10 @@ jobs:
           EXECUTION RULES
           - Implement the complete port. Do not stop after research, a plan, or a partial subset.
           - Do not commit, push, create tags, dispatch workflows, or publish. The workflow owns those operations.
-          - The release target is exactly v1.11.3. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
+          - The release target is exactly v1.11.4. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
           - Do not edit .github/workflows/*.
-          - Set the Omnity app versionName to exactly 1.11.3 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.3.md with accurate release notes for the completed Dynamic Island port, v1.11.3 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
+          - Set the Omnity app versionName to exactly 1.11.4 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
+          - Create docs/releases/1.11.4.md with accurate release notes for the completed Dynamic Island port, v1.11.4 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
           - Do not modify unrelated Omnity features.
           - Do not add TDLib build jobs or rebuild TDLib as part of this task.
           - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
@@ -347,12 +347,12 @@ jobs:
           git status --short
           git diff --stat
 
-      - name: Verify v1.11.3 release metadata
+      - name: Verify v1.11.4 release metadata
         run: |
           set -euo pipefail
           version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          test "$version" = "1.11.3" || { echo "::error::Expected versionName 1.11.3, found '$version'."; exit 1; }
-          test -s docs/releases/1.11.3.md || { echo "::error::Missing release notes docs/releases/1.11.3.md."; exit 1; }
+          test "$version" = "1.11.4" || { echo "::error::Expected versionName 1.11.4, found '$version'."; exit 1; }
+          test -s docs/releases/1.11.4.md || { echo "::error::Missing release notes docs/releases/1.11.4.md."; exit 1; }
 
       - name: Commit and push validated port
         id: commit
@@ -363,29 +363,29 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: expand Dynamic Island with v1.11.3 features"
+          git commit -m "feat: expand Dynamic Island with v1.11.4 features"
           commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
           echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
-          echo "Committed and pushed Dynamic Island v1.11.3 to $TARGET_BRANCH."
+          echo "Committed and pushed Dynamic Island v1.11.4 to $TARGET_BRANCH."
 
-      - name: Create v1.11.3 tag
+      - name: Create v1.11.4 tag
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin refs/tags/v1.11.3 >/dev/null 2>&1; then
-            echo "::error::Tag v1.11.3 already exists. Refusing to overwrite it."
+          if git ls-remote --exit-code --tags origin refs/tags/v1.11.4 >/dev/null 2>&1; then
+            echo "::error::Tag v1.11.4 already exists. Refusing to overwrite it."
             exit 1
           fi
-          if gh release view v1.11.3 >/dev/null 2>&1; then
-            echo "::error::Release v1.11.3 already exists. Refusing to overwrite it."
+          if gh release view v1.11.4 >/dev/null 2>&1; then
+            echo "::error::Release v1.11.4 already exists. Refusing to overwrite it."
             exit 1
           fi
-          git tag -a v1.11.3 "$COMMIT_SHA" -m "Omnity v1.11.3"
+          git tag -a v1.11.4 "$COMMIT_SHA" -m "Omnity v1.11.4"
           gh auth setup-git
-          git push origin refs/tags/v1.11.3
+          git push origin refs/tags/v1.11.4
 
       - name: Dispatch and monitor official signed release
         env:
@@ -393,7 +393,7 @@ jobs:
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          gh workflow run release.yml --ref v1.11.3
+          gh workflow run release.yml --ref v1.11.4
           run_id=""
           for attempt in $(seq 1 30); do
             run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq '.[] | select(.event == "workflow_dispatch" and .headSha == "'$COMMIT_SHA'") | .databaseId' | head -n 1)"
