@@ -1274,6 +1274,15 @@ data class DynamicIslandSettings(
     val smartReplies: Boolean = false,
     /** Apps whose notifications move out of the shade into the island. */
     val moveApps: Set<String> = emptySet(),
+    /**
+     * v1.11.4 notification replacement: the global switch. On by default only
+     * together with the per-app opt-in above ([moveApps] must name the app),
+     * so a fresh install replaces nothing until the user picks apps, and
+     * installs that already chose "Move to the island" keep that choice.
+     */
+    val replaceNotifications: Boolean = true,
+    /** Apps never replaced (their notifications stay in the shade), per-app exclusions. */
+    val replaceExcludedApps: Set<String> = emptySet(),
     // Module bookkeeping, kept so the ported preferences API stays complete even though
     // the external module ecosystem is not bundled (see docs/releases/1.11.1.md).
     val approvedModules: Set<String> = emptySet(),

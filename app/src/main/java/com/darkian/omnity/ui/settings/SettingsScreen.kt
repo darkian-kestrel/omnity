@@ -920,10 +920,22 @@ private fun settingsSections(
                 emptyList()
             }
         }
-        val selectedApps = if (mode == "blocked") island.blockedApps else island.moveApps
+        val selectedApps = when (mode) {
+            "blocked" -> island.blockedApps
+            "replaceExcluded" -> island.replaceExcludedApps
+            else -> island.moveApps
+        }
         AlertDialog(
             onDismissRequest = { islandAppsDialog = null },
-            title = { Text(if (mode == "blocked") "Never show these apps" else "Move to the island") },
+            title = {
+                Text(
+                    when (mode) {
+                        "blocked" -> "Never show these apps"
+                        "replaceExcluded" -> "Never replace these apps"
+                        else -> "Move to the island"
+                    },
+                )
+            },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (launchable.isEmpty()) {
@@ -932,8 +944,11 @@ private fun settingsSections(
                     launchable.forEach { (pkg, label) ->
                         ToggleRow(label, pkg in selectedApps, { v ->
                             AppSettings.updateDynamicIsland { s ->
-                                if (mode == "blocked") s.copy(blockedApps = if (v) s.blockedApps + pkg else s.blockedApps - pkg)
-                                else s.copy(moveApps = if (v) s.moveApps + pkg else s.moveApps - pkg)
+                                when (mode) {
+                                    "blocked" -> s.copy(blockedApps = if (v) s.blockedApps + pkg else s.blockedApps - pkg)
+                                    "replaceExcluded" -> s.copy(replaceExcludedApps = if (v) s.replaceExcludedApps + pkg else s.replaceExcludedApps - pkg)
+                                    else -> s.copy(moveApps = if (v) s.moveApps + pkg else s.moveApps - pkg)
+                                }
                             }
                         }, summary = pkg)
                     }
@@ -2602,6 +2617,26 @@ private fun settingsSections(
                         summary = "Their notifications leave the shade and live only in the island",
                         icon = ImageVector.vectorResource(AppIcons.FullscreenExit),
                         value = if (island.moveApps.isEmpty()) "None" else "${island.moveApps.size}",
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island replace notifications", "island replace notifications suppress original shade duplicate cancel notification") {
+                    ToggleRow(
+                        "Replace notifications in the island",
+                        island.replaceNotifications,
+                        { v -> AppSettings.updateDynamicIsland { it.copy(replaceNotifications = v) } },
+                        summary = "Picked apps show only in the island, not also in the shade. Calls, alarms, ongoing and foreground-service notifications always stay in the shade",
+                        icon = ImageVector.vectorResource(AppIcons.Notifications),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island never replace apps", "island never replace notifications exclusions keep shade per app") {
+                    NavRow(
+                        "Never replace these apps",
+                        { islandAppsDialog = "replaceExcluded" },
+                        summary = "Even if picked above, these apps keep their notifications in the shade",
+                        icon = ImageVector.vectorResource(AppIcons.ErrorOutline),
+                        value = if (island.replaceExcludedApps.isEmpty()) "None" else "${island.replaceExcludedApps.size}",
                         enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
                     )
                 },

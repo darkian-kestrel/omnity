@@ -27,6 +27,9 @@ import com.darkian.omnity.dynamicisland.core.ActionStyle
 import com.darkian.omnity.dynamicisland.core.Colors
 import com.darkian.omnity.dynamicisland.core.IslandAction
 import com.darkian.omnity.dynamicisland.core.IslandActivity
+import com.darkian.omnity.data.lyrics.lyricsOffset
+import com.darkian.omnity.data.settings.AppSettings
+import com.darkian.omnity.dynamicisland.core.IslandLyrics
 import com.darkian.omnity.dynamicisland.core.Kind
 import com.darkian.omnity.dynamicisland.core.chronoText
 import com.darkian.omnity.dynamicisland.core.formatClock
@@ -219,9 +222,30 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         }
         col.addView(header)
 
+        // v1.11.4: the currently sung line sits between the title/artist and
+        // the progress bar. It is the player's own synced line (see
+        // IslandLyrics): one line, once — never a second feed or a repeat.
+        // No synced lyrics on this activity (another app's session, plain
+        // lyrics, still loading) adds no view at all; during an instrumental
+        // break the reserved line simply stays blank.
+        var lyricLabel: TextView? = null
+        if (a.kind == Kind.MEDIA && a.lyricSynced != null && a.media != null) {
+            val offset = lyricsOffset(AppSettings.lyrics.value.offsets[a.lyricVideoId], a.lyricSynced)
+            val now = IslandLyrics.currentText(a.lyricSynced.lines, mediaPosition(a.media!!) + offset) ?: ""
+            val tv = label(now, pal.fg2, 14f, maxLines = 2)
+            // Reserve one line's height so an instrumental break (nothing
+            // sung) neither leaves a hole nor lets the card jump/clip when
+            // the next line starts inside the same expanded session.
+            tv.minHeight = (TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 14f * scale * 1.35f, ctx.resources.displayMetrics,
+            )).toInt()
+            lyricLabel = tv
+            col.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        }
+
         // Media controls
         if (a.kind == Kind.MEDIA && a.media != null) {
-            col.addView(mediaSection(a), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+            col.addView(mediaSection(a, lyricLabel), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         } else if (a.progress >= 0) {
             col.addView(LineProgress(ctx).apply { color = a.accent; progress = a.progress },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(12) })
@@ -253,7 +277,17 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         return col
     }
 
-    private fun mediaSection(a: IslandActivity): View {
+    /** The session's playback position now: its reported position plus the stretch since, at its speed. */
+    private fun mediaPosition(c: android.media.session.MediaController): Long {
+        val st = c.playbackState ?: return 0L
+        var pos = st.position
+        if (st.state == PlaybackState.STATE_PLAYING) {
+            pos += ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        }
+        return pos.coerceAtLeast(0L)
+    }
+
+    private fun mediaSection(a: IslandActivity, lyricLabel: TextView? = null): View {
         val c = a.media!!
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val bar = LineProgress(ctx).apply { color = pal.fg }
@@ -265,6 +299,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         times.addView(remain)
         box.addView(times, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
 
+        var lastLyric: String? = null
         val tick = {
             val st = c.playbackState
             val dur = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
@@ -277,6 +312,19 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 bar.progress = pos.toFloat() / dur
                 applyLabelText(elapsed, formatClock(pos), pal.fg3, 11f, 1)
                 applyLabelText(remain, "-" + formatClock(dur - pos), pal.fg3, 11f, 1)
+                // The sung line, on the same extrapolated position and the
+                // player's own per-song offset — seeks, pause/resume and
+                // speed changes move it with the progress bar, and a track
+                // change rebuilds the card (the lines are on the activity).
+                val synced = a.lyricSynced
+                if (lyricLabel != null && synced != null) {
+                    val offset = lyricsOffset(AppSettings.lyrics.value.offsets[a.lyricVideoId], synced)
+                    val text = IslandLyrics.currentText(synced.lines, pos + offset) ?: ""
+                    if (text != lastLyric) {
+                        lastLyric = text
+                        applyLabelText(lyricLabel, text, pal.fg2, 14f, 2)
+                    }
+                }
             }
         }
         tick(); host.addTicker(tick)

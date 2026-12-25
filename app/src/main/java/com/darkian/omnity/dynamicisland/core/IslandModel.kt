@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.media.session.MediaController
+import com.darkian.omnity.data.lyrics.Lyrics
 
 /**
  * What kind of live activity is shown in the island. The base priority decides which
@@ -185,6 +186,16 @@ data class IslandActivity(
      */
     val repeatMode: Int = PlaybackModeCycle.UNKNOWN,
     val shuffleMode: Int = PlaybackModeCycle.UNKNOWN,
+    /**
+     * v1.11.4: the player's own synced lyrics for this media activity, when
+     * the session is Omnity's own and the player has loaded them (see
+     * IslandLyrics). [lyricVideoId] is the song they belong to, so a track
+     * change can never show the previous song's lines. Null/empty for every
+     * other session and for plain (unsynced) lyrics: the expanded island
+     * then simply shows no lyric line.
+     */
+    val lyricVideoId: String? = null,
+    val lyricSynced: Lyrics.Synced? = null,
     val contentIntent: PendingIntent? = null,
     val onTap: (() -> Unit)? = null,
     val actions: List<IslandAction> = emptyList(),

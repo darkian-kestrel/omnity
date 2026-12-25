@@ -153,7 +153,10 @@ internal val SETTINGS_CATEGORIES = listOf(
                 "Island edge panel", "Open standby", "Standby weather city",
                 "Island recording sound",
             ),
-            "Apps" to listOf("Island blocked apps", "Island move to island apps"),
+            "Apps" to listOf(
+                "Island blocked apps", "Island move to island apps",
+                "Island replace notifications", "Island never replace apps",
+            ),
             "Smart inbox" to listOf("Island smart digest catch me up", "Island smart replies"),
             "Preview" to listOf(
                 "Preview island message", "Preview island call", "Preview island download",

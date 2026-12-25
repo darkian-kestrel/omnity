@@ -203,6 +203,16 @@ class IslandOverlay(
     // package that stays front-most is confirmed.
     private val foregroundTracker = com.darkian.omnity.dynamicisland.core.ForegroundTracker(base.packageName)
     private val transientPackages = mutableSetOf<String>()
+    // v1.11.4: one swipe coordinator for the whole pill surface (see
+    // IslandSwipeCoordinator). It runs ahead of dispatch in the touch
+    // window, so a downward swipe starting on the artwork, the soundwave or
+    // any other pill content expands the island instead of being eaten by
+    // the tap target that consumed the DOWN.
+    private val swipeCoordinator = com.darkian.omnity.dynamicisland.core.IslandSwipeCoordinator(
+        slopPx = android.view.ViewConfiguration.get(ctx).scaledTouchSlop.toFloat(),
+        swipeMinPx = max(android.view.ViewConfiguration.get(ctx).scaledTouchSlop * 4f, dp(24).toFloat()),
+    )
+    private val pillLoc = IntArray(2)
     private val foregroundFlush = Runnable {
         if (foregroundTracker.flush(System.currentTimeMillis()) != null) {
             IslandDebug.foreground = foregroundTracker.confirmed ?: ""
@@ -268,7 +278,7 @@ class IslandOverlay(
                 if (mode == Mode.EXPANDED && input == null) collapse()
                 return@setOnTouchListener false
             }
-            forward(e, hover = false)
+            dispatchTouch(e)
             true
         }
         // TalkBack's explore-by-touch arrives as hover events in the touch window.
@@ -313,6 +323,7 @@ class IslandOverlay(
 
     fun detach() {
         handler.removeCallbacksAndMessages(null)
+        swipeCoordinator.onCancel()
         animator?.cancel()
         if (touchAttached) try { wm.removeView(touchView) } catch (_: Exception) {}
         if (attached) try { wm.removeView(root) } catch (_: Exception) {}
@@ -607,6 +618,7 @@ class IslandOverlay(
         a.accent, a.image?.let { imageSig(it) }, a.actions.joinToString(",") { it.title }, hideContent(a),
         a.queueState, a.queue.joinToString(";") { "${it.queueId}:${it.title}:${it.isCurrent}" },
         a.repeatMode, a.shuffleMode, queueOpen,
+        com.darkian.omnity.dynamicisland.core.IslandLyrics.signature(a.lyricVideoId, a.lyricSynced),
     ).joinToString("¦")
 
     /**
@@ -822,6 +834,78 @@ class IslandOverlay(
             ev.recycle()
         }
         return handled
+    }
+
+    /** Whether a screen point falls on the pill itself (not the bubble/spacer beside it). */
+    private fun isInsidePill(rawX: Float, rawY: Float): Boolean {
+        if (pill.width <= 0 || pill.height <= 0) return true // touch window covers only the island
+        pill.getLocationOnScreen(pillLoc)
+        return rawX >= pillLoc[0] && rawX < pillLoc[0] + pill.width &&
+            rawY >= pillLoc[1] && rawY < pillLoc[1] + pill.height
+    }
+
+    /** Sends a synthesized ACTION_CANCEL through the island views (clears pressed/click state). */
+    private fun dispatchCancel(e: MotionEvent) {
+        val cancel = MotionEvent.obtain(e.downTime, e.eventTime, MotionEvent.ACTION_CANCEL, e.rawX, e.rawY, e.metaState)
+        try {
+            forward(cancel, hover = false)
+        } finally {
+            cancel.recycle()
+        }
+    }
+
+    /**
+     * The touch window's single entry point (v1.11.4): the swipe coordinator
+     * arbitrates compact/idle touches over the whole pill, and everything
+     * else (taps, expanded controls, hover) forwards exactly as before. The
+     * touch window is attached whenever the island shows, over any
+     * foreground app — suppression hides the island surface itself, so there
+     * is correctly nothing to swipe while the source app is in front.
+     */
+    private fun dispatchTouch(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeCoordinator.onDown(
+                    e.getPointerId(0), e.rawX, e.rawY,
+                    mode.toGestureMode(), isInsidePill(e.rawX, e.rawY),
+                )
+                forward(e, hover = false)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (swipeCoordinator.onSecondPointerDown()) dispatchCancel(e) else forward(e, hover = false)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                when (swipeCoordinator.onMove(e.getPointerId(0), e.getRawX(0), e.getRawY(0))) {
+                    com.darkian.omnity.dynamicisland.core.SwipeAction.PASS -> forward(e, hover = false)
+                    com.darkian.omnity.dynamicisland.core.SwipeAction.CANCEL_TAP -> dispatchCancel(e)
+                    com.darkian.omnity.dynamicisland.core.SwipeAction.SUPPRESS -> Unit
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val wasSwiping = swipeCoordinator.isSwiping
+                val idleDown = if (prefs.inboxEnabled) com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_INBOX
+                    else com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_TOOLS
+                val gesture = swipeCoordinator.onUp(e.getPointerId(0), e.rawX, e.rawY, idleDown)
+                if (wasSwiping) applySwipeGesture(gesture) else forward(e, hover = false)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                swipeCoordinator.onCancel()
+                forward(e, hover = false)
+            }
+            else -> forward(e, hover = false)
+        }
+    }
+
+    private fun applySwipeGesture(gesture: com.darkian.omnity.dynamicisland.core.IslandGesture) {
+        when (gesture) {
+            com.darkian.omnity.dynamicisland.core.IslandGesture.EXPAND -> primary?.let { expand(it.id) }
+            com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_TOOLS -> expand(TOOLS_ID)
+            com.darkian.omnity.dynamicisland.core.IslandGesture.OPEN_INBOX -> openInboxPanel()
+            com.darkian.omnity.dynamicisland.core.IslandGesture.COLLAPSE -> if (input == null) collapse()
+            com.darkian.omnity.dynamicisland.core.IslandGesture.DISMISS ->
+                primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
+            com.darkian.omnity.dynamicisland.core.IslandGesture.NONE -> Unit
+        }
     }
 
     private fun fadeIn(v: View) {

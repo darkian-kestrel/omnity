@@ -13,6 +13,12 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.session.legacy.MediaControllerCompat
 import androidx.media3.session.legacy.MediaSessionCompat
+import com.darkian.omnity.lyrics.NowPlayingLyrics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.Objects
 
 /**
@@ -39,6 +45,12 @@ class MediaTracker(
      */
     private val compatControllers = HashMap<MediaSession.Token, Pair<MediaControllerCompat, MediaControllerCompat.Callback>>()
     private var lastPlaying: MediaSession.Token? = null
+    // v1.11.4: re-publish when the player's own loaded lyrics change (arrive,
+    // improve, or clear on a track change), so the expanded island's lyric
+    // line follows the same feed as the player screen. This subscribes to
+    // NowPlayingLyrics; it never starts a lookup of its own.
+    private val lyricsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var lyricsJob: Job? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { update(it.orEmpty()) }
 
@@ -49,9 +61,13 @@ class MediaTracker(
         } catch (e: SecurityException) {
             // Listener not enabled yet.
         }
+        if (lyricsJob == null) {
+            lyricsJob = lyricsScope.launch { NowPlayingLyrics.loaded.collect { publish() } }
+        }
     }
 
     fun stop() {
+        lyricsJob?.cancel(); lyricsJob = null
         try { msm.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) {}
         controllers.values.forEach { (c, cb) -> c.unregisterCallback(cb) }
         controllers.clear()
@@ -131,6 +147,17 @@ class MediaTracker(
         val compat = compatControllers[c.sessionToken]?.first
         val repeatMode = try { compat?.repeatMode ?: PlaybackModeCycle.UNKNOWN } catch (_: Exception) { PlaybackModeCycle.UNKNOWN }
         val shuffleMode = try { compat?.shuffleMode ?: PlaybackModeCycle.UNKNOWN } catch (_: Exception) { PlaybackModeCycle.UNKNOWN }
+        // v1.11.4: Omnity's own session carries the player's loaded synced
+        // lyrics (NowPlayingLyrics — the player screen's own feed). Other
+        // apps' sessions expose no Omnity lyrics, and the metadata media id,
+        // when published, must match the loaded song (see IslandLyrics).
+        val loadedLyrics = NowPlayingLyrics.loaded.value
+        val lyric = IslandLyrics.syncedFor(
+            isOwnSession = pkg == ctx.packageName,
+            loadedVideoId = loadedLyrics?.videoId,
+            loaded = loadedLyrics?.lyrics,
+            sessionMediaId = try { meta.getString(MediaMetadata.METADATA_KEY_MEDIA_ID) } catch (_: Exception) { null },
+        )
         IslandRepository.upsert(
             IslandActivity(
                 id = ID, kind = Kind.MEDIA, packageName = pkg, title = title, text = artist,
@@ -140,10 +167,11 @@ class MediaTracker(
                 appLabel = NotificationParser.appLabel(ctx, pkg),
                 queue = queue, queueState = queueState,
                 repeatMode = repeatMode, shuffleMode = shuffleMode,
+                lyricVideoId = lyric?.first, lyricSynced = lyric?.second,
                 // Paused media lingers for a minute (like iOS), then disappears.
                 expiresAt = if (isPlaying) 0L else System.currentTimeMillis() + 60_000,
                 priority = if (isPlaying) Kind.MEDIA.basePriority else 15,
-                contentHash = Objects.hash(title, artist, isPlaying, pkg, queue.size, queueState, repeatMode, shuffleMode),
+                contentHash = Objects.hash(title, artist, isPlaying, pkg, queue.size, queueState, repeatMode, shuffleMode, IslandLyrics.signature(lyric?.first, lyric?.second)),
             )
         )
     }

@@ -19,6 +19,7 @@ import com.darkian.omnity.dynamicisland.core.IslandRepository
 import com.darkian.omnity.dynamicisland.core.Kind
 import com.darkian.omnity.dynamicisland.core.MediaTracker
 import com.darkian.omnity.dynamicisland.core.NotificationParser
+import com.darkian.omnity.dynamicisland.core.NotificationReplacement
 import com.darkian.omnity.dynamicisland.core.Prefs
 import com.darkian.omnity.dynamicisland.core.inbox.InboxStore
 import kotlinx.coroutines.CoroutineScope
@@ -68,8 +69,11 @@ class IslandNotificationListener : NotificationListenerService() {
         // re-announce old messages.
         try {
             activeNotifications?.forEach { sbn ->
-                NotificationParser.parse(this, sbn, prefs)?.let {
-                    if (it.kind != Kind.MESSAGE && it.kind != Kind.GENERIC) IslandRepository.upsert(it.copy(peek = false))
+                val parsed = try { NotificationParser.parse(this, sbn, prefs) } catch (_: Exception) { null }
+                if (parsed != null && parsed.kind != Kind.MESSAGE && parsed.kind != Kind.GENERIC) {
+                    val committed = parsed.copy(peek = false)
+                    val ok = try { IslandRepository.upsert(committed); true } catch (_: Exception) { false }
+                    if (ok) maybeReplace(sbn, committed)
                 }
             }
         } catch (_: Exception) {}
@@ -120,19 +124,60 @@ class IslandNotificationListener : NotificationListenerService() {
         }
         IslandDebug.lastNotification =
             "${sbn.packageName} cat=${sbn.notification?.category} → ${a?.kind ?: "ignored"}"
-        if (a != null) IslandRepository.upsert(a) else if (sbn.key !in movedKeys) IslandRepository.remove("n:" + sbn.key)
+        // Capture and suppression are separate stages (v1.11.4): the original
+        // notification is cancelled only after it parsed and its activity was
+        // successfully committed above. A parse or upsert failure leaves the
+        // original untouched — the user still sees the event, in the shade.
+        val committed = if (a != null) {
+            try { IslandRepository.upsert(a); a } catch (_: Exception) { null }
+        } else {
+            if (sbn.key !in movedKeys) IslandRepository.remove("n:" + sbn.key)
+            null
+        }
 
         // Keep it in the Inbox until the user clears it.
         try { InboxStore.capture(this, sbn, prefs) } catch (_: Exception) {}
 
-        // "Move to island": for apps the user picked, take the notification out of the shade so it
-        // isn't shown twice. It stays in the island and the Inbox; its tap/reply actions keep working.
-        val n = sbn.notification
-        if (a != null && sbn.packageName in prefs.moveApps() && n != null && sbn.isClearable &&
-            (n.flags and android.app.Notification.FLAG_ONGOING_EVENT) == 0 && a.kind != Kind.CALL
-        ) {
-            movedKeys += sbn.key
-            try { cancelNotification(sbn.key) } catch (_: Exception) { movedKeys -= sbn.key }
+        // Notification replacement ("Move to the island"): for apps the user
+        // picked, take the notification out of the shade so it isn't shown
+        // twice. It stays in the island and the Inbox; its tap/reply actions
+        // keep working through the committed activity. Eligibility (global
+        // switch, per-app inclusion/exclusions, ongoing/foreground-service/
+        // group-summary/call/alarm safeguards) lives in NotificationReplacement.
+        maybeReplace(sbn, committed)
+    }
+
+    /**
+     * Cancels the original notification by its exact key, but only for an
+     * already-committed activity that [NotificationReplacement] deems safe.
+     * Cancellation failure (non-dismissible, platform refusal) simply leaves
+     * the original in the shade: the island copy stays, nothing is hidden by
+     * a trick. [movedKeys] keeps our own removal from dropping the island
+     * activity; a source re-post (same key) upserts over it and re-cancels,
+     * so updates stay in sync without duplicate cards (activity id "n:<key>").
+     */
+    private fun maybeReplace(sbn: StatusBarNotification, a: com.darkian.omnity.dynamicisland.core.IslandActivity?) {
+        val n = sbn.notification ?: return
+        a ?: return
+        if (!NotificationReplacement.eligible(
+                globalOn = prefs.replaceNotifications,
+                includedApps = prefs.moveApps(),
+                excludedApps = prefs.replaceExcludedApps(),
+                pkg = sbn.packageName,
+                kind = a.kind,
+                category = n.category,
+                flags = n.flags,
+                clearable = sbn.isClearable,
+                groupSummary = (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0,
+                hasFullScreenIntent = n.fullScreenIntent != null,
+                visibility = n.visibility,
+            )
+        ) return
+        movedKeys += sbn.key
+        try {
+            cancelNotification(sbn.key)
+        } catch (_: Exception) {
+            movedKeys -= sbn.key
         }
     }
 

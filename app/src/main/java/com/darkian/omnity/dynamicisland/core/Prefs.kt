@@ -233,6 +233,15 @@ class Prefs(context: Context) {
     fun moveApps(): Set<String> = island.moveApps
     fun setMoveApps(pkgs: Set<String>) = update { it.copy(moveApps = pkgs) }
 
+    // v1.11.4 notification replacement: the first-class global switch plus the
+    // per-app exclusions. Replacement is effective only for apps picked in
+    // moveApps (the explicit per-app opt-in) and never for excluded apps;
+    // see NotificationReplacement for the safety rules.
+    val replaceNotifications get() = island.replaceNotifications
+    fun setReplaceNotifications(v: Boolean) = update { it.copy(replaceNotifications = v) }
+    fun replaceExcludedApps(): Set<String> = island.replaceExcludedApps
+    fun setReplaceExcludedApps(pkgs: Set<String>) = update { it.copy(replaceExcludedApps = pkgs) }
+
     // Modules (bookkeeping only; the external module ecosystem is not bundled — see release notes)
     fun approvedModules(): Set<String> = island.approvedModules
     fun setApprovedModules(pkgs: Set<String>) = update { it.copy(approvedModules = pkgs) }

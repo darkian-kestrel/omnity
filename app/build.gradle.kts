@@ -20,8 +20,8 @@ android {
         applicationId = "com.darkian.omnity"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
-        versionName = "1.11.3"
+        versionCode = 64
+        versionName = "1.11.4"
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
