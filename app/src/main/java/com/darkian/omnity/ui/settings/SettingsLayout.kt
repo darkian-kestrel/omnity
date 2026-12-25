@@ -108,6 +108,32 @@ internal val SETTINGS_CATEGORIES = listOf(
         listOf(
             "Dynamic Island" to listOf("Dynamic Island", "Dynamic Island style"),
             "Access" to listOf("Notification access", "Accessibility access"),
+            "Idle pill" to listOf("Idle pill", "Idle pill left", "Idle pill right"),
+            "What it shows" to listOf(
+                "Island messages", "Island music", "Island calls", "Island timers", "Island navigation",
+                "Island progress", "Island live updates", "Island payments", "Island recording",
+                "Island system glimpses", "Island everything else", "Island privacy dots",
+            ),
+            "Behaviour" to listOf(
+                "Island pop ups peek", "Island peek seconds", "Island tap preview", "Island haptics",
+                "Island privacy lock", "Island hide landscape", "Island hide fullscreen",
+                "Island hide foreground app", "Island unlock animation", "Island connectivity glimpses",
+            ),
+            "Look" to listOf(
+                "Island popup width", "Island popup large text", "Island theme", "Island opacity",
+                "Island roundness", "Island size", "Island outline", "Island animation speed",
+                "Island calibrate camera hole",
+            ),
+            "Tools and inbox" to listOf(
+                "Island tools panel", "Island tools per page", "Island notification inbox",
+                "Island inbox retention", "Open island inbox",
+            ),
+            "Apps" to listOf("Island blocked apps", "Island move to island apps"),
+            "Smart inbox" to listOf("Island smart digest catch me up", "Island smart replies"),
+            "Preview" to listOf(
+                "Preview island message", "Preview island call", "Preview island download",
+                "Preview island three at once",
+            ),
         ),
     ),
     SettingsCategory(

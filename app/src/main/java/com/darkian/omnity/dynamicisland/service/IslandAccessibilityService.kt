@@ -1,5 +1,10 @@
 // Adapted from Dynamic Island for Android (https://github.com/ajitpal/dynamic-island-android),
 // MIT © 2026 Ajit Kumar Pal. See THIRD_PARTY_NOTICES.md.
+//
+// Compatibility adaptation: upstream watches its own SharedPreferences for the master
+// switch and look changes; Omnity's settings live in AppSettings (see core/Prefs.kt), so
+// this service collects that flow instead. The window, the system-event monitor and the
+// pinned-note restore are upstream's, unchanged.
 package com.darkian.omnity.dynamicisland.service
 
 import android.accessibilityservice.AccessibilityService
@@ -9,11 +14,15 @@ import android.view.inputmethod.InputMethodManager
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.dynamicisland.DynamicIslandAccess
 import com.darkian.omnity.dynamicisland.core.IslandRepository
+import com.darkian.omnity.dynamicisland.core.IslandTools
+import com.darkian.omnity.dynamicisland.core.Prefs
+import com.darkian.omnity.dynamicisland.core.SystemEventMonitor
 import com.darkian.omnity.dynamicisland.ui.IslandOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -29,26 +38,29 @@ import kotlinx.coroutines.launch
  */
 class IslandAccessibilityService : AccessibilityService() {
 
+    private lateinit var prefs: Prefs
     private var overlay: IslandOverlay? = null
+    private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
 
-    private fun applyOnOff(on: Boolean) {
-        if (on && DynamicIslandAccess.isSupported()) {
+    /** The master switch: remove the island window when off, put it back when on. The service keeps running so this is instant. */
+    private fun applyOnOff() {
+        if (prefs.islandOn && DynamicIslandAccess.isSupported()) {
             if (overlay == null) {
-                overlay = IslandOverlay(this) { AppSettings.dynamicIsland.value.style }.also { it.attach() }
-            } else {
-                overlay?.refresh()
+                overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
             }
         } else {
             overlay?.detach(); overlay = null
             IslandRepository.clear()
         }
+        IslandToggleTile.refresh(this)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         running = true
+        prefs = Prefs(this)
         // Below Android 12 the island has no host: drop out of the enabled list instead
         // of sitting there granted-but-inert. Settings keeps the switch off there too.
         if (!DynamicIslandAccess.isSupported()) {
@@ -60,17 +72,27 @@ class IslandAccessibilityService : AccessibilityService() {
             getSystemService(InputMethodManager::class.java)?.inputMethodList?.forEach { ignoredPackages += it.packageName }
         } catch (_: Exception) {}
 
-        applyOnOff(AppSettings.dynamicIsland.value.enabled)
+        applyOnOff()
+        monitor = SystemEventMonitor(this, prefs).also { it.start() }
+        IslandTools.restore(this)
+        // Upstream also starts its add-on module registry here; Omnity does not bundle
+        // that ecosystem (see docs/releases/1.11.1.md).
+
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
             s.launch {
                 AppSettings.dynamicIsland.collect { settings ->
                     val wasOn = overlay != null
-                    if (settings.enabled != wasOn) applyOnOff(settings.enabled)
+                    if (settings.enabled != wasOn) applyOnOff()
                     else if (settings.enabled) overlay?.onSettingsChanged()
                 }
             }
             s.launch { IslandRepository.activities.collect { overlay?.refresh() } }
             s.launch { IslandRepository.peeks.collect { overlay?.onPeek(it) } }
+            s.launch { com.darkian.omnity.dynamicisland.core.inbox.InboxStore.version.collect { overlay?.onInboxChanged() } }
+            s.launch {
+                combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
+                    .collect { overlay?.refresh() }
+            }
         }
     }
 
@@ -96,6 +118,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private fun cleanup() {
         running = false
         scope?.cancel(); scope = null
+        monitor?.stop(); monitor = null
         overlay?.detach(); overlay = null
     }
 

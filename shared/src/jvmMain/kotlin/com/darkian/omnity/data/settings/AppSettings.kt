@@ -1200,11 +1200,89 @@ enum class DynamicIslandStyle(val label: String, val summary: String) {
 /**
  * The optional Dynamic Island (Settings › Dynamic Island): off until turned on, and doing
  * nothing while off. It needs Android 12 or later; the setting is kept either way.
+ *
+ * Beyond the switch and the drawing style this carries the upstream Dynamic Island's
+ * preferences (ajitpal/dynamic-island-android, MIT — see THIRD_PARTY_NOTICES.md), so the
+ * ported runtime reads one persisted document here instead of a second preferences file:
+ * per-kind feature switches, idle-pill choices, pop-up behaviour, geometry/look
+ * fine-tuning (stored as percents), per-app lists, the tools layout, the inbox and the
+ * (inert without an AI Engine module) smart-inbox switches. Defaults match upstream's,
+ * except the look theme, which defaults to its translucent glass palette.
  */
 @Serializable
 data class DynamicIslandSettings(
     val enabled: Boolean = false,
     val style: DynamicIslandStyle = DynamicIslandStyle.DEFAULT,
+    // Features (upstream Prefs defaults: all on)
+    val fMessages: Boolean = true,
+    val fMedia: Boolean = true,
+    val fCalls: Boolean = true,
+    val fTimers: Boolean = true,
+    val fNav: Boolean = true,
+    val fProgress: Boolean = true,
+    val fSystem: Boolean = true,
+    val fPrivacyDots: Boolean = true,
+    val fAll: Boolean = true,
+    val fLive: Boolean = true,
+    val fPayments: Boolean = true,
+    val fRecording: Boolean = true,
+    // Behaviour
+    val showIdle: Boolean = true,
+    /** IdleInfo.Style name: HIDDEN, CAMERA or INFO. */
+    val idleStyle: String = "CAMERA",
+    /** IdleInfo.Item names. */
+    val idleLeft: String = "TIME",
+    val idleRight: String = "BATTERY",
+    /** 0 narrow, 1 standard, 2 wide. */
+    val popupWidth: Int = 1,
+    val popupLargeText: Boolean = false,
+    val peek: Boolean = true,
+    val tapPreview: Boolean = true,
+    val unlockAnim: Boolean = true,
+    val connectivity: Boolean = true,
+    val haptics: Boolean = true,
+    val privacyLock: Boolean = true,
+    val hideLandscape: Boolean = true,
+    val hideFullscreen: Boolean = false,
+    val hideForegroundApp: Boolean = true,
+    // Geometry and look (percents where upstream stores percents)
+    val offsetX: Int = 0,
+    val offsetY: Int = 0,
+    val widthScale: Int = 100,
+    val heightScale: Int = 100,
+    val roundness: Int = 100,
+    val islandColor: Int = 0xFF000000.toInt(),
+    val opacity: Int = 100,
+    val outline: Boolean = false,
+    /** Island palette theme id (see the overlay's Themes); forgotten ids read as black. */
+    val theme: String = "glass",
+    val holeAdjust: Int = 0,
+    val calibrate: Boolean = false,
+    val animSpeed: Int = 100,
+    // Per-app control
+    val seenApps: Set<String> = emptySet(),
+    val blockedApps: Set<String> = emptySet(),
+    val peekSeconds: Int = 5,
+    /** The island tools layout, comma-separated tool ids (upstream ToolCatalog.DEFAULT). */
+    val tools: String = "torch,timer:1,timer:5,stopwatch,screenshot,note,inbox,otp,play,wifi,volume,dnd",
+    val toolsPerPage: Int = 6,
+    // Notification inbox
+    val inboxEnabled: Boolean = true,
+    val inboxDays: Int = 7,
+    // Smart Inbox (needs the on-device AI Engine module; inert in Omnity, see release notes)
+    val smartDigest: Boolean = false,
+    val smartReplies: Boolean = false,
+    /** Apps whose notifications move out of the shade into the island. */
+    val moveApps: Set<String> = emptySet(),
+    // Module bookkeeping, kept so the ported preferences API stays complete even though
+    // the external module ecosystem is not bundled (see docs/releases/1.11.1.md).
+    val approvedModules: Set<String> = emptySet(),
+    val modulesDevMode: Boolean = false,
+    val modulesAuto: Boolean = true,
+    val seenModules: Set<String> = emptySet(),
+    val seenModuleTools: Set<String> = emptySet(),
+    /** The pinned island note. */
+    val note: String = "",
 )
 
 /** Everything persisted, as one document: what's stored, exported and imported. */

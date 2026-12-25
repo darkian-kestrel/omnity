@@ -28,4 +28,14 @@ object DynamicIslandController {
     fun onEnabledChanged(enabled: Boolean) {
         if (!enabled) IslandRepository.clear()
     }
+
+    /** Flips the persisted switch (the Quick Settings tile uses this), then applies it. */
+    fun setEnabled(enabled: Boolean) {
+        try {
+            AppSettings.updateDynamicIsland { it.copy(enabled = enabled) }
+        } catch (e: Exception) {
+            return
+        }
+        onEnabledChanged(enabled)
+    }
 }

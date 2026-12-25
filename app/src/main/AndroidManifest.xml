@@ -40,6 +40,11 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Installing an update downloaded from GitHub Releases; Android still asks each time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Dynamic Island: the Do Not Disturb tool toggles DND (the user grants it in
+         Android's settings; a normal permission), and the Bluetooth glimpse names the
+         connected device. Both inert while the island is off. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <!-- The phone's own equalizer, opened from the Equalizer page. -->
     <queries>
@@ -351,6 +356,29 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Quick Settings tile (upstream's IslandToggleTile): flip the island from the shade. -->
+        <service
+            android:name=".dynamicisland.service.IslandToggleTile"
+            android:exported="true"
+            android:icon="@drawable/di_ic_tab_island"
+            android:label="@string/dynamic_island_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- The island's notification inbox, opened from the island panel and Settings. -->
+        <activity
+            android:name=".dynamicisland.InboxActivity"
+            android:exported="false"
+            android:label="Inbox"
+            android:taskAffinity=""
+            android:excludeFromRecents="false" />
 
         <!-- Cover art for Android Auto, which only loads content:// artwork.
              Not exported: the browser that lists items is granted read access. -->

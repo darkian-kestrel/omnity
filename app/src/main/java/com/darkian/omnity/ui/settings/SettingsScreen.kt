@@ -93,6 +93,17 @@ import com.darkian.omnity.data.settings.AudioQuality
 import com.darkian.omnity.data.settings.DynamicIslandStyle
 import com.darkian.omnity.dynamicisland.DynamicIslandAccess
 import com.darkian.omnity.dynamicisland.DynamicIslandController
+import com.darkian.omnity.dynamicisland.InboxActivity
+import com.darkian.omnity.dynamicisland.core.Demo
+import com.darkian.omnity.dynamicisland.core.IdleInfo
+import com.darkian.omnity.dynamicisland.core.Prefs
+import com.darkian.omnity.dynamicisland.core.tools.ToolCatalog
+import com.darkian.omnity.dynamicisland.core.tools.ToolLayout
+import com.darkian.omnity.dynamicisland.ui.Themes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.darkian.omnity.data.settings.ChoiceMenuStyle
 import com.darkian.omnity.data.settings.ControlStyle
 import com.darkian.omnity.data.settings.CoverChange
@@ -565,6 +576,11 @@ private fun settingsSections(
     var updateBytes by remember { mutableStateOf(0L) }
     var playerStyleDialog by remember { mutableStateOf(false) }
     var islandStyleDialog by remember { mutableStateOf(false) }
+    var islandThemeDialog by remember { mutableStateOf(false) }
+    var islandToolsDialog by remember { mutableStateOf(false) }
+    var islandAppsDialog by remember { mutableStateOf<String?>(null) }
+    var islandIdleLeftDialog by remember { mutableStateOf(false) }
+    var islandIdleRightDialog by remember { mutableStateOf(false) }
     var automixPerformanceDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf(false) }
     var appIconDialog by remember { mutableStateOf(false) }
@@ -783,6 +799,94 @@ private fun settingsSections(
             // Presentation only: the activities and their buttons stay exactly as they are.
             onSelect = { s -> AppSettings.updateDynamicIsland { it.copy(style = s) } },
             onDismiss = { islandStyleDialog = false },
+        )
+    }
+    if (islandThemeDialog) {
+        ChoiceSheet(
+            title = "Dynamic Island theme",
+            options = Themes.all,
+            selected = Themes.byId(island.theme),
+            label = { it.name },
+            onSelect = { pal -> AppSettings.updateDynamicIsland { it.copy(theme = pal.id) } },
+            onDismiss = { islandThemeDialog = false },
+        )
+    }
+    if (islandIdleLeftDialog) {
+        ChoiceSheet(
+            title = "Idle pill, left side",
+            options = IdleInfo.Item.entries,
+            selected = runCatching { IdleInfo.Item.valueOf(island.idleLeft) }.getOrDefault(IdleInfo.Item.TIME),
+            label = { it.label },
+            onSelect = { item -> AppSettings.updateDynamicIsland { it.copy(idleLeft = item.name) } },
+            onDismiss = { islandIdleLeftDialog = false },
+        )
+    }
+    if (islandIdleRightDialog) {
+        ChoiceSheet(
+            title = "Idle pill, right side",
+            options = IdleInfo.Item.entries,
+            selected = runCatching { IdleInfo.Item.valueOf(island.idleRight) }.getOrDefault(IdleInfo.Item.BATTERY),
+            label = { it.label },
+            onSelect = { item -> AppSettings.updateDynamicIsland { it.copy(idleRight = item.name) } },
+            onDismiss = { islandIdleRightDialog = false },
+        )
+    }
+    if (islandToolsDialog) {
+        val currentTools = ToolLayout.parse(island.tools)
+        AlertDialog(
+            onDismissRequest = { islandToolsDialog = false },
+            title = { Text("Island tools") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ToolCatalog.builtIn.forEach { tool ->
+                        val shown = tool.id in currentTools
+                        ToggleRow(tool.label, shown, { v ->
+                            AppSettings.updateDynamicIsland { s ->
+                                val layout = ToolLayout.parse(s.tools).toMutableList()
+                                if (v) { if (tool.id !in layout) layout += tool.id } else layout -= tool.id
+                                s.copy(tools = ToolLayout.join(layout))
+                            }
+                        }, summary = tool.category)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { islandToolsDialog = false }) { Text("Done") } },
+        )
+    }
+    islandAppsDialog?.let { mode ->
+        val launchable = remember(mode) {
+            try {
+                val pm = context.packageManager
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                pm.queryIntentActivities(intent, 0)
+                    .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                    .distinctBy { it.first }
+                    .filter { it.first != context.packageName }
+                    .sortedBy { it.second.lowercase() }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+        val selectedApps = if (mode == "blocked") island.blockedApps else island.moveApps
+        AlertDialog(
+            onDismissRequest = { islandAppsDialog = null },
+            title = { Text(if (mode == "blocked") "Never show these apps" else "Move to the island") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (launchable.isEmpty()) {
+                        Text("No launchable apps found.")
+                    }
+                    launchable.forEach { (pkg, label) ->
+                        ToggleRow(label, pkg in selectedApps, { v ->
+                            AppSettings.updateDynamicIsland { s ->
+                                if (mode == "blocked") s.copy(blockedApps = if (v) s.blockedApps + pkg else s.blockedApps - pkg)
+                                else s.copy(moveApps = if (v) s.moveApps + pkg else s.moveApps - pkg)
+                            }
+                        }, summary = pkg)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { islandAppsDialog = null }) { Text("Done") } },
         )
     }
     if (languageDialog) {
@@ -2041,6 +2145,395 @@ private fun settingsSections(
                         enabled = supported,
                         disabledReason = "Needs Android 12 or later",
                     )
+                },
+                Entry("Idle pill", "idle resting nothing pill camera time battery info") {
+                    val supported = DynamicIslandController.isSupported()
+                    SettingRow(
+                        "Idle pill",
+                        summary = "What the pill shows when nothing is running",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        enabled = supported && island.enabled,
+                        disabledReason = if (!supported) "Needs Android 12 or later" else "Turn on Dynamic Island above",
+                        below = {
+                            PillSegmented(
+                                IdleInfo.Style.entries,
+                                Prefs(context).idleStyle,
+                                { it.label },
+                                { s -> Prefs(context).setIdleStyle(s) },
+                            )
+                        },
+                    )
+                },
+                Entry("Idle pill left", "idle left side time battery date alarm unread network") {
+                    val supported = DynamicIslandController.isSupported()
+                    NavRow(
+                        "Idle pill, left side",
+                        { islandIdleLeftDialog = true },
+                        summary = "Left of the camera when nothing is running",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        value = runCatching { IdleInfo.Item.valueOf(island.idleLeft) }.getOrDefault(IdleInfo.Item.TIME).label,
+                        enabled = supported && island.enabled && island.showIdle,
+                        disabledReason = if (!supported) "Needs Android 12 or later" else "Turn on Dynamic Island and the idle pill above",
+                    )
+                },
+                Entry("Idle pill right", "idle right side time battery date alarm unread network") {
+                    val supported = DynamicIslandController.isSupported()
+                    NavRow(
+                        "Idle pill, right side",
+                        { islandIdleRightDialog = true },
+                        summary = "Right of the camera when nothing is running",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        value = runCatching { IdleInfo.Item.valueOf(island.idleRight) }.getOrDefault(IdleInfo.Item.BATTERY).label,
+                        enabled = supported && island.enabled && island.showIdle,
+                        disabledReason = if (!supported) "Needs Android 12 or later" else "Turn on Dynamic Island and the idle pill above",
+                    )
+                },
+                Entry("Island messages", "island feature message chat preview whatsapp telegram sms") {
+                    ToggleRow("Messages", island.fMessages, { v -> AppSettings.updateDynamicIsland { it.copy(fMessages = v) } },
+                        summary = "Chat previews with quick reply", icon = ImageVector.vectorResource(AppIcons.Chat),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island music", "island feature music now playing media spotify youtube") {
+                    ToggleRow("Music", island.fMedia, { v -> AppSettings.updateDynamicIsland { it.copy(fMedia = v) } },
+                        summary = "Now playing from any app's media session", icon = ImageVector.vectorResource(AppIcons.MusicNote),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island calls", "island feature call phone incoming") {
+                    ToggleRow("Calls", island.fCalls, { v -> AppSettings.updateDynamicIsland { it.copy(fCalls = v) } },
+                        summary = "Incoming and ongoing calls, with answer/end buttons", icon = ImageVector.vectorResource(AppIcons.Call),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island timers", "island feature timer stopwatch clock countdown") {
+                    ToggleRow("Timers", island.fTimers, { v -> AppSettings.updateDynamicIsland { it.copy(fTimers = v) } },
+                        summary = "Timers, stopwatches and running chronometers", icon = ImageVector.vectorResource(AppIcons.Timer),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island navigation", "island feature navigation directions maps turn by turn") {
+                    ToggleRow("Navigation", island.fNav, { v -> AppSettings.updateDynamicIsland { it.copy(fNav = v) } },
+                        summary = "Turn-by-turn directions", icon = ImageVector.vectorResource(AppIcons.Explore),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island progress", "island feature progress download upload delivery eta") {
+                    ToggleRow("Progress", island.fProgress, { v -> AppSettings.updateDynamicIsland { it.copy(fProgress = v) } },
+                        summary = "Downloads, uploads, deliveries and ETAs", icon = ImageVector.vectorResource(AppIcons.Download),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island live updates", "island feature live scores updates promoted") {
+                    ToggleRow("Live updates", island.fLive, { v -> AppSettings.updateDynamicIsland { it.copy(fLive = v) } },
+                        summary = "Live scores and Android 16 Live Updates", icon = ImageVector.vectorResource(AppIcons.Flare),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island payments", "island feature payment wallet upi paid confirmation") {
+                    ToggleRow("Payments", island.fPayments, { v -> AppSettings.updateDynamicIsland { it.copy(fPayments = v) } },
+                        summary = "Payment confirmations, like Apple Pay in the island", icon = ImageVector.vectorResource(AppIcons.CheckCircle),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island recording", "island feature recording screen recorder rec microphone") {
+                    ToggleRow("Screen recording", island.fRecording, { v -> AppSettings.updateDynamicIsland { it.copy(fRecording = v) } },
+                        summary = "A red recording timer while the screen or voice is recorded", icon = ImageVector.vectorResource(AppIcons.CameraAlt),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island system glimpses", "island feature system charging silent bluetooth headphones airplane unlock") {
+                    ToggleRow("System glimpses", island.fSystem, { v -> AppSettings.updateDynamicIsland { it.copy(fSystem = v) } },
+                        summary = "Charging, silent mode, headphones, flashlight and friends", icon = ImageVector.vectorResource(AppIcons.BatteryChargingFull),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island everything else", "island feature generic everything else all notifications opt in") {
+                    ToggleRow("Everything else", island.fAll, { v -> AppSettings.updateDynamicIsland { it.copy(fAll = v) } },
+                        summary = "Any other notification, as a short peek", icon = ImageVector.vectorResource(AppIcons.Notifications),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island privacy dots", "island privacy camera microphone dots indicators green orange") {
+                    ToggleRow("Privacy dots", island.fPrivacyDots, { v -> AppSettings.updateDynamicIsland { it.copy(fPrivacyDots = v) } },
+                        summary = "The green/orange dot when the camera or microphone is in use", icon = ImageVector.vectorResource(AppIcons.Mic),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island pop ups peek", "island behaviour peek pop up expand automatically new message") {
+                    ToggleRow("Pop open for new things", island.peek, { v -> AppSettings.updateDynamicIsland { it.copy(peek = v) } },
+                        summary = "New messages and calls pop the island open", icon = ImageVector.vectorResource(AppIcons.Fullscreen),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island peek seconds", "island behaviour peek seconds how long pop up stays") {
+                    SettingRow(
+                        "Pop-up stays for",
+                        summary = "${island.peekSeconds} seconds",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        enabled = island.enabled && island.peek,
+                        disabledReason = if (!island.enabled) "Turn on Dynamic Island above" else "Turn on pop-ups above",
+                        below = {
+                            Slider(
+                                value = island.peekSeconds.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(peekSeconds = v.toInt().coerceIn(2, 15)) } },
+                                valueRange = 2f..15f, steps = 12,
+                            )
+                        },
+                    )
+                },
+                Entry("Island tap preview", "island behaviour tap preview expand first open app") {
+                    ToggleRow("Tap previews first", island.tapPreview, { v -> AppSettings.updateDynamicIsland { it.copy(tapPreview = v) } },
+                        summary = "Tap the pill once to see the card, again to open the app", icon = ImageVector.vectorResource(AppIcons.TouchApp),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island haptics", "island behaviour haptics buzz vibration tick taps") {
+                    ToggleRow("Haptics", island.haptics, { v -> AppSettings.updateDynamicIsland { it.copy(haptics = v) } },
+                        summary = "A small tick when the island opens and changes", icon = ImageVector.vectorResource(AppIcons.Vibration),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island privacy lock", "island privacy lock screen hide message content locked") {
+                    ToggleRow("Hide messages on the lock screen", island.privacyLock, { v -> AppSettings.updateDynamicIsland { it.copy(privacyLock = v) } },
+                        summary = "Message text is hidden until the phone is unlocked", icon = ImageVector.vectorResource(AppIcons.Lock),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island hide landscape", "island hide landscape sideways rotate") {
+                    ToggleRow("Hide in landscape", island.hideLandscape, { v -> AppSettings.updateDynamicIsland { it.copy(hideLandscape = v) } },
+                        summary = "No pill while the phone is sideways", icon = ImageVector.vectorResource(AppIcons.Smartphone),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island hide fullscreen", "island hide fullscreen games video immersive status bar") {
+                    ToggleRow("Hide in full-screen apps", island.hideFullscreen, { v -> AppSettings.updateDynamicIsland { it.copy(hideFullscreen = v) } },
+                        summary = "Step aside for games and videos (calls still show)", icon = ImageVector.vectorResource(AppIcons.FullscreenExit),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island hide foreground app", "island hide foreground app in front own app source") {
+                    ToggleRow("Hide for the app in front", island.hideForegroundApp, { v -> AppSettings.updateDynamicIsland { it.copy(hideForegroundApp = v) } },
+                        summary = "An app doesn't mirror itself while it's already on screen", icon = ImageVector.vectorResource(AppIcons.SmartphoneOutline),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island unlock animation", "island unlock welcome back animation glimpse") {
+                    ToggleRow("Unlock glimpse", island.unlockAnim, { v -> AppSettings.updateDynamicIsland { it.copy(unlockAnim = v) } },
+                        summary = "A short “Unlocked” card when the phone unlocks", icon = ImageVector.vectorResource(AppIcons.Lock),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island connectivity glimpses", "island connectivity internet wifi offline back online hotspot nfc") {
+                    ToggleRow("Connectivity glimpses", island.connectivity, { v -> AppSettings.updateDynamicIsland { it.copy(connectivity = v) } },
+                        summary = "“No internet”, “Back online”, hotspot and NFC cards", icon = ImageVector.vectorResource(AppIcons.Wifi),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island popup width", "island pop up width narrow standard wide expanded card") {
+                    SettingRow(
+                        "Pop-up width",
+                        summary = "How wide the expanded card is",
+                        icon = ImageVector.vectorResource(AppIcons.AspectRatio),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            PillSegmented(listOf(0, 1, 2), island.popupWidth, { listOf("Narrow", "Standard", "Wide")[it] },
+                                { w -> AppSettings.updateDynamicIsland { it.copy(popupWidth = w) } })
+                        },
+                    )
+                },
+                Entry("Island popup large text", "island pop up large text bigger font expanded") {
+                    ToggleRow("Large pop-up text", island.popupLargeText, { v -> AppSettings.updateDynamicIsland { it.copy(popupLargeText = v) } },
+                        summary = "Bigger text in the expanded card", icon = ImageVector.vectorResource(AppIcons.FormatSize),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island theme", "island theme palette black glass light rose ocean lavender graphite look") {
+                    NavRow(
+                        "Island theme",
+                        { islandThemeDialog = true },
+                        summary = "The pill's colours and surface",
+                        icon = ImageVector.vectorResource(AppIcons.Palette),
+                        value = Themes.byId(island.theme).name,
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island opacity", "island opacity transparent glass see through background") {
+                    SettingRow(
+                        "Island opacity",
+                        summary = "${island.opacity}%",
+                        icon = ImageVector.vectorResource(AppIcons.BlurOn),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.opacity.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(opacity = v.toInt().coerceIn(20, 100)) } },
+                                valueRange = 20f..100f, steps = 15,
+                            )
+                        },
+                    )
+                },
+                Entry("Island roundness", "island roundness corners square pill shape") {
+                    SettingRow(
+                        "Island roundness",
+                        summary = "${island.roundness}% — 0 is square, 100 is a full pill",
+                        icon = ImageVector.vectorResource(AppIcons.RoundedCorner),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.roundness.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(roundness = v.toInt().coerceIn(0, 100)) } },
+                                valueRange = 0f..100f, steps = 19,
+                            )
+                        },
+                    )
+                },
+                Entry("Island size", "island size width height scale bigger smaller pill") {
+                    SettingRow(
+                        "Island size",
+                        summary = "Width ${island.widthScale}% · Height ${island.heightScale}%",
+                        icon = ImageVector.vectorResource(AppIcons.AspectRatio),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.widthScale.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(widthScale = v.toInt().coerceIn(70, 130)) } },
+                                valueRange = 70f..130f, steps = 11,
+                            )
+                            Slider(
+                                value = island.heightScale.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(heightScale = v.toInt().coerceIn(70, 130)) } },
+                                valueRange = 70f..130f, steps = 11,
+                            )
+                        },
+                    )
+                },
+                Entry("Island outline", "island outline border stroke accent ring") {
+                    ToggleRow("Accent outline", island.outline, { v -> AppSettings.updateDynamicIsland { it.copy(outline = v) } },
+                        summary = "A coloured ring in the activity's accent colour", icon = ImageVector.vectorResource(AppIcons.BorderTop),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island animation speed", "island animation speed morph spring faster slower") {
+                    SettingRow(
+                        "Animation speed",
+                        summary = "${island.animSpeed}%",
+                        icon = ImageVector.vectorResource(AppIcons.Animation),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.animSpeed.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(animSpeed = v.toInt().coerceIn(50, 200)) } },
+                                valueRange = 50f..200f, steps = 14,
+                            )
+                        },
+                    )
+                },
+                Entry("Island calibrate camera hole", "island calibrate camera hole align exact cutout offset adjust") {
+                    SettingRow(
+                        "Camera hole fine-tuning",
+                        summary = "Nudge ${island.offsetX}dp across, ${island.offsetY}dp down, hole ${island.holeAdjust}px",
+                        icon = ImageVector.vectorResource(AppIcons.CameraAlt),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.holeAdjust.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(holeAdjust = v.toInt().coerceIn(-6, 10)) } },
+                                valueRange = -6f..10f, steps = 15,
+                            )
+                            ToggleRow("Show the hole while calibrating", island.calibrate, { v -> AppSettings.updateDynamicIsland { it.copy(calibrate = v) } },
+                                summary = "The resting pill turns red so its edge is easy to see")
+                            NavRow("Reset the look", { Prefs(context).resetLook() },
+                                summary = "Size, colours, speed and offsets back to upstream's defaults")
+                        },
+                    )
+                },
+                Entry("Island tools panel", "island tools flashlight timer note screenshot panel grid long press") {
+                    NavRow(
+                        "Island tools",
+                        { islandToolsDialog = true },
+                        summary = "What long-pressing the idle pill offers",
+                        icon = ImageVector.vectorResource(AppIcons.Dock),
+                        value = "${ToolLayout.parse(island.tools).size} shown",
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island tools per page", "island tools per page grid rows swipe pages") {
+                    SettingRow(
+                        "Tools per page",
+                        summary = "${island.toolsPerPage} tools on each swipe page",
+                        icon = ImageVector.vectorResource(AppIcons.Dock),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                        below = {
+                            Slider(
+                                value = island.toolsPerPage.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(toolsPerPage = v.toInt().coerceIn(3, 8)) } },
+                                valueRange = 3f..8f, steps = 4,
+                            )
+                        },
+                    )
+                },
+                Entry("Island notification inbox", "island inbox keep notifications history saved clear search otp payments") {
+                    ToggleRow("Notification inbox", island.inboxEnabled, { v -> AppSettings.updateDynamicIsland { it.copy(inboxEnabled = v) } },
+                        summary = "Keep notifications in the island's inbox until you clear them", icon = ImageVector.vectorResource(AppIcons.Notifications),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island inbox retention", "island inbox days keep how long retention delete old") {
+                    SettingRow(
+                        "Keep inbox for",
+                        summary = "${island.inboxDays} days",
+                        icon = ImageVector.vectorResource(AppIcons.Schedule),
+                        enabled = island.enabled && island.inboxEnabled,
+                        disabledReason = if (!island.enabled) "Turn on Dynamic Island above" else "Turn on the inbox above",
+                        below = {
+                            Slider(
+                                value = island.inboxDays.toFloat(),
+                                onValueChange = { v -> AppSettings.updateDynamicIsland { it.copy(inboxDays = v.toInt().coerceIn(1, 90)) } },
+                                valueRange = 1f..90f, steps = 17,
+                            )
+                        },
+                    )
+                },
+                Entry("Open island inbox", "island inbox open list notifications kept otp") {
+                    NavRow(
+                        "Open inbox",
+                        { context.startActivity(Intent(context, InboxActivity::class.java)) },
+                        summary = "Every kept notification, with search and filters",
+                        icon = ImageVector.vectorResource(AppIcons.Notifications),
+                        enabled = DynamicIslandController.isSupported(),
+                        disabledReason = "Needs Android 12 or later",
+                    )
+                },
+                Entry("Island blocked apps", "island per app never show blocklist excluded apps") {
+                    NavRow(
+                        "Never show these apps",
+                        { islandAppsDialog = "blocked" },
+                        summary = "Their notifications and media stay out of the island",
+                        icon = ImageVector.vectorResource(AppIcons.ErrorOutline),
+                        value = if (island.blockedApps.isEmpty()) "None" else "${island.blockedApps.size}",
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island move to island apps", "island move apps out of shade instead island only remove notification shade") {
+                    NavRow(
+                        "Move to the island",
+                        { islandAppsDialog = "move" },
+                        summary = "Their notifications leave the shade and live only in the island",
+                        icon = ImageVector.vectorResource(AppIcons.FullscreenExit),
+                        value = if (island.moveApps.isEmpty()) "None" else "${island.moveApps.size}",
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Island smart digest catch me up", "island smart inbox catch me up digest summarise ai engine") {
+                    ToggleRow("Catch Me Up", island.smartDigest, { v -> AppSettings.updateDynamicIsland { it.copy(smartDigest = v) } },
+                        summary = "Summarise the inbox with the on-device AI Engine module (not included in Omnity)", icon = ImageVector.vectorResource(AppIcons.AutoAwesome),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Island smart replies", "island smart replies suggest reply ai engine chat") {
+                    ToggleRow("Suggested replies", island.smartReplies, { v -> AppSettings.updateDynamicIsland { it.copy(smartReplies = v) } },
+                        summary = "AI reply suggestions in quick reply (needs the AI Engine module, not included)", icon = ImageVector.vectorResource(AppIcons.Chat),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Preview island message", "island preview try demo message see pill") {
+                    NavRow("Preview: message", { Demo.message(context) },
+                        summary = "A fake chat preview in the island",
+                        icon = ImageVector.vectorResource(AppIcons.Chat),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Preview island call", "island preview try demo incoming call") {
+                    NavRow("Preview: incoming call", { Demo.incomingCall(context) },
+                        summary = "Answer and decline buttons in the island",
+                        icon = ImageVector.vectorResource(AppIcons.Call),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Preview island download", "island preview try demo progress download") {
+                    NavRow("Preview: download", { Demo.download(context) },
+                        summary = "Progress with a cancel button",
+                        icon = ImageVector.vectorResource(AppIcons.Download),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
+                },
+                Entry("Preview island three at once", "island preview try demo three activities bubble stack") {
+                    NavRow("Preview: three at once", { Demo.threeAtOnce(context) },
+                        summary = "One activity in the pill, the next in its bubble",
+                        icon = ImageVector.vectorResource(AppIcons.DynamicIsland),
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above")
                 },
             ),
         ),

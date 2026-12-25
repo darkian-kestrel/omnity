@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -13,23 +14,21 @@ import android.os.Looper
 import java.util.Objects
 
 /**
- * Watches every active MediaSession (Spotify, YouTube Music, Omnity itself, podcasts,
- * video apps) and publishes the one that's playing as the "now playing" activity.
+ * Watches every active MediaSession (Spotify, YouTube Music, JioSaavn, podcasts, video apps)
+ * and publishes the one that's playing as the "now playing" activity.
  * Requires notification-listener access (that's what lets us read other apps' sessions).
- * [enabled] is the Settings switch, checked on every publish so turning the island off
- * stops this feature-owned work at once.
  */
 class MediaTracker(
     private val ctx: Context,
     private val component: ComponentName,
-    private val enabled: () -> Boolean,
+    private val prefs: Prefs,
 ) {
     companion object { const val ID = "media" }
 
     private val msm = ctx.getSystemService(MediaSessionManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val controllers = LinkedHashMap<android.media.session.MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
-    private var lastPlaying: android.media.session.MediaSession.Token? = null
+    private val controllers = LinkedHashMap<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
+    private var lastPlaying: MediaSession.Token? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { update(it.orEmpty()) }
 
@@ -39,7 +38,6 @@ class MediaTracker(
             update(msm.getActiveSessions(component))
         } catch (e: SecurityException) {
             // Listener not enabled yet.
-        } catch (e: Exception) {
         }
     }
 
@@ -75,16 +73,14 @@ class MediaTracker(
     }
 
     private fun publish() {
-        if (!enabled()) {
-            IslandRepository.remove(ID)
-            return
-        }
         val all = controllers.values.map { it.first }
         val playing = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         if (playing != null) lastPlaying = playing.sessionToken
         val c = playing ?: all.firstOrNull { it.sessionToken == lastPlaying }
         val meta = c?.metadata
-        if (c == null || meta == null) { IslandRepository.remove(ID); return }
+        if (c == null || meta == null || !prefs.fMedia) {
+            IslandRepository.remove(ID); return
+        }
         val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
         if (title.isNullOrBlank()) { IslandRepository.remove(ID); return }
@@ -100,7 +96,7 @@ class MediaTracker(
             IslandActivity(
                 id = ID, kind = Kind.MEDIA, packageName = pkg, title = title, text = artist,
                 icon = NotificationParser.appIcon(ctx, pkg), image = art,
-                accent = IslandColors.vivid(art) ?: IslandColors.PINK,
+                accent = Colors.vivid(art) ?: Colors.PINK,
                 isPlaying = isPlaying, media = c, contentIntent = c.sessionActivity,
                 appLabel = NotificationParser.appLabel(ctx, pkg),
                 // Paused media lingers for a minute (like iOS), then disappears.

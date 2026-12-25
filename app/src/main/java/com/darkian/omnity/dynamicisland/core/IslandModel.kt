@@ -10,18 +10,20 @@ import android.media.session.MediaController
 
 /**
  * What kind of live activity is shown in the island. The base priority decides which
- * activity wins the main pill when several are running. Trimmed from upstream's set to
- * what Omnity's island shows: calls, timers, navigation, media, promoted/progress
- * ongoing notifications and message previews.
+ * activity wins the main pill when several are running (the runner-up goes to the bubble).
  */
 enum class Kind(val basePriority: Int) {
-    CALL(100),
-    NAVIGATION(80),
-    TIMER(70),
-    MEDIA(60),
-    LIVE(55),
-    PROGRESS(50),
-    MESSAGE(45),
+    CALL(100),        // incoming / ongoing calls (phone, WhatsApp, Telegram...)
+    SYSTEM(90),       // short system events: charging, silent mode, bluetooth, timer done
+    NAVIGATION(80),   // turn-by-turn directions
+    TIMER(70),        // timers, stopwatches, anything with a running chronometer
+    MEDIA(60),        // now playing (any app with a MediaSession)
+    LIVE(55),         // live scores & Android 16 "Live Updates" (promoted ongoing notifications)
+    PROGRESS(50),     // downloads, uploads, food delivery, cab ETA (progress notifications)
+    MESSAGE(45),      // incoming chat/SMS/email previews
+    TOOL(25),         // island tools: flashlight
+    NOTE(20),         // a note the user pinned to the island
+    GENERIC(10),      // any other notification (opt-in)
 }
 
 enum class ActionStyle { NORMAL, POSITIVE, NEGATIVE }
@@ -31,8 +33,10 @@ class IslandAction(
     val title: String,
     val intent: PendingIntent? = null,
     val style: ActionStyle = ActionStyle.NORMAL,
-    /** When set, the action opens an inline text field (quick reply) and receives the text. */
+    val onClick: (() -> Unit)? = null,
+    /** When set, the action opens an inline text field (quick reply, note) and receives the text. */
     val onInput: ((String) -> Unit)? = null,
+    val inputHint: String? = null,
 )
 
 data class IslandActivity(
@@ -43,8 +47,8 @@ data class IslandActivity(
     val text: CharSequence? = null,
     val icon: Drawable? = null,
     val image: Bitmap? = null,
-    val accent: Int = IslandColors.BLUE,
-    /** Tint [icon] with [accent] (for monochrome icons). */
+    val accent: Int = Colors.BLUE,
+    /** Tint [icon] with [accent] (for our own monochrome vector icons). */
     val tintIcon: Boolean = false,
     val compactText: CharSequence? = null,
     /** 0..1, or -1 when there is no progress. */
@@ -57,6 +61,7 @@ data class IslandActivity(
     val isPlaying: Boolean = false,
     val media: MediaController? = null,
     val contentIntent: PendingIntent? = null,
+    val onTap: (() -> Unit)? = null,
     val actions: List<IslandAction> = emptyList(),
     val appLabel: String? = null,
     /** Pop the island open automatically when this activity appears / changes. */
@@ -71,12 +76,17 @@ data class IslandActivity(
     val contentHash: Int = 0,
 )
 
-object IslandColors {
+object Colors {
     const val GREEN = 0xFF34C759.toInt()
     const val BLUE = 0xFF0A84FF.toInt()
     const val ORANGE = 0xFFFF9F0A.toInt()
     const val RED = 0xFFFF453A.toInt()
+    const val YELLOW = 0xFFFFD60A.toInt()
+    const val PURPLE = 0xFFBF5AF2.toInt()
     const val PINK = 0xFFFF375F.toInt()
+    const val GRAY = 0xFF8E8E93.toInt()
+    const val SURFACE = 0xFF2C2C2E.toInt()
+    const val TEXT_SECONDARY = 0xFFAEAEB2.toInt()
 
     /** A bright colour picked from artwork, readable on a black island. */
     fun vivid(bitmap: Bitmap?): Int? {

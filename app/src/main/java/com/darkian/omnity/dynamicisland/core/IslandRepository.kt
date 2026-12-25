@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Single in-process source of truth. Producers (the notification listener and the media
- * tracker) push activities here; the overlay renders them. Shared by both styles: a style
- * never changes what runs here, only how the overlay draws it.
+ * Single in-process source of truth. Producers (notification listener, media tracker,
+ * system monitor, island tools, demos) push activities here; the overlay renders them.
  */
 object IslandRepository {
+    // Guarded so plain JVM tests can load this object (Omnity's pre-port version did the same).
     private val handler = try {
         Handler(Looper.getMainLooper())
     } catch (e: Exception) {
@@ -30,14 +30,19 @@ object IslandRepository {
     private val _peeks = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val peeks: SharedFlow<String> = _peeks.asSharedFlow()
 
+    /** Privacy indicators (like the green / orange dots on iOS). */
+    val cameraInUse = MutableStateFlow(false)
+    val micInUse = MutableStateFlow(false)
+    val torchOn = MutableStateFlow(false)
+
     fun upsert(a: IslandActivity) {
         var changed = false
         _activities.update { cur ->
             val old = cur[a.id]
             changed = old == null || old.contentHash != a.contentHash
-            // Keep its place in the order: only something new that pops the island moves to
-            // the front. Apps that re-post every second would otherwise swap places with
-            // the activity beside them: a flicker.
+            // Keep its place in the order: only something new that pops the island (a new message, an incoming
+            // call) moves to the front. Apps that re-post every second (recorders, downloads) used to become
+            // "newest" each time and swap places with the activity beside them: a flicker (issue #2).
             cur + (a.id to if (old != null && !(a.peek && changed)) a.copy(updatedAt = old.updatedAt) else a)
         }
         if (a.peek && changed && !recentlyPeeked(a)) _peeks.tryEmit(a.id)
@@ -54,7 +59,7 @@ object IslandRepository {
 
     /**
      * Same app + same title + same text popped within the last few seconds (e.g. a group
-     * summary and its child, or an app re-posting the same message): don't pop twice.
+     * summary and its child, or an app re-posting the same message): don't pop the island twice.
      */
     @Synchronized
     private fun recentlyPeeked(a: IslandActivity): Boolean {

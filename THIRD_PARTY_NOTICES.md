@@ -42,14 +42,32 @@ conditional 320 kbps rendition selection follow
 (GPLv3). Omnity adds conservative catalog matching and byte/size verification.
 
 The optional Dynamic Island (`app/src/main/java/com/darkian/omnity/dynamicisland/`, Settings →
-Dynamic Island) is adapted from [Dynamic Island for Android](https://github.com/ajitpal/dynamic-island-android)
-by Ajit Kumar Pal, under the MIT License below. Omnity uses its foundation — the activity
-model and repository, the media tracker, the notification parsing, the accessibility-overlay
-pill and its geometry — trimmed to music, messages, calls, timers, navigation and progress,
-with Omnity's own settings in place of upstream's preferences and none of upstream's inbox,
-tools or modules. The Default style draws upstream's pill; the Smbraille style is Omnity's
-own native braille-dot/metal treatment and contains no upstream code. Adapted files carry the
-notice at their head.
+Dynamic Island) is a port of [Dynamic Island for Android](https://github.com/ajitpal/dynamic-island-android)
+by Ajit Kumar Pal (upstream revision `f9173d680cf9fda1f604b81a3f12d72ff9cf0075`), under the
+MIT License below. The port keeps upstream's runtime architecture — activity model and
+repository, IslandStack, IdleInfo, media tracker, full notification parser (calls, payments,
+recording, live updates, navigation, timers, progress, messages, generic opt-in), system-event
+monitor, island tools and demo, the encrypted notification inbox (Crypto/Otp/InboxStore), the
+Smart Inbox prompts and CatchUp state machine, the two-window accessibility overlay with caches
+that stop the flash/disappear loop, the content binder, themes, views and vector icons —
+adapted only at Omnity's integration boundary: preferences are backed by Omnity's
+`AppSettings.dynamicIsland` document instead of a second SharedPreferences file, upstream's
+standalone activities are replaced by Omnity's Settings page and a ported Inbox activity, and
+the external add-on module ecosystem (module-sdk, ModuleRegistry, Catalog, ModuleUpdates and
+the modules/* apps) is not bundled because those modules only serve a host signed with the
+upstream release certificate. See `docs/releases/1.11.1.md` for the full inventory. Adapted
+files carry the notice at their head.
+
+The Smbraille style renders the SMbraille FIGlet font by Sam Hocevar (2006), from TOIlet's
+`smbraille.tlf`, under the Do What The Fuck You Want To Public License, Version 2:
+
+> This font is free software. It comes without any warranty, to the extent permitted by
+> applicable law. You can redistribute it and/or modify it under the terms of the Do What
+> The Fuck You Want To Public License, Version 2, as published by Sam Hocevar.
+
+The glyph shapes are generated from that font file into
+`app/src/main/java/com/darkian/omnity/dynamicisland/ui/Smbraille.kt`; the metal colouring
+reproduces `toilet -F metal`'s band assignment (see that file). Omnity never runs `toilet`.
 
 > MIT License
 >

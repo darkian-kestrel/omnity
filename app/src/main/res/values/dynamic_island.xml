@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adapted from Dynamic Island for Android (MIT © 2026 Ajit Kumar Pal): upstream's
+     Theme.Island.Overlay, reparented to the platform theme because Omnity does not
+     bundle the Material Components library that Theme.Material3.* comes from. -->
+<resources>
+    <style name="DynamicIslandOverlay" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#0A84FF</item>
+    </style>
+    <!-- Bools the overlay theme historically referenced; kept for parity with upstream
+         values (night variants live in values-night via the same names). -->
+    <bool name="di_light_bars">true</bool>
+</resources>
