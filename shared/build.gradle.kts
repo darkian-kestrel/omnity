@@ -9,11 +9,15 @@ plugins {
  * Code every Omnity app runs unchanged: song and album models, lyrics
  * parsing, album matching, the room crypto, the YouTube Music client and
  * parser, settings, lyrics from every source, Subsonic, the add-on
- * protocol, Listen Together and Connect, and the interface pieces the
- * phone and desktop draw the same (the dock, the side rail, the player's
- * buttons, page motion, tips). The phone, TV and watch get it through
- * :core; the desktop depends on it directly. One copy runs everywhere:
- * nothing is compiled from :core's or :app's source folders any more.
+ * protocol, Listen Together and Connect, and the interface pieces every
+ * app reaches for alike (page motion, Text/Icon). The pieces only
+ * the phone and desktop draw the same (the dock, the side rail, the
+ * player's buttons, tips) are in :shared-ui, which only those two depend on:
+ * they reach for the phone's glass and haptics, which the TV and watch
+ * apps neither draw nor supply. The phone, TV and watch get this module
+ * through :core; the desktop depends on it directly. One copy runs
+ * everywhere: nothing is compiled from :core's or :app's source folders
+ * any more.
  *
  * Only a JVM target. What's here still uses java.util, java.security and
  * javax.crypto, so it lives in jvmMain; files move to commonMain as those

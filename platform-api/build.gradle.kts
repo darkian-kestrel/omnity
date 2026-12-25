@@ -6,15 +6,16 @@ plugins {
 
 /*
  * Compile-time stand-ins for the platform pieces the shared code in :shared
- * reaches for: the few android.* classes the moved files use, core's
- * BuildConfig, and the phone-only interface pieces (glass, haptics, the
- * Material look's transport) that the shared interface files call.
+ * and :shared-ui reaches for: the few android.* classes the moved files use,
+ * core's BuildConfig, and the phone-only interface pieces (glass, haptics,
+ * the Material look's transport) that the :shared-ui interface files call.
  *
- * Nothing here ships: :shared depends on this project with compileOnly, so
- * these classes are on its compile classpath only. At run time the Android
- * apps supply the real android.* classes and their own glass/haptics, and
- * the desktop app supplies its shims (desktop/src/shim), whose signatures
- * match the ones here. Keep the signatures identical on both runtimes.
+ * Nothing here ships: :shared and :shared-ui depend on this project with
+ * compileOnly, so these classes are on their compile classpaths only. At
+ * run time the Android apps supply the real android.* classes, the phone
+ * its own glass/haptics, and the desktop app its shims (desktop/src/shim),
+ * whose signatures match the ones here. Keep the signatures identical on
+ * both runtimes.
  */
 kotlin {
     compilerOptions {
