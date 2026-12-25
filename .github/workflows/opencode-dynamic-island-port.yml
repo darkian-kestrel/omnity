@@ -1,4 +1,4 @@
-name: OpenCode — restore Dynamic Island upstream parity
+name: OpenCode — Dynamic Island v1.11.2 feature expansion
 
 on:
   workflow_dispatch:
@@ -156,6 +156,90 @@ jobs:
           - correct behaviour around fullscreen games/videos, status/navigation bars, Recents, Quick Settings, lock screen and system UI.
           Use Omnity's existing motion/design system where appropriate, but do not let it compromise the upstream state machine or overlay lifecycle. Inspect Dotch references available in the workspace/repository if any; otherwise use the visual requirements above. Do not claim to have copied Dotch source.
 
+
+          V1.11.2 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
+          These requirements are mandatory in addition to the upstream port. They apply to the island and its interaction model, not unrelated Omnity screens.
+
+          A. MIRROR / FOREGROUND SUPPRESSION BUG
+          - The island must NOT render over the app whose activity/media is currently being mirrored or represented by the island. When that source app is the foreground app, hide the island completely; restore it when the user leaves that app, provided the underlying activity is still valid.
+          - Resolve this using reliable foreground-package/activity tracking and the upstream visibility state machine. Do not infer foreground status from playback state, process importance alone, or a transient accessibility event.
+          - Do not confuse "source app is foreground" with "source app is playing in the background": background playback must continue to drive the island over other apps.
+          - Prevent visibility oscillation during activity transitions, Recents, Quick Settings, notification shade, lock screen and System UI windows. Add regression tests for entering/leaving the source app, switching between source apps, and background playback.
+          - Respect user-configured hide/exclusion apps, and ensure Omnity itself is not accidentally treated as the mirrored source app.
+
+          B. GLASS SURFACE — 120% TARGET
+          - The current glass surface at its existing 100 setting is still too transparent/light. Increase the effective glass opacity/intensity to the requested 120% relative to the current baseline.
+          - Inspect how the current value is represented. Do NOT write an invalid alpha above Android's 1.0 / 100% limit. If the current setting is a normalized alpha, achieve the requested stronger/less-transparent appearance through a correctly bounded alpha plus surface tint, scrim, blur/dim treatment or compositing. If it is a custom percentage/intensity scale, support 120 directly.
+          - Apply consistently to compact and expanded glass surfaces. Preserve legibility, artwork-derived surfaces and dark/light themes. Verify visually against the current baseline; do not silently clamp 120 to 100 and call it done.
+
+          C. PILL TAP AND GESTURE SEMANTICS
+          - A normal tap on the pill/container must NOT expand/open the island.
+          - In the music compact pill, tapping the soundwave/playback-status region toggles playback: playing -> pause icon; paused -> play icon; tapping again resumes. Reflect the actual MediaSession/player state, not just an optimistic local icon.
+          - Tapping the album-art/cover region on the left launches/returns to the mirrored source app. Do not make this region expand the island.
+          - The primary gesture to expand/open the island is a downward swipe starting on the island. It must be reliable, discoverable where appropriate, and not conflict with system shade gestures or upstream drag/position gestures. Add touch-target and gesture arbitration tests.
+          - Keep other controls independently actionable; tapping next/previous must perform track navigation rather than expanding the container.
+
+          D. MUSIC QUEUE ACCESS
+          - Add a queue/list icon immediately to the right of the Next-track button in the compact music island.
+          - Tapping it expands the island into a queue view showing upcoming tracks from the actual active playback queue / MediaSession where available.
+          - Queue entries must be genuinely interactive: tapping an entry seeks/selects/plays that queue item using the active player/session. Clearly distinguish current, upcoming, unavailable and empty states.
+          - Do not fabricate a queue from unrelated media notifications. If the source player does not expose an addressable queue, show a truthful unavailable state and retain working controls.
+          - Preserve queue state across compact/expanded transitions and track changes; avoid stale entries.
+
+          E. SETTINGS / NAVIGATION INFORMATION ARCHITECTURE
+          - Reduce the current need for effectively endless vertical scrolling. Group related settings into clear categories and move substantial groups into dedicated screens/subscreens with a clear back path.
+          - Keep high-frequency essentials discoverable; avoid hiding critical permission, accessibility, notification, media, overlay, battery and troubleshooting states.
+          - Preserve every existing setting and persisted value. This is a reorganisation, not permission to delete options or change defaults silently.
+          - Add search or concise category descriptions if they materially improve discoverability. Ensure settings remain usable on small screens and with large text/TalkBack.
+
+          F. DOTCH FEATURE INVENTORY — IMPLEMENT EVERY FEATURE OMNITY CAN RELIABLY SUPPORT
+          Use Dotch's current official Google Play listing and official privacy policy as the feature reference. The relevant references are:
+          - https://play.google.com/store/apps/details?id=com.dotch
+          - https://dotgridapps.com/dotch/privacy/
+          - https://dotgridapps.com/apps/dotch
+          Do not copy Dotch code, assets, branding or proprietary implementation. Build native Omnity equivalents. Before implementation, create a feature-parity matrix in the final report with each feature marked implemented, already supported, not applicable, or blocked, with evidence/reason. Implement all features in the first three categories where they are genuinely applicable; do not leave feasible features as mere roadmap notes.
+
+          DOTCH FEATURE CATALOGUE TO AUDIT:
+          1. MUSIC ISLAND
+             - Track title/artist/album art, live playback spectrum/waveform, play/pause, previous/next, swipe track navigation, volume control, Up Next/queue, lock-screen media player, lyrics with line-by-line timing where the source provides them, and multiple visual surface/style choices.
+             - Integrate with Android MediaSession/notification metadata and Omnity's own player. Do not require source-app-specific APIs where standard media sessions suffice.
+          2. CALLS AND MESSAGES
+             - Incoming call presentation with answer/decline where Android role/permission/API permits; active-call duration.
+             - Message/conversation notification cards, per-conversation switching, inline reply where RemoteInput is exposed, snooze/mute where supported, and one-time-code detection/copy with privacy-conscious local processing.
+             - Do not claim universal reply/action support: respect the notification's actual actions and Android permission/role boundaries.
+          3. LIVE ACTIVITIES / NOTIFICATION CARDS
+             - Notification-driven live cards for navigation, public transport, taxis/rides, food orders, parcels/deliveries, sports matches, flights and EV charging when supported apps expose usable ongoing/progress notifications.
+             - Generic robust notification-to-live-card rendering should be implemented even when a named provider-specific integration is unavailable. Never fabricate trip/order/flight data.
+             - Support multiple simultaneous activities as bubbles or stacked cards with sensible prioritisation and dismissal/expiry.
+          4. SYSTEM / DEVICE EVENTS
+             - Timers and stopwatch; volume changes and volume UI replacement; charging and battery state; wired/Bluetooth headphone connection and battery when exposed; sound mode/ringer-vibrate-silent changes; downloads/progress; device unlock/lock events where permitted; camera/microphone-in-use indicators where supported.
+             - Two-key or configurable hardware-button shortcut to switch ring/vibrate only if key interception and Android policy make it reliable; otherwise document the limitation.
+             - AirPods connection/battery presentation only to the extent Android Bluetooth profiles expose reliable data; do not promise proprietary Apple battery detail if unavailable.
+          5. SONG RECOGNITION
+             - User-initiated "What's this song?" entry point from a Quick Settings tile and/or island/edge tools, using an available lawful recognition service or documented API. Ask for microphone permission only when needed; never continuously listen. If no credentials/service are available, implement the integration boundary and report the exact blocker rather than inventing recognition.
+          6. STANDBY
+             - Full-screen landscape/bedside experience with clock faces, calendar, weather and music pages; support charging and optional user-configured use unplugged. Weather must use an available provider and location consent or manually selected city. Avoid background battery drain.
+          7. EDGE PANEL
+             - Optional edge handle/panel with app shortcuts, tools/actions, people/contacts and clipboard history/items, subject to Android permissions and privacy. Clipboard access must respect Android's background clipboard restrictions and clearly explain limitations.
+          8. SCREEN / PRIVACY UTILITIES
+             - Screenshot event card with preview and Share/Edit/Copy/Delete actions where scoped media access permits; optional screen recording with explicit user initiation and MediaProjection consent, microphone only if explicitly selected; island search with text input and optional user-initiated voice input.
+             - Camera/microphone privacy indicator interactions only where Android APIs and permissions expose state; never claim to mute another app's capture unless a supported system API actually does so.
+          9. CUSTOMISATION / ACCESSIBILITY
+             - Multiple island visual styles (dot-matrix, Material/system-colour, clean/modern and monochrome/light-strip style where feasible); configurable island position, size, height, alignment and card opening behaviour; app-specific hide/exclusion list; reduced motion; colour-blind-safe presentation; large text; TalkBack; RTL and localisation; System/Light/Dark themes.
+             - Graceful behaviour in fullscreen games/video and on lock screen, with user-controlled options and correct accessibility semantics.
+          10. QUICK ACTIONS / SYSTEM INTEGRATION
+             - Edge-panel/shortcut actions such as notification shade, Quick Settings, Recents, split screen, power menu, lock screen and screenshot only where Android's public AccessibilityService/global-action APIs support them.
+             - Pause/disable island quickly through an Omnity Quick Settings tile or equivalent supported control. Never bypass payment-app security or accessibility trust protections.
+
+          IMPLEMENTATION RULES FOR THE FEATURE CATALOGUE
+          - First inspect the existing Omnity code and upstream port to identify features already implemented; do not duplicate them.
+          - Implement features that are technically supportable with public Android APIs, existing permissions, available services and current project dependencies.
+          - For each feature, identify the required Android API, permission, role, notification action or external service. Add clear onboarding/consent and graceful unsupported states.
+          - Do not add fake/demo cards, hardcoded live data, pretend integrations, empty decorative controls, or controls that do nothing.
+          - Do not introduce undisclosed network transmission, continuous microphone capture, hidden screen capture, or unnecessary sensitive-data retention. Keep notification/message/call/clipboard processing local unless a user explicitly initiates a feature that requires a documented external service.
+          - Do not add a proprietary service dependency, API key placeholder presented as working functionality, or external provider integration that cannot be tested. For blocked features, document the exact missing API/credential/platform restriction and isolate the integration point cleanly.
+          - Prioritise a coherent, tested implementation over a superficial checklist. A feature is not complete until its real data source, interactions, lifecycle, permissions, failure states and tests are addressed.
+
           SMBRAILLE — IMPLEMENT THE REAL FONT, NOT RANDOM DOTS
           Current Omnity SMBraille output looks like arbitrary dots and is not acceptable. The user expects the recognizable SMBraille FIGlet font style produced by `toilet -f smbraille -F metal`.
           - Use the installed Toilet command and the captured font file/output as the source of truth.
@@ -190,10 +274,10 @@ jobs:
           EXECUTION RULES
           - Implement the complete port. Do not stop after research, a plan, or a partial subset.
           - Do not commit, push, create tags, dispatch workflows, or publish. The workflow owns those operations.
-          - The release target is exactly v1.11.1. Do not move or overwrite any existing tag or published release.
+          - The release target is exactly v1.11.2. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
           - Do not edit .github/workflows/*.
-          - Set the Omnity app versionName to exactly 1.11.1 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.1.md with accurate release notes for the completed Dynamic Island port, Dotch-level visual refinement, and the actual SMBraille renderer. Do not claim features that were not implemented.
+          - Set the Omnity app versionName to exactly 1.11.2 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
+          - Create docs/releases/1.11.2.md with accurate release notes for the completed Dynamic Island port, v1.11.2 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
           - Do not modify unrelated Omnity features.
           - Do not add TDLib build jobs or rebuild TDLib as part of this task.
           - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
@@ -215,12 +299,12 @@ jobs:
           git status --short
           git diff --stat
 
-      - name: Verify v1.11.1 release metadata
+      - name: Verify v1.11.2 release metadata
         run: |
           set -euo pipefail
           version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          test "$version" = "1.11.1" || { echo "::error::Expected versionName 1.11.1, found '$version'."; exit 1; }
-          test -s docs/releases/1.11.1.md || { echo "::error::Missing release notes docs/releases/1.11.1.md."; exit 1; }
+          test "$version" = "1.11.2" || { echo "::error::Expected versionName 1.11.2, found '$version'."; exit 1; }
+          test -s docs/releases/1.11.2.md || { echo "::error::Missing release notes docs/releases/1.11.2.md."; exit 1; }
 
       - name: Commit and push validated port
         id: commit
@@ -231,29 +315,29 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: restore full Dynamic Island upstream parity"
+          git commit -m "feat: expand Dynamic Island with v1.11.2 features"
           commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
           echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
-          echo "Committed and pushed Dynamic Island v1.11.1 to $TARGET_BRANCH."
+          echo "Committed and pushed Dynamic Island v1.11.2 to $TARGET_BRANCH."
 
-      - name: Create v1.11.1 tag
+      - name: Create v1.11.2 tag
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin refs/tags/v1.11.1 >/dev/null 2>&1; then
-            echo "::error::Tag v1.11.1 already exists. Refusing to overwrite it."
+          if git ls-remote --exit-code --tags origin refs/tags/v1.11.2 >/dev/null 2>&1; then
+            echo "::error::Tag v1.11.2 already exists. Refusing to overwrite it."
             exit 1
           fi
-          if gh release view v1.11.1 >/dev/null 2>&1; then
-            echo "::error::Release v1.11.1 already exists. Refusing to overwrite it."
+          if gh release view v1.11.2 >/dev/null 2>&1; then
+            echo "::error::Release v1.11.2 already exists. Refusing to overwrite it."
             exit 1
           fi
-          git tag -a v1.11.1 "$COMMIT_SHA" -m "Omnity v1.11.1"
+          git tag -a v1.11.2 "$COMMIT_SHA" -m "Omnity v1.11.2"
           gh auth setup-git
-          git push origin refs/tags/v1.11.1
+          git push origin refs/tags/v1.11.2
 
       - name: Dispatch and monitor official signed release
         env:
@@ -261,7 +345,7 @@ jobs:
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          gh workflow run release.yml --ref v1.11.1
+          gh workflow run release.yml --ref v1.11.2
           run_id=""
           for attempt in $(seq 1 30); do
             run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq '.[] | select(.event == "workflow_dispatch" and .headSha == "'$COMMIT_SHA'") | .databaseId' | head -n 1)"
