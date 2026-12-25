@@ -109,7 +109,7 @@ jobs:
           - Target: this Omnity checkout.
           - Upstream source: the runner's temporary directory contains dynamic-island-upstream (the exact cloned upstream revision is recorded in upstream-commit.txt). Resolve the RUNNER_TEMP environment variable to locate these files.
           - UI quality reference: Dotch / Dynamic Notch Island by DotGrid. Dotch is proprietary and no public source repository or open-source licence was found. Do not copy its code or assets. Reproduce the level of polish and the visual qualities described below using Omnity's own implementation.
-          - SMBraille reference: the actual command is `toilet -f smbraille -F metal`. The installed `toilet` command and font definition are available in this runner. The exact reference output and font file are captured in $RUNNER_TEMP/smbraille-reference.txt.
+          - SMBraille reference: the actual command is `toilet -f smbraille -F metal`. The installed `toilet` command and font definition are available in this runner. The exact reference output and font file are captured in smbraille-reference.txt under RUNNER_TEMP.
 
           MANDATORY STEP 0 — BASELINE AUDIT BEFORE EDITING
           1. Inspect git status, current HEAD, recent relevant commits, project instructions (AGENTS.md and equivalent), module layout, Gradle configuration, and the current Dynamic Island implementation.
