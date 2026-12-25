@@ -70,7 +70,7 @@ jobs:
           "Add Settings-managed Dynamic Island with Default and Smbraille styles (v1.11.0)"
           
           OBJECTIVE
-          Add an optional, user-manageable Dynamic Island feature to Omnity, using https://github.com/ajitpal/dynamic-island as the implementation foundation/reference. It must not replace or compete with Omnity's existing media experience.
+          Add an optional, user-manageable Dynamic Island feature to Omnity, using https://github.com/ajitpal/dynamic-island-android as the implementation foundation/reference. It must not replace or compete with Omnity's existing media experience.
 
           1. INTEGRATE DYNAMIC ISLAND
           - First inspect the current Omnity repository, its architecture, dependencies, Android requirements, and the upstream ajitpal/dynamic-island repository and licence.
@@ -119,11 +119,12 @@ jobs:
 
           EXECUTION RULES
           1. Audit before editing. Verify the actual upstream repository and licence; do not assume its implementation or licence from its name.
-          2. Produce a concise implementation plan, then execute it. Do not stop after planning.
-          3. Do not broaden scope into the entire Dotch feature set. This ticket is specifically the Dynamic Island foundation, Settings management, and two styles.
-          4. Do not remove existing features or make unrelated refactors.
-          5. Run the relevant checks yourself, inspect the final diff, and report exact commands/results and any limitations.
-          6. Do not commit or push. The workflow handles those operations after independent verification.
+          2. Do NOT use the Web Search tool at any point. It is unavailable in this non-interactive GitHub Actions run and attempting to invoke it will fail the run. For upstream inspection, clone https://github.com/ajitpal/dynamic-island-android.git locally with `git clone --depth 1` (for example, into `$RUNNER_TEMP/dynamic-island-android`) and inspect the checked-out source, README, and licence directly. Do not add the upstream repository as a submodule or runtime dependency.
+          3. Produce a concise implementation plan, then execute it. Do not stop after planning.
+          4. Do not broaden scope into the entire Dotch feature set. This ticket is specifically the Dynamic Island foundation, Settings management, and two styles.
+          5. Do not remove existing features or make unrelated refactors.
+          6. Run the relevant checks yourself, inspect the final diff, and report exact commands/results and any limitations.
+          7. Do not commit or push. The workflow handles those operations after independent verification.
           PROMPT
 
           opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
