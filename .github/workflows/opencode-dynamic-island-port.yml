@@ -1,4 +1,4 @@
-name: OpenCode — Dynamic Island v1.11.4 feature expansion
+name: OpenCode — Dynamic Island v1.11.5 feature expansion
 
 on:
   workflow_dispatch:
@@ -157,7 +157,7 @@ jobs:
           Use Omnity's existing motion/design system where appropriate, but do not let it compromise the upstream state machine or overlay lifecycle. Inspect Dotch references available in the workspace/repository if any; otherwise use the visual requirements above. Do not claim to have copied Dotch source.
 
 
-          V1.11.4 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
+          V1.11.5 PRODUCT REQUIREMENTS — USER-REQUESTED ISLAND BEHAVIOUR
           These requirements are mandatory in addition to the upstream port. They apply to the island and its interaction model, not unrelated Omnity screens.
 
           A. MIRROR / FOREGROUND SUPPRESSION BUG
@@ -288,6 +288,42 @@ jobs:
           - Keep source-app foreground suppression rules intact: when the active mirrored source app is foregrounded and the island is intentionally hidden, there is no visible island surface to swipe. In all other eligible foreground apps, the visible island must accept the gesture.
           - Test downward swipes initiated over every pill hit region, over non-interactive island content, on Home and while several unrelated apps are foregrounded. Also test ordinary taps, upward/horizontal movement, cancelled gestures and interaction with system shade/edge gestures so the island neither misses swipes nor steals unrelated gestures.
 
+          G. FIX EXPANSION GESTURE OVER OTHER APPS — PRIORITY REGRESSION
+          The prior implementation did not fix the user's reported issue: downward swipe expansion works on the launcher/Home screen but fails while another app (including a chat app) is foregrounded. Treat this as an unresolved release-blocking bug, not as an already completed requirement.
+          - Reproduce and trace the failure on-device or with the closest available instrumented environment. Inspect overlay window types/flags, touchable regions, window attachment/lifecycle, z-order, insets, gesture dispatch, foreground-app visibility policy, and any accessibility/window-focus interactions.
+          - The visible island's full touch surface must remain attached and receive touch input above ordinary third-party foreground apps. Do not rely on the launcher owning the gesture, and do not implement an app-specific workaround for the chat app.
+          - Fix the actual root cause. Check whether a separate visual overlay and touch-capture window become detached, lose touchability, are clipped to the camera gap, or are blocked by another window when an app is foregrounded. Keep the upstream visibility state machine and avoid stealing unrelated app interactions.
+          - Downward swipe from any point on the visible island must expand it over Home AND over unrelated foreground applications. The user must not have to return Home first.
+          - Preserve source-app suppression: when the mirrored source app itself is foregrounded and the island is hidden, no gesture surface should be visible; over all other eligible apps, it must work.
+          - Add regression coverage for Home, Omnity's own screens when not the mirrored source, and at least two unrelated foreground apps. Where automated tests cannot faithfully exercise Android overlay dispatch, add an explicit on-device validation checklist and report actual device results. A passing unit test or compilation alone is not evidence this bug is fixed.
+          - Do not mark this requirement complete unless the gesture has been verified while an unrelated app is foregrounded.
+
+          H. NOTHING PHONE GLOBAL THEME SYSTEM — REPLACE SMBRAILLE
+          Remove the SMBraille theme/renderer and all SMBraille-specific UI, settings, assets, tests and references that are no longer relevant. Do not leave a dead theme option, orphan renderer, random-dot fallback or SMBraille-labelled control behind.
+          - Use https://github.com/Dvorinka/Nothing_Modes as the reference implementation for the Nothing-inspired visual language and, subject to the licence compatibility audit below, as the source for reusable UI/theme implementation. Inspect its actual theme/design-system code, typography, iconography, components, colour tokens, surfaces, outlines, spacing, shapes and interaction states; do not merely imitate its README description.
+          - The reference repository declares GPL-3.0. Before copying or adapting source code/assets, inspect Omnity's own licence and distribution model and the exact upstream file licences/notices. If direct incorporation is legally compatible, port the relevant reusable UI/theme code and preserve required notices and source-offer obligations. If compatibility is uncertain or incompatible, do not copy code/assets: recreate the visual system independently from observable design behaviour and original Omnity assets. Document the decision. Do not silently pull GPL code into a differently licensed project.
+          - Build a GLOBAL APPLICATION THEME SYSTEM. Themes must be first-class shared design tokens/components consumed by both the main Omnity application and the Dynamic Island. Avoid separate hardcoded theme implementations that drift apart.
+          - Add a real Nothing Phone theme based on the reference design language. Selecting it must change the complete visual language, not just the background: typography/fonts, icon style, icon weights, text hierarchy, colour palette/accent, backgrounds/surfaces, outlines/borders, corner radii, spacing, component treatments, controls, feedback and relevant animations. Use appropriate available fonts and include their licences if bundled.
+          - Theme application must be consistent across all major app screens, settings, dialogs, menus, sheets, navigation surfaces, widgets where supported, and every island state (compact, expanded, queue, notification/activity cards). Avoid mixed themes where the app uses Nothing styling but the island retains unrelated icons/fonts/colours.
+          - Preserve the existing navbar-only themes. Rename them according to what they actually theme (for example, "Navigation Bar Styles" / "Navbar Themes"), and keep them as an independent, isolated layer that can be applied on top of any global app theme. They must change only the navbar appearance and must not overwrite global typography, icons, surfaces, colours or island styling.
+          - Define explicit composition/precedence: Global App Theme supplies the whole app + island design system; Navbar Theme overrides only navbar-specific tokens. Changing either setting must not mutate the other. Persist both selections independently and migrate existing saved navbar-theme choices without losing user settings.
+          - Remove SMBraille from theme selectors and replace it with Nothing Phone. Keep other existing global themes if present, but distinguish them from the isolated navbar themes.
+          - Add theme preview and ensure settings accurately communicate the difference between global themes and navbar-only styles. Support system/light/dark variants where the theme system and reference design support them; provide sensible fallback on devices lacking a particular font/resource.
+          - Add tests for token propagation into both app and island, theme switching/persistence, navbar overlay precedence, migration of old navbar theme settings, and absence of SMBraille references/dead code.
+          - Add a final theme parity report listing reference files/components reused or independently recreated, licensing decision, global tokens, app surfaces covered, island surfaces covered, and remaining exceptions.
+
+          I. ISLAND ACTION POPOVER — LABELS BELOW ICONS
+          - The vertical action popover/menu shown for actions such as More, Repeat, Share, Download and Playlist currently places each text label ABOVE/alongside its circular icon. Change the item layout so each item's icon is above and its title is directly BELOW that icon, centered as a single vertical item.
+          - Keep the popover's vertical sequence, spacing, touch target size and alignment deliberate. Ensure labels do not collide with adjacent icons, clip at screen edges, or overlap the island/media content. Handle long/localised labels and accessibility font scaling.
+          - Apply the same icon-over-label composition consistently to all equivalent island action popovers, not just the five visible examples. Keep icon assets from Omnity's shared icon system and preserve each action's behaviour.
+
+          J. EXPANDED LYRICS MUST GROW DOWNWARD, PRESERVING CONTROLS
+          - The expanded lyrics presentation currently grows/unravels UPWARD and overlays/hides the island's actionable controls. Fix the expansion anchor and layout direction: when lyrics expand, the lyrics region must extend DOWNWARD from its song/artist header area, not upward over the header or control row.
+          - Keep the song/artist header and all media/action controls visible, unobscured, and tappable throughout the lyric expansion animation. The progress bar and playback controls must not be pushed behind an expanding lyrics layer or covered by it.
+          - Use a layout/measurement strategy that reserves vertical space below the header for lyrics and reflows the remaining content downward as appropriate. Do not rely on z-order tricks that visually place lyrics over controls. If the available overlay height is constrained, cap the lyrics region and make the lyrics content internally scrollable rather than expanding into the controls.
+          - Preserve the existing inline lyrics source and synchronisation state; no duplicate lyric pipeline, repeated lines or LSS-style repeated output. Keep line updates and track/seek lifecycle behaviour intact.
+          - Animate expansion/collapse with a stable top anchor and downward growth. Test short/long lyrics, portrait constraints, font scaling, playback controls during expansion, and touch interaction on every control while lyrics are expanded. Add regression tests asserting controls remain visible and hit-testable.
+
           SMBRAILLE — IMPLEMENT THE REAL FONT, NOT RANDOM DOTS
           Current Omnity SMBraille output looks like arbitrary dots and is not acceptable. The user expects the recognizable SMBraille FIGlet font style produced by `toilet -f smbraille -F metal`.
           - Use the installed Toilet command and the captured font file/output as the source of truth.
@@ -322,10 +358,10 @@ jobs:
           EXECUTION RULES
           - Implement the complete port. Do not stop after research, a plan, or a partial subset.
           - Do not commit, push, create tags, dispatch workflows, or publish. The workflow owns those operations.
-          - The release target is exactly v1.11.4. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
+          - The release target is exactly v1.11.5. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
           - Do not edit .github/workflows/*.
-          - Set the Omnity app versionName to exactly 1.11.4 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.4.md with accurate release notes for the completed Dynamic Island port, v1.11.4 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
+          - Set the Omnity app versionName to exactly 1.11.5 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
+          - Create docs/releases/1.11.5.md with accurate release notes for the completed Dynamic Island port, v1.11.5 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
           - Do not modify unrelated Omnity features.
           - Do not add TDLib build jobs or rebuild TDLib as part of this task.
           - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
@@ -347,12 +383,12 @@ jobs:
           git status --short
           git diff --stat
 
-      - name: Verify v1.11.4 release metadata
+      - name: Verify v1.11.5 release metadata
         run: |
           set -euo pipefail
           version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          test "$version" = "1.11.4" || { echo "::error::Expected versionName 1.11.4, found '$version'."; exit 1; }
-          test -s docs/releases/1.11.4.md || { echo "::error::Missing release notes docs/releases/1.11.4.md."; exit 1; }
+          test "$version" = "1.11.5" || { echo "::error::Expected versionName 1.11.5, found '$version'."; exit 1; }
+          test -s docs/releases/1.11.5.md || { echo "::error::Missing release notes docs/releases/1.11.5.md."; exit 1; }
 
       - name: Commit and push validated port
         id: commit
@@ -363,29 +399,29 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: expand Dynamic Island with v1.11.4 features"
+          git commit -m "feat: expand Dynamic Island with v1.11.5 features"
           commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
           echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
-          echo "Committed and pushed Dynamic Island v1.11.4 to $TARGET_BRANCH."
+          echo "Committed and pushed Dynamic Island v1.11.5 to $TARGET_BRANCH."
 
-      - name: Create v1.11.4 tag
+      - name: Create v1.11.5 tag
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin refs/tags/v1.11.4 >/dev/null 2>&1; then
-            echo "::error::Tag v1.11.4 already exists. Refusing to overwrite it."
+          if git ls-remote --exit-code --tags origin refs/tags/v1.11.5 >/dev/null 2>&1; then
+            echo "::error::Tag v1.11.5 already exists. Refusing to overwrite it."
             exit 1
           fi
-          if gh release view v1.11.4 >/dev/null 2>&1; then
-            echo "::error::Release v1.11.4 already exists. Refusing to overwrite it."
+          if gh release view v1.11.5 >/dev/null 2>&1; then
+            echo "::error::Release v1.11.5 already exists. Refusing to overwrite it."
             exit 1
           fi
-          git tag -a v1.11.4 "$COMMIT_SHA" -m "Omnity v1.11.4"
+          git tag -a v1.11.5 "$COMMIT_SHA" -m "Omnity v1.11.5"
           gh auth setup-git
-          git push origin refs/tags/v1.11.4
+          git push origin refs/tags/v1.11.5
 
       - name: Dispatch and monitor official signed release
         env:
@@ -393,7 +429,7 @@ jobs:
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          gh workflow run release.yml --ref v1.11.4
+          gh workflow run release.yml --ref v1.11.5
           run_id=""
           for attempt in $(seq 1 30); do
             run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq '.[] | select(.event == "workflow_dispatch" and .headSha == "'$COMMIT_SHA'") | .databaseId' | head -n 1)"
