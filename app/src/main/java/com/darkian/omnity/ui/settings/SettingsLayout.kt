@@ -22,14 +22,26 @@ internal val FOLDED_GROUPS = mapOf(
     "Pages" to 3,
     "Music videos" to 3,
     "On the player" to 3,
-    // v1.11.2: the Dynamic Island page's long groups start folded so the
-    // page is a short scan of essentials, with "See more" one tap away
-    // (search always shows every match).
+    // v1.11.2 folded the Dynamic Island page's long groups; v1.11.3 gives
+    // them dedicated subscreens instead (see ISLAND_SUBGROUPS), so these
+    // entries no longer fold the island page (its rendering bypasses them)
+    // and are kept only for the map's completeness.
     "What it shows" to 6,
     "Behaviour" to 4,
     "Look" to 4,
     "Tools and inbox" to 3,
 )
+
+/**
+ * v1.11.3: the Dynamic Island page is essentials plus dedicated subscreens.
+ * These groups stay on the page itself (the switch, style, permissions and
+ * the idle pill — the things to check first); every other Dynamic Island
+ * group opens as its own subscreen with a back path, instead of one endless
+ * scroll. Search still finds every row. SettingsLayoutTest checks that the
+ * two lists partition the island category's groups exactly.
+ */
+internal val ISLAND_ESSENTIAL_GROUPS = listOf("Dynamic Island", "Access", "Idle pill")
+internal val ISLAND_SUBGROUPS = listOf("What it shows", "Behaviour", "Look", "Tools and inbox", "Apps", "Smart inbox", "Preview")
 
 /** Subsections drawn as a card with no heading over it: the page's title already says what it is. */
 internal val UNLABELLED_GROUPS = setOf("YouTube Music", "Updates")
@@ -139,6 +151,7 @@ internal val SETTINGS_CATEGORIES = listOf(
                 "Island tools panel", "Island tools per page", "Island notification inbox",
                 "Island inbox retention", "Open island inbox",
                 "Island edge panel", "Open standby", "Standby weather city",
+                "Island recording sound",
             ),
             "Apps" to listOf("Island blocked apps", "Island move to island apps"),
             "Smart inbox" to listOf("Island smart digest catch me up", "Island smart replies"),

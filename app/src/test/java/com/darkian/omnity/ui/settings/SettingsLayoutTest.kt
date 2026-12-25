@@ -12,6 +12,14 @@ class SettingsLayoutTest {
         assertEquals(SETTINGS_CATEGORIES.map { it.key }.sorted(), listed.sorted())
     }
 
+    /** v1.11.3: the island page's essentials plus its subscreen groups partition its groups exactly. */
+    @Test fun islandEssentialsAndSubgroupsPartitionTheIslandGroups() {
+        val island = SETTINGS_CATEGORIES.first { it.key == "island" }
+        val groups = island.groups.map { it.first }
+        assertEquals(groups.toSet(), (ISLAND_ESSENTIAL_GROUPS + ISLAND_SUBGROUPS).toSet())
+        assertEquals("a group in both lists", ISLAND_ESSENTIAL_GROUPS.intersect(ISLAND_SUBGROUPS.toSet()), emptySet<String>())
+    }
+
     /** Every setting on the Settings screen has a page and a group; none falls into a "More" pile. */
     @Test fun everySettingHasItsPlace() {
         val source = listOf("src/main/java", "app/src/main/java").map { File(it, "com/darkian/omnity/ui/settings/SettingsScreen.kt") }.first { it.exists() }.readText()

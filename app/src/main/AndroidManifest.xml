@@ -20,6 +20,7 @@
     <!-- "What's this song?" over other apps listens from a microphone foreground service,
          only while its card says Listening. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16+: the playing song as a Live Update in the status bar. Granted at install. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -361,7 +362,7 @@
         <service
             android:name=".dynamicisland.service.IslandToggleTile"
             android:exported="true"
-            android:icon="@drawable/di_ic_tab_island"
+            android:icon="@drawable/symbol_dynamic_island"
             android:label="@string/dynamic_island_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -388,6 +389,20 @@
             android:label="Standby"
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <!-- v1.11.3 screen recording (upstream's screen module, native here):
+             CaptureActivity is the invisible consent screen behind the island's
+             Record tool; RecorderService runs the visible foreground recording. -->
+        <activity
+            android:name=".dynamicisland.recording.CaptureActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".dynamicisland.recording.RecorderService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
 
         <!-- Cover art for Android Auto, which only loads content:// artwork.
              Not exported: the browser that lists items is granted read access. -->

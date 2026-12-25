@@ -36,7 +36,7 @@ object Demo {
 
     fun incomingCall(context: Context) {
         val ctx = context.applicationContext
-        val phone = ContextCompat.getDrawable(ctx, R.drawable.di_ic_phone)
+        val phone = ContextCompat.getDrawable(ctx, R.drawable.symbol_call)
         IslandRepository.upsert(
             IslandActivity(
                 id = "demo:call", kind = Kind.CALL, packageName = ctx.packageName,
@@ -55,7 +55,7 @@ object Demo {
         IslandRepository.upsert(
             IslandActivity(
                 id = "demo:call", kind = Kind.CALL, packageName = ctx.packageName,
-                title = "Rahul", text = "On call", icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_phone),
+                title = "Rahul", text = "On call", icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_call),
                 tintIcon = true, accent = Colors.GREEN, chronoBase = System.currentTimeMillis(),
                 actions = listOf(IslandAction("End", style = ActionStyle.NEGATIVE, onClick = { IslandRepository.remove("demo:call") })),
                 contentHash = 2,
@@ -65,7 +65,7 @@ object Demo {
 
     fun download(context: Context) {
         val ctx = context.applicationContext
-        val icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_download)
+        val icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_download_rounded)
         var p = 0
         val step = object : Runnable {
             override fun run() {
@@ -105,7 +105,7 @@ object Demo {
         IslandRepository.upsert(
             IslandActivity(
                 id = "sys", kind = Kind.SYSTEM, packageName = ctx.packageName, title = "Charging",
-                text = "Battery 64%", icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_bolt), tintIcon = true,
+                text = "Battery 64%", icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_battery_charging_full_rounded), tintIcon = true,
                 accent = Colors.GREEN, compactText = "64%", expiresAt = now + 2800, contentHash = now.toInt(),
             )
         )
@@ -129,10 +129,10 @@ object Demo {
     }
 
     fun payment(context: Context) = sys(context.applicationContext, "demo:pay", Kind.SYSTEM, "Paid to Blinkit",
-        "₹349.00 · UPI payment successful", "₹349", R.drawable.di_ic_check, Colors.GREEN, 5000, peek = true)
+        "₹349.00 · UPI payment successful", "₹349", R.drawable.symbol_check_rounded, Colors.GREEN, 5000, peek = true)
 
     fun earbuds(context: Context) = sys(context.applicationContext, "sys", Kind.SYSTEM, "Redmi Buds 6",
-        "Connected · battery 82%", "82%", R.drawable.di_ic_headphones, Colors.GREEN, 3200, progress = 0.82f)
+        "Connected · battery 82%", "82%", R.drawable.symbol_headphones_rounded, Colors.GREEN, 3200, progress = 0.82f)
 
     fun unlock(context: Context) = sys(context.applicationContext, "sys", Kind.SYSTEM, "Unlocked", "Welcome back",
         "", R.drawable.di_ic_lock_open, Colors.GREEN, 1300)

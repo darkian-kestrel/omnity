@@ -114,7 +114,7 @@ object NotificationParser {
             if (PAYMENT_WORDS.containsMatchIn(all)) {
                 return IslandActivity(
                     id = id, kind = Kind.SYSTEM, packageName = pkg, title = title ?: "Payment", text = text,
-                    icon = ctx.getDrawable(com.darkian.omnity.R.drawable.di_ic_check), tintIcon = true,
+                    icon = ctx.getDrawable(com.darkian.omnity.R.drawable.symbol_check_rounded), tintIcon = true,
                     accent = Colors.GREEN, compactText = AMOUNT.find(all)?.value ?: "Done",
                     contentIntent = n.contentIntent, appLabel = label,
                     peek = true, peekMs = 3500, expiresAt = now + 5000,

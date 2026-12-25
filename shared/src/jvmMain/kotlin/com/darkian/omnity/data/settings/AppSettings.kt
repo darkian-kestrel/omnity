@@ -1287,6 +1287,8 @@ data class DynamicIslandSettings(
     // is read for weather unless the user types a city here).
     val edgePanelEnabled: Boolean = false,
     val standbyCity: String = "",
+    /** Screen-recording sound choice (RecordingAudio name); NONE until the user picks one. */
+    val recordingAudio: String = "NONE",
 )
 
 /** Everything persisted, as one document: what's stored, exported and imported. */

@@ -5,8 +5,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.darkian.omnity.data.library.LibraryStore
 import com.darkian.omnity.data.settings.AppSettings
@@ -91,5 +96,44 @@ class DynamicIslandSettingsPageTest {
         compose.waitForIdle()
         assertFalse(AppSettings.dynamicIsland.value.enabled)
         assertEquals(DynamicIslandStyle.SMBRAILLE, AppSettings.dynamicIsland.value.style)
+    }
+
+    /** v1.11.3: the island page is essentials plus subscreens — a group row opens
+     *  only its own settings, and Back returns to the island page (not settings root). */
+    @Test fun islandGroupsOpenAsSubScreens() {
+        compose.setContent {
+            OmnityTheme(ThemeSettings().copy(mode = ThemeMode.DARK, dynamicColor = false)) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SettingsScreen(PaddingValues(), onBack = {}, onOpenEqualizer = {}, onOpenReplay = {}, startPage = "island")
+                }
+            }
+        }
+        compose.waitForIdle()
+        // Essentials are on the page; the long groups are one row each (below
+        // the fold, so scroll the page to reach them, as a reader would).
+        compose.onNodeWithText("Notification access").assertExists()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("What it shows"))
+        compose.onNodeWithText("What it shows").assertExists()
+        compose.onNodeWithText("Look").assertExists()
+        compose.onNodeWithText("Music").assertDoesNotExist()
+
+        // Opening a group shows its own settings, and only those.
+        compose.onNodeWithText("What it shows").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Music").assertExists()
+        compose.onNodeWithText("Messages").assertExists()
+        compose.onNodeWithText("Notification access").assertDoesNotExist()
+
+        // Back (in the header, scrolled off by now) returns to the island
+        // page, essentials and group rows intact.
+        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Back")).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Notification access"))
+        compose.onNodeWithText("Notification access").assertExists()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("What it shows"))
+        compose.onNodeWithText("What it shows").assertExists()
+        compose.onNodeWithText("Music").assertDoesNotExist()
     }
 }

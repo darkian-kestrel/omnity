@@ -44,6 +44,76 @@ data class QueueEntry(
 /** Whether a session exposed an addressable queue at all. */
 enum class QueueState { AVAILABLE, UNAVAILABLE, EMPTY }
 
+/**
+ * The expanded island's far-left playback-mode control (v1.11.3): one button
+ * cycling the player's supported modes — repeat off, repeat all, repeat one,
+ * shuffle — in that order. Values mirror androidx.media's
+ * PlaybackStateCompat repeat/shuffle modes, which is how MediaSessionCompat /
+ * media3 sessions publish them and accept them back (the framework
+ * MediaController.TransportControls has no repeat/shuffle setters; the compat
+ * setters travel as the SET_REPEAT_MODE / SET_SHUFFLE_MODE custom actions in
+ * [MediaModeActions]). Pure Kotlin, unit-tested.
+ */
+object PlaybackModeCycle {
+    const val REPEAT_NONE = 0
+    const val REPEAT_ONE = 1
+    const val REPEAT_ALL = 2
+    const val SHUFFLE_NONE = 0
+    const val SHUFFLE_ALL = 1
+    /** No state read from the session (compat INVALID). */
+    const val UNKNOWN = -1
+
+    enum class Combined { OFF, REPEAT_ALL, REPEAT_ONE, SHUFFLE, UNAVAILABLE }
+
+    /** The mode a (repeat, shuffle) pair presents as. Shuffle on wins the icon. */
+    fun combined(repeat: Int, shuffle: Int): Combined = when {
+        repeat == UNKNOWN -> Combined.UNAVAILABLE
+        shuffle == SHUFFLE_ALL -> Combined.SHUFFLE
+        repeat == REPEAT_ALL -> Combined.REPEAT_ALL
+        repeat == REPEAT_ONE -> Combined.REPEAT_ONE
+        else -> Combined.OFF
+    }
+
+    /** True when the session reported a repeat mode we may cycle (and show). */
+    fun available(repeat: Int): Boolean = repeat != UNKNOWN
+
+    /**
+     * The next (repeat, shuffle) to write, or null when unavailable — never
+     * invent a mode for a player that reported none. When shuffle state is
+     * unknown but repeat is known, the cycle is repeat-only
+     * (off → all → one → off) and shuffle is left untouched (null shuffle in
+     * the pair means "do not write shuffle"; see [nextShuffle]).
+     */
+    fun next(repeat: Int, shuffle: Int): Pair<Int, Int>? {
+        if (!available(repeat)) return null
+        return when (combined(repeat, shuffle)) {
+            Combined.OFF -> REPEAT_ALL to shuffle
+            Combined.REPEAT_ALL -> REPEAT_ONE to shuffle
+            Combined.REPEAT_ONE ->
+                if (shuffle == UNKNOWN) REPEAT_NONE to shuffle else REPEAT_NONE to SHUFFLE_ALL
+            Combined.SHUFFLE -> REPEAT_NONE to SHUFFLE_NONE
+            Combined.UNAVAILABLE -> null
+        }
+    }
+
+    /** Spoken/button label for a combined mode, from the session's own state. */
+    fun label(c: Combined): String = when (c) {
+        Combined.OFF -> "Repeat off"
+        Combined.REPEAT_ALL -> "Repeat all"
+        Combined.REPEAT_ONE -> "Repeat one"
+        Combined.SHUFFLE -> "Shuffle on"
+        Combined.UNAVAILABLE -> "Repeat and shuffle not available for this player"
+    }
+}
+
+/** The compat custom-action protocol for repeat/shuffle over a framework session. */
+object MediaModeActions {
+    const val SET_REPEAT_MODE = "android.support.v4.media.session.action.SET_REPEAT_MODE"
+    const val SET_SHUFFLE_MODE = "android.support.v4.media.session.action.SET_SHUFFLE_MODE"
+    const val ARG_REPEAT_MODE = "android.support.v4.media.session.action.ARGUMENT_REPEAT_MODE"
+    const val ARG_SHUFFLE_MODE = "android.support.v4.media.session.action.ARGUMENT_SHUFFLE_MODE"
+}
+
 /** Pure queue helpers (unit-tested). */
 object QueueMapping {
     /**
@@ -107,6 +177,14 @@ data class IslandActivity(
     /** The media session's queue (media activities only; see [QueueState]). */
     val queue: List<QueueEntry> = emptyList(),
     val queueState: QueueState = QueueState.UNAVAILABLE,
+    /**
+     * The session's repeat/shuffle state as MediaSessionCompat values
+     * (see [PlaybackModeCycle]); [PlaybackModeCycle.UNKNOWN] when the session
+     * reports none, in which case the mode control is shown unavailable
+     * rather than guessing a mode the player cannot control.
+     */
+    val repeatMode: Int = PlaybackModeCycle.UNKNOWN,
+    val shuffleMode: Int = PlaybackModeCycle.UNKNOWN,
     val contentIntent: PendingIntent? = null,
     val onTap: (() -> Unit)? = null,
     val actions: List<IslandAction> = emptyList(),

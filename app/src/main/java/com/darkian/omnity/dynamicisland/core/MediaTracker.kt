@@ -11,6 +11,8 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.session.legacy.MediaControllerCompat
+import androidx.media3.session.legacy.MediaSessionCompat
 import java.util.Objects
 
 /**
@@ -28,6 +30,14 @@ class MediaTracker(
     private val msm = ctx.getSystemService(MediaSessionManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val controllers = LinkedHashMap<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
+    /**
+     * Compat views of the same sessions (v1.11.3), for the repeat/shuffle
+     * state the framework MediaController cannot read: MediaSessionCompat /
+     * media3 sessions publish it through their extra binder, and pure
+     * framework sessions simply report INVALID, which the island shows as
+     * "not available" instead of guessing.
+     */
+    private val compatControllers = HashMap<MediaSession.Token, Pair<MediaControllerCompat, MediaControllerCompat.Callback>>()
     private var lastPlaying: MediaSession.Token? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { update(it.orEmpty()) }
@@ -45,6 +55,8 @@ class MediaTracker(
         try { msm.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) {}
         controllers.values.forEach { (c, cb) -> c.unregisterCallback(cb) }
         controllers.clear()
+        compatControllers.values.forEach { (c, cb) -> try { c.unregisterCallback(cb) } catch (_: Exception) {} }
+        compatControllers.clear()
         IslandRepository.remove(ID)
     }
 
@@ -52,6 +64,7 @@ class MediaTracker(
         val tokens = list.map { it.sessionToken }.toSet()
         controllers.keys.filter { it !in tokens }.forEach { t ->
             controllers.remove(t)?.let { (c, cb) -> c.unregisterCallback(cb) }
+            compatControllers.remove(t)?.let { (c, cb) -> try { c.unregisterCallback(cb) } catch (_: Exception) {} }
         }
         list.forEach { c ->
             if (!controllers.containsKey(c.sessionToken)) {
@@ -62,12 +75,24 @@ class MediaTracker(
                     override fun onSessionDestroyed() {
                         handler.post {
                             controllers.remove(c.sessionToken)?.let { (cc, cbb) -> cc.unregisterCallback(cbb) }
+                            compatControllers.remove(c.sessionToken)?.let { (cc, cbb) -> try { cc.unregisterCallback(cbb) } catch (_: Exception) {} }
                             publish()
                         }
                     }
                 }
                 c.registerCallback(cb, handler)
                 controllers[c.sessionToken] = c to cb
+                // Compat view for repeat/shuffle state (v1.11.3); optional —
+                // sessions without a compat binder just report UNKNOWN.
+                try {
+                    val compat = MediaControllerCompat(ctx, MediaSessionCompat.Token.fromToken(c.sessionToken))
+                    val ccb = object : MediaControllerCompat.Callback() {
+                        override fun onRepeatModeChanged(repeatMode: Int) { publish() }
+                        override fun onShuffleModeChanged(shuffleMode: Int) { publish() }
+                    }
+                    compat.registerCallback(ccb, handler)
+                    compatControllers[c.sessionToken] = compat to ccb
+                } catch (_: Exception) { /* no compat view for this session */ }
             }
         }
         publish()
@@ -101,6 +126,11 @@ class MediaTracker(
             queue.isEmpty() -> if (c.queue.isNullOrEmpty()) QueueState.UNAVAILABLE else QueueState.EMPTY
             else -> QueueState.AVAILABLE
         }
+        // Repeat/shuffle as the session itself reports them (v1.11.3);
+        // UNKNOWN when it exposes no compat state.
+        val compat = compatControllers[c.sessionToken]?.first
+        val repeatMode = try { compat?.repeatMode ?: PlaybackModeCycle.UNKNOWN } catch (_: Exception) { PlaybackModeCycle.UNKNOWN }
+        val shuffleMode = try { compat?.shuffleMode ?: PlaybackModeCycle.UNKNOWN } catch (_: Exception) { PlaybackModeCycle.UNKNOWN }
         IslandRepository.upsert(
             IslandActivity(
                 id = ID, kind = Kind.MEDIA, packageName = pkg, title = title, text = artist,
@@ -109,10 +139,11 @@ class MediaTracker(
                 isPlaying = isPlaying, media = c, contentIntent = c.sessionActivity,
                 appLabel = NotificationParser.appLabel(ctx, pkg),
                 queue = queue, queueState = queueState,
+                repeatMode = repeatMode, shuffleMode = shuffleMode,
                 // Paused media lingers for a minute (like iOS), then disappears.
                 expiresAt = if (isPlaying) 0L else System.currentTimeMillis() + 60_000,
                 priority = if (isPlaying) Kind.MEDIA.basePriority else 15,
-                contentHash = Objects.hash(title, artist, isPlaying, pkg, queue.size, queueState),
+                contentHash = Objects.hash(title, artist, isPlaying, pkg, queue.size, queueState, repeatMode, shuffleMode),
             )
         )
     }

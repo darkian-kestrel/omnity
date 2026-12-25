@@ -199,7 +199,12 @@ fun SettingsScreen(
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     if (sourcesOpen) AudioAddonsSheet { sourcesOpen = false }
     val open = SETTINGS_CATEGORIES.firstOrNull { it.key == openKey }
-    androidx.activity.compose.BackHandler(enabled = open != null) { openKey = null }
+    // v1.11.3: a Dynamic Island subscreen (one group of its settings) sits
+    // over the island page; back leaves the subscreen first, then the page.
+    var islandGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = open != null) {
+        if (islandGroup != null) islandGroup = null else openKey = null
+    }
     val q = query.trim()
     val languageContext = LocalContext.current
     // Kept out here, so coming back from a page finds the main list where it was left.
@@ -244,8 +249,23 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (page != null) {
-                item { PageHeader(com.darkian.omnity.ui.theme.tr(page.title), onBack = { openKey = null }) }
-                placed.filter { it.category == page && it.entry.title !in MAIN_PAGE_ONLY }.groupBy { it.group }.forEach { (group, rows) ->
+                // v1.11.3 Dynamic Island subscreens: the island page shows its
+                // essentials; each other group is a subscreen of its own with
+                // a back path to the island page (nothing is folded there).
+                val islandSub = islandGroup?.takeIf { page.key == "island" }
+                val pageGroups = placed.filter { it.category == page && it.entry.title !in MAIN_PAGE_ONLY }.groupBy { it.group }
+                val shownGroups = when {
+                    islandSub != null -> pageGroups.filterKeys { it == islandSub }
+                    page.key == "island" -> pageGroups.filterKeys { it in ISLAND_ESSENTIAL_GROUPS }
+                    else -> pageGroups
+                }
+                item {
+                    PageHeader(
+                        com.darkian.omnity.ui.theme.tr(islandSub ?: page.title),
+                        onBack = { if (islandSub != null) islandGroup = null else openKey = null },
+                    )
+                }
+                shownGroups.forEach { (group, rows) ->
                     item(key = "label:$group") {
                         when {
                             group in UNLABELLED_GROUPS -> androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
@@ -262,7 +282,9 @@ fun SettingsScreen(
                         }
                     }
                     item(key = "card:$group") {
-                        val shown = FOLDED_GROUPS[group]?.takeIf { group !in unfolded && it < rows.size }
+                        // The island page never folds: essentials are short and
+                        // each subscreen shows its whole group.
+                        val shown = FOLDED_GROUPS[group]?.takeIf { page.key != "island" && group !in unfolded && it < rows.size }
                         if (group in SIDE_BY_SIDE_GROUPS) {
                             // No card behind this group: the pair sits on the page itself, together in the middle,
                             // in the layout's order on every screen — the first name sits on the left.
@@ -280,7 +302,7 @@ fun SettingsScreen(
                                     if (i > 0) RowDivider()
                                     row.entry.content()
                                 }
-                                if (FOLDED_GROUPS[group]?.let { it < rows.size } == true) {
+                                if (page.key != "island" && FOLDED_GROUPS[group]?.let { it < rows.size } == true) {
                                     RowDivider()
                                     SeeMoreRow(open = shown == null, hidden = rows.size - (FOLDED_GROUPS[group] ?: 0)) {
                                         unfolded = if (group in unfolded) unfolded - group else unfolded + group
@@ -295,6 +317,25 @@ fun SettingsScreen(
                                 note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 10.dp),
                             )
+                        }
+                    }
+                }
+                if (islandSub == null && page.key == "island") {
+                    // The rest of the island's settings, one row per group,
+                    // opening that group's own subscreen.
+                    item(key = "label:island-groups") { GroupLabel("More island settings") }
+                    item(key = "card:island-groups") {
+                        GroupCard {
+                            ISLAND_SUBGROUPS.filter { it in pageGroups }.forEachIndexed { i, group ->
+                                if (i > 0) RowDivider()
+                                NavRow(
+                                    group,
+                                    { islandGroup = group },
+                                    summary = GROUP_NOTES[group] ?: com.darkian.omnity.i18n.Tr.f("{0} settings", pageGroups[group]?.size ?: 0),
+                                    titleMaxLines = 2,
+                                    summaryMaxLines = 3,
+                                )
+                            }
                         }
                     }
                 }
@@ -577,6 +618,7 @@ private fun settingsSections(
     var playerStyleDialog by remember { mutableStateOf(false) }
     var islandStyleDialog by remember { mutableStateOf(false) }
     var islandThemeDialog by remember { mutableStateOf(false) }
+    var islandRecordingAudioDialog by remember { mutableStateOf(false) }
     var islandToolsDialog by remember { mutableStateOf(false) }
     var islandAppsDialog by remember { mutableStateOf<String?>(null) }
     var islandIdleLeftDialog by remember { mutableStateOf(false) }
@@ -809,6 +851,17 @@ private fun settingsSections(
             label = { it.name },
             onSelect = { pal -> AppSettings.updateDynamicIsland { it.copy(theme = pal.id) } },
             onDismiss = { islandThemeDialog = false },
+        )
+    }
+    if (islandRecordingAudioDialog) {
+        ChoiceSheet(
+            title = "Recording sound",
+            options = com.darkian.omnity.dynamicisland.recording.RecordingAudio.entries,
+            selected = runCatching { com.darkian.omnity.dynamicisland.recording.RecordingAudio.valueOf(island.recordingAudio) }
+                .getOrDefault(com.darkian.omnity.dynamicisland.recording.RecordingAudio.NONE),
+            label = { "${it.label} · ${it.detail}" },
+            onSelect = { a -> AppSettings.updateDynamicIsland { it.copy(recordingAudio = a.name) } },
+            onDismiss = { islandRecordingAudioDialog = false },
         )
     }
     if (islandIdleLeftDialog) {
@@ -2519,6 +2572,17 @@ private fun settingsSections(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         },
+                    )
+                },
+                Entry("Island recording sound", "island screen recording sound audio microphone phone sound silent video record screen") {
+                    NavRow(
+                        "Recording sound",
+                        { islandRecordingAudioDialog = true },
+                        summary = "Sound in screen recordings from the Record tool; the microphone is asked for only when a sound choice needs it",
+                        icon = ImageVector.vectorResource(AppIcons.Mic),
+                        value = runCatching { com.darkian.omnity.dynamicisland.recording.RecordingAudio.valueOf(island.recordingAudio) }
+                            .getOrDefault(com.darkian.omnity.dynamicisland.recording.RecordingAudio.NONE).short,
+                        enabled = island.enabled, disabledReason = "Turn on Dynamic Island above",
                     )
                 },
                 Entry("Island blocked apps", "island per app never show blocklist excluded apps") {

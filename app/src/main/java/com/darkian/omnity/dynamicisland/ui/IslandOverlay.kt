@@ -85,9 +85,7 @@ class IslandOverlay(
         const val INBOX_ID = "__inbox"
         /** Long-press the circle: every running activity in a list. */
         const val STACK_ID = "__stack"
-        /** v1.11.2: the media session's Up Next queue. */
-        const val QUEUE_ID = "__queue"
-        fun isPanel(id: String?) = id == TOOLS_ID || id == INBOX_ID || id == STACK_ID || id == QUEUE_ID
+        fun isPanel(id: String?) = id == TOOLS_ID || id == INBOX_ID || id == STACK_ID
     }
 
     private val ctx: Context = ContextThemeWrapper(base, R.style.DynamicIslandOverlay)
@@ -192,6 +190,8 @@ class IslandOverlay(
     private var bubbleW = 0
     private var animator: ValueAnimator? = null
     private var expandedId: String? = null
+    /** v1.11.3: the queue panel attached below the expanded media card. */
+    private var queueOpen = false
     private var stickyPeekId: String? = null
     private var preferredId: String? = null
     private var toolsPage = 0
@@ -399,7 +399,8 @@ class IslandOverlay(
         dismissed[a.id]?.let { if (it == a.contentHash) return false else dismissed.remove(a.id) }
         // v1.11.2: hide while the mirrored source app is the confirmed
         // foreground app. Background playback keeps the island (suppression
-        // keys on foreground only), and Omnity itself is never a source.
+        // keys on foreground only). By source identity alone (v1.11.3):
+        // Omnity suppresses only when Omnity itself is the mirrored source.
         if (foregroundTracker.suppresses(a, prefs.hideForegroundApp)) return false
         return true
     }
@@ -430,17 +431,19 @@ class IslandOverlay(
         primary = stack.primary
         secondary = stack.bubble
         if (expandedId == STACK_ID && stack.count < 2) expandedId = null
+        // The attached queue lives only under its media card: no media
+        // activity (or a different card expanded) closes it.
+        if (queueOpen && visible.none { it.kind == Kind.MEDIA }) queueOpen = false
 
         // A sticky peek (incoming call) closes as soon as it is no longer a peek (answered / ended).
         stickyPeekId?.let { id ->
             val a = visible.firstOrNull { it.id == id }
             if (a == null || !a.peek) { stickyPeekId = null; if (expandedId == id) expandedId = null }
         }
-        // The queue panel closes when its media session goes away.
-        if (expandedId == QUEUE_ID && visible.none { it.kind == Kind.MEDIA }) expandedId = null
         val exp = expandedId
         val expActivity = if (exp != null && !isPanel(exp)) visible.firstOrNull { it.id == exp } else null
         if (exp != null && !isPanel(exp) && expActivity == null) expandedId = null
+        if (queueOpen && (expActivity == null || expActivity.kind != Kind.MEDIA)) queueOpen = false
 
         val target = when {
             hiddenByEnvironment() -> Mode.HIDDEN
@@ -455,11 +458,11 @@ class IslandOverlay(
 
     private fun render(target: Mode, a: IslandActivity?) {
         val privacyNow = prefs.fPrivacyDots && (IslandRepository.cameraInUse.value || IslandRepository.micInUse.value)
-        val sig = listOf(target, expandedId, inputFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value,
+        val sig = listOf(target, expandedId, queueOpen, inputFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value,
             if (target == Mode.EXPANDED && isPanel(expandedId)) System.nanoTime() else 0).joinToString("|")
         if (sig == lastSig && target != Mode.HIDDEN) return
         lastSig = sig
-        val key = "$target:${a?.id}:$expandedId:${inputFor}"
+        val key = "$target:${a?.id}:$expandedId:$queueOpen:${inputFor}"
         val swap = key != lastKey
         lastKey = key
         mode = target
@@ -514,8 +517,11 @@ class IslandOverlay(
                 compactLeft.setPadding((g.compactH * 0.18f).roundToInt(), 0, 0, 0)
                 compactRight.setPadding(0, 0, if (privacy) dp(22) else dp(12), 0)
                 binder.bindCompact(act, compactLeft, compactRight, (g.compactH * 0.74f).roundToInt())
+                // Upstream's widths again (v1.11.3): the default media pill is
+                // the narrow artwork+soundwave pill; only Omnity's Smbraille
+                // word needs the wider pill.
                 val wide = act.kind in setOf(Kind.MESSAGE, Kind.NOTE, Kind.NAVIGATION, Kind.GENERIC) ||
-                    (act.kind == Kind.MEDIA && !prefs.smbrailleStyle)
+                    (act.kind == Kind.MEDIA && prefs.smbrailleStyle)
                 val extra = (g.compactH * (if (wide) 5.2f else 3.2f) * prefs.widthScale).roundToInt()
                 applyLook(act)
                 setBubble(secondary)
@@ -538,10 +544,23 @@ class IslandOverlay(
                     binder.expanded { buildInbox(topPad, inboxCache, inboxUnread, isLocked()) }
                 } else if (expandedId == STACK_ID) {
                     binder.expanded { buildStack(topPad, stack.all.take(com.darkian.omnity.dynamicisland.core.IslandStack.LIST_MAX), stack.primary?.id, stack.count) }
-                } else if (expandedId == QUEUE_ID) {
-                    val media = IslandRepository.get(com.darkian.omnity.dynamicisland.core.MediaTracker.ID) ?: a
-                        ?: IslandActivity(id = QUEUE_ID, kind = Kind.MEDIA, packageName = ctx.packageName, title = "Up next", queueState = com.darkian.omnity.dynamicisland.core.QueueState.UNAVAILABLE)
-                    binder.expanded { buildQueue(topPad, media) }
+                } else if (queueOpen && a!!.kind == Kind.MEDIA) {
+                    // v1.11.3: the queue is a panel attached BELOW the expanded
+                    // card, inside the same pill — the card's contents and
+                    // controls stay exactly where they were above it, and
+                    // closing the queue reveals the unchanged card. It never
+                    // replaces or swaps out the expanded island.
+                    val stackCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                    stackCol.addView(binder.expanded { buildExpanded(a, topPad, if (inputFor == a.id) input else null) })
+                    val divider = View(ctx).apply {
+                        setBackgroundColor(palette.fg3)
+                        alpha = 0.35f
+                    }
+                    stackCol.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        marginStart = dp(18); marginEnd = dp(18)
+                    })
+                    stackCol.addView(binder.expanded { buildQueue(dp(4), a) })
+                    stackCol
                 } else {
                     binder.expanded { buildExpanded(a!!, topPad, if (inputFor == a.id) input else null) }
                 }
@@ -587,6 +606,7 @@ class IslandOverlay(
         a.id, a.kind, a.title, a.text, a.compactText, a.progress, a.indeterminate, a.chronoBase, a.countDown, a.incoming, a.isPlaying,
         a.accent, a.image?.let { imageSig(it) }, a.actions.joinToString(",") { it.title }, hideContent(a),
         a.queueState, a.queue.joinToString(";") { "${it.queueId}:${it.title}:${it.isCurrent}" },
+        a.repeatMode, a.shuffleMode, queueOpen,
     ).joinToString("¦")
 
     /**
@@ -878,10 +898,6 @@ class IslandOverlay(
                 com.darkian.omnity.dynamicisland.core.IslandGesture.COLLAPSE -> if (input == null) collapse()
                 com.darkian.omnity.dynamicisland.core.IslandGesture.DISMISS ->
                     primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
-                com.darkian.omnity.dynamicisland.core.IslandGesture.NEXT ->
-                    primary?.let { media(it, ContentBinder.MediaCmd.NEXT) }
-                com.darkian.omnity.dynamicisland.core.IslandGesture.PREVIOUS ->
-                    primary?.let { media(it, ContentBinder.MediaCmd.PREV) }
                 com.darkian.omnity.dynamicisland.core.IslandGesture.NONE -> Unit
             }
             return true
@@ -897,6 +913,7 @@ class IslandOverlay(
 
     private fun expand(id: String) {
         expandedId = id
+        if (isPanel(id)) queueOpen = false
         stickyPeekId = null
         rescheduleCollapse()
         refresh()
@@ -922,6 +939,7 @@ class IslandOverlay(
     fun collapse() {
         handler.removeCallbacks(collapseRunnable)
         val wasInput = input != null
+        queueOpen = false
         expandedId = null
         stickyPeekId = null
         if (wasInput) endInput()
@@ -1000,13 +1018,46 @@ class IslandOverlay(
             ContentBinder.MediaCmd.PREV -> tc.skipToPrevious()
             ContentBinder.MediaCmd.NEXT -> tc.skipToNext()
             ContentBinder.MediaCmd.TOGGLE -> if (a.isPlaying) tc.pause() else tc.play()
+            ContentBinder.MediaCmd.CYCLE_MODE -> {
+                // The session's own next mode (see PlaybackModeCycle), written
+                // back over the same compat custom-action protocol its state
+                // was read with — the framework TransportControls has no
+                // repeat/shuffle setters. Unavailable sessions never reach
+                // here (the button is disabled), and a null next changes
+                // nothing rather than guessing.
+                val next = com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.next(a.repeatMode, a.shuffleMode)
+                if (next != null) {
+                    try {
+                        val (repeat, shuffle) = next
+                        tc.sendCustomAction(
+                            com.darkian.omnity.dynamicisland.core.MediaModeActions.SET_REPEAT_MODE,
+                            android.os.Bundle().apply { putInt(com.darkian.omnity.dynamicisland.core.MediaModeActions.ARG_REPEAT_MODE, repeat) },
+                        )
+                        if (shuffle != com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.UNKNOWN) {
+                            tc.sendCustomAction(
+                                com.darkian.omnity.dynamicisland.core.MediaModeActions.SET_SHUFFLE_MODE,
+                                android.os.Bundle().apply { putInt(com.darkian.omnity.dynamicisland.core.MediaModeActions.ARG_SHUFFLE_MODE, shuffle) },
+                            )
+                        }
+                    } catch (_: Exception) { /* session went away mid-tap */ }
+                }
+            }
         }
         rescheduleCollapse()
     }
 
     override fun openQueue(a: IslandActivity) {
+        // Toggles the panel attached below the expanded card. The card above
+        // it is untouched either way; expanding a different card closes it.
         haptic()
-        expand(QUEUE_ID)
+        if (expandedId != a.id) {
+            expand(a.id)
+            queueOpen = true
+        } else {
+            queueOpen = !queueOpen
+        }
+        rescheduleCollapse()
+        refresh(force = true)
     }
 
     override fun playQueueItem(a: IslandActivity, entry: com.darkian.omnity.dynamicisland.core.QueueEntry) {
@@ -1015,7 +1066,10 @@ class IslandOverlay(
         if (!entry.isCurrent) {
             try { c.transportControls.skipToQueueItem(entry.queueId) } catch (_: Exception) {}
         }
-        collapse()
+        // The queue stays attached under the (unchanged) expanded card; its
+        // current-entry marker follows the session's next publish. The card
+        // collapses only through the usual collapse paths.
+        refresh()
     }
 
     /** Resolve a saved tool id into what the tools grid shows. */
@@ -1083,6 +1137,15 @@ class IslandOverlay(
             id == "inbox" -> openInboxPanel()
             id == "otp" -> copyLatestOtp()
             id == "digest" -> catchUp()
+            id == "record" -> {
+                // Screen recording (v1.11.3, from upstream's screen module): explicit
+                // tap → CaptureActivity asks for permissions and Android's own
+                // recording consent; tapping again while recording stops it.
+                collapse()
+                handler.postDelayed({
+                    launchIntent(Intent(ctx, com.darkian.omnity.dynamicisland.recording.CaptureActivity::class.java))
+                }, 350)
+            }
             id == "lock" -> global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             id == "power" -> global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
             id == "recents" -> global(AccessibilityService.GLOBAL_ACTION_RECENTS)
@@ -1155,7 +1218,7 @@ class IslandOverlay(
         IslandRepository.upsert(
             IslandActivity(
                 id = "sys", kind = Kind.SYSTEM, packageName = ctx.packageName, title = title, text = text,
-                icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_key), tintIcon = true, accent = Colors.GREEN,
+                icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_info_rounded), tintIcon = true, accent = Colors.GREEN,
                 compactText = title, expiresAt = now + 2600, contentHash = now.toInt(),
             )
         )
@@ -1328,7 +1391,7 @@ class IslandOverlay(
 
     private fun digestCard(title: String, text: String, actions: List<IslandAction>, done: Boolean, progress: Float? = null) = IslandActivity(
         id = DIGEST_ID, kind = Kind.LIVE, packageName = ctx.packageName, title = title, text = text,
-        icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_spark), tintIcon = true, accent = com.darkian.omnity.dynamicisland.core.Colors.PURPLE,
+        icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_stars_rounded), tintIcon = true, accent = com.darkian.omnity.dynamicisland.core.Colors.PURPLE,
         compactText = if (done) "Catch-up" else "…", indeterminate = !done && progress == null, actions = actions,
         expiresAt = System.currentTimeMillis() + if (done) 120_000 else 600_000, contentHash = 7,
         onTap = { IslandRepository.remove(DIGEST_ID); launchIntent(Intent(ctx, com.darkian.omnity.dynamicisland.InboxActivity::class.java)) },

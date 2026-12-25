@@ -50,7 +50,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
             if (now - lastVolumeAt < 700) return
             lastVolumeAt = now
             val pct = VolumeScale.percent(level, max)
-            show("Volume", if (level == 0) "Muted" else "$pct%", "$pct%", R.drawable.di_ic_volume, Colors.BLUE, 1600, if (max > 0) level.toFloat() / max else -1f)
+            show("Volume", if (level == 0) "Muted" else "$pct%", "$pct%", R.drawable.symbol_volume_up_rounded, Colors.BLUE, 1600, if (max > 0) level.toFloat() / max else -1f)
         }
     }
 
@@ -64,16 +64,16 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
                     val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
                     if (level in 1..20 && !plugged && !lowWarned) {
                         lowWarned = true
-                        show("Low battery", "$level% remaining", "$level%", R.drawable.di_ic_battery, Colors.RED, 3500)
+                        show("Low battery", "$level% remaining", "$level%", R.drawable.symbol_battery_full_rounded, Colors.RED, 3500)
                     }
                     if (level > 25 || plugged) lowWarned = false
                 }
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> {
                     val mode = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)
                     if (lastRinger != -1 && mode != lastRinger) when (mode) {
-                        AudioManager.RINGER_MODE_SILENT -> show("Silent mode", "Calls and alerts are silenced", "Silent", R.drawable.di_ic_bell_off, Colors.RED)
-                        AudioManager.RINGER_MODE_VIBRATE -> show("Vibrate", "Ringer set to vibrate", "Vibrate", R.drawable.di_ic_bell_off, Colors.ORANGE)
-                        AudioManager.RINGER_MODE_NORMAL -> show("Ring", "Ringer is on", "Ring", R.drawable.di_ic_bell, Colors.GRAY)
+                        AudioManager.RINGER_MODE_SILENT -> show("Silent mode", "Calls and alerts are silenced", "Silent", R.drawable.symbol_do_not_disturb_on_outline_rounded, Colors.RED)
+                        AudioManager.RINGER_MODE_VIBRATE -> show("Vibrate", "Ringer set to vibrate", "Vibrate", R.drawable.symbol_mobile_vibrate_rounded, Colors.ORANGE)
+                        AudioManager.RINGER_MODE_NORMAL -> show("Ring", "Ringer is on", "Ring", R.drawable.symbol_notifications_rounded, Colors.GRAY)
                     }
                     lastRinger = mode
                 }
@@ -96,7 +96,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
                     val nm = ctx.getSystemService(NotificationManager::class.java)
                     val on = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-                    show("Do Not Disturb", if (on) "On – notifications are silenced" else "Off", if (on) "On" else "Off", R.drawable.di_ic_moon, if (on) Colors.PURPLE else Colors.GRAY)
+                    show("Do Not Disturb", if (on) "On – notifications are silenced" else "Off", if (on) "On" else "Off", R.drawable.symbol_do_not_disturb_on_outline_rounded, if (on) Colors.PURPLE else Colors.GRAY)
                 }
                 ACTION_HOTSPOT -> hotspot(i.getIntExtra("wifi_state", 0) == 13)
                 ACTION_NFC -> if (prefs.connectivity) {
@@ -106,7 +106,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
                     }
                 }
                 Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast && i.getIntExtra("state", 0) == 1) {
-                    show("Headphones", "Wired headphones connected", "Wired", R.drawable.di_ic_headphones, Colors.BLUE)
+                    show("Headphones", "Wired headphones connected", "Wired", R.drawable.symbol_headphones_rounded, Colors.BLUE)
                 }
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> {
                     val on = i.getBooleanExtra("state", false)
@@ -136,7 +136,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
         if (!prefs.connectivity) return
         val airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
         if (!ok && !offline && !airplane) { offline = true; show("No internet", "You're offline", "Offline", R.drawable.di_ic_wifi_off, Colors.RED, 3500) }
-        if (ok && offline) { offline = false; show("Back online", "Internet connection restored", "Online", R.drawable.di_ic_wifi, Colors.GREEN, 2200) }
+        if (ok && offline) { offline = false; show("Back online", "Internet connection restored", "Online", R.drawable.symbol_wifi_rounded, Colors.GREEN, 2200) }
     }
 
     private fun hotspot(on: Boolean) {
@@ -163,7 +163,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
 
     private fun showBt(name: String?, level: Int) {
         val n = name ?: "Bluetooth device"
-        if (level in 0..100) show(n, "Connected · battery $level%", "$level%", R.drawable.di_ic_headphones, if (level <= 20) Colors.RED else Colors.GREEN, 3200, level / 100f)
+        if (level in 0..100) show(n, "Connected · battery $level%", "$level%", R.drawable.symbol_headphones_rounded, if (level <= 20) Colors.RED else Colors.GREEN, 3200, level / 100f)
         else show(n, "Connected", "Connected", R.drawable.di_ic_bluetooth, Colors.BLUE)
     }
 
@@ -257,8 +257,8 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
         val sticky = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = sticky?.let { levelOf(it) } ?: -1
         val pct = if (level >= 0) "$level%" else ""
-        if (connected) show("Charging", "Battery $pct", pct, R.drawable.di_ic_bolt, Colors.GREEN, 3000, if (level >= 0) level / 100f else -1f)
-        else show("Not charging", "Battery $pct", pct, R.drawable.di_ic_battery, Colors.GRAY, 2000)
+        if (connected) show("Charging", "Battery $pct", pct, R.drawable.symbol_battery_charging_full_rounded, Colors.GREEN, 3000, if (level >= 0) level / 100f else -1f)
+        else show("Not charging", "Battery $pct", pct, R.drawable.symbol_battery_full_rounded, Colors.GRAY, 2000)
     }
 
     private fun show(title: String, text: String, compact: String, iconRes: Int, accent: Int, ms: Long = 2800, progress: Float = -1f) {

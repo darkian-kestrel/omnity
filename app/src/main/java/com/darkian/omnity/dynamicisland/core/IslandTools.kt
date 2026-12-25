@@ -34,7 +34,7 @@ object IslandTools {
             IslandActivity(
                 id = TIMER_ID, kind = Kind.TIMER, packageName = ctx.packageName,
                 title = "Timer", text = "${formatClock(ms)} timer",
-                icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_timer), tintIcon = true,
+                icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_timer_rounded), tintIcon = true,
                 accent = Colors.ORANGE, chronoBase = end, countDown = true,
                 actions = listOf(
                     IslandAction("Cancel", style = ActionStyle.NEGATIVE, onClick = { cancelTimer() }),
@@ -53,7 +53,7 @@ object IslandTools {
                 IslandActivity(
                     id = TIMER_DONE_ID, kind = Kind.SYSTEM, packageName = ctx.packageName,
                     title = "Timer done", text = "Your ${formatClock(ms)} timer has finished",
-                    icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_timer), tintIcon = true,
+                    icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_timer_rounded), tintIcon = true,
                     accent = Colors.ORANGE, compactText = "Done",
                     actions = listOf(
                         IslandAction("Dismiss", onClick = { IslandRepository.remove(TIMER_DONE_ID) }),
@@ -98,7 +98,7 @@ object IslandTools {
             IslandActivity(
                 id = NOTE_ID, kind = Kind.NOTE, packageName = ctx.packageName,
                 title = "Pinned note", text = text.trim(),
-                icon = ContextCompat.getDrawable(ctx, R.drawable.di_ic_note), tintIcon = true,
+                icon = ContextCompat.getDrawable(ctx, R.drawable.symbol_keep_rounded), tintIcon = true,
                 accent = Colors.YELLOW, compactText = text.trim(),
                 actions = listOf(
                     IslandAction("Unpin", style = ActionStyle.NEGATIVE, onClick = { pinNote(ctx, "") }),

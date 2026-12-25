@@ -1,21 +1,23 @@
 // Adapted from Dynamic Island for Android (https://github.com/ajitpal/dynamic-island-android),
 // MIT © 2026 Ajit Kumar Pal. See THIRD_PARTY_NOTICES.md.
 //
-// v1.11.2 touch model (pure decision logic, unit-tested; the overlay's
+// Touch model (pure decision logic, unit-tested; the overlay's
 // GestureDetector and the compact pill's click targets apply it):
 //  - A plain tap on the pill container does nothing: it must not expand the
 //    island and must not open the source app. The artwork region opens the
 //    source app and the soundwave region toggles playback; both are real
 //    click targets in the binder, so they never reach this logic as taps.
 //  - The expand gesture is a downward swipe that starts on the island.
-//  - A horizontal swipe on a compact media pill skips tracks (left: next,
-//    right: previous); on any other compact pill it dismisses the peek back
-//    to the resting pill, as upstream does. An upward swipe collapses an
-//    expanded card and dismisses a compact peek.
+//  - The compact pill is unchanged in layout and gesture behaviour (v1.11.3
+//    correction): no track-navigation or queue targets were added to it. A
+//    horizontal swipe on a compact pill dismisses the peek back to the
+//    resting pill, exactly as upstream does — including for media. Track
+//    navigation lives only in the expanded island's control row. An upward
+//    swipe collapses an expanded card and dismisses a compact peek.
 package com.darkian.omnity.dynamicisland.core
 
 /** What a completed gesture on the island should do. */
-enum class IslandGesture { NONE, EXPAND, COLLAPSE, DISMISS, NEXT, PREVIOUS, OPEN_TOOLS, OPEN_INBOX }
+enum class IslandGesture { NONE, EXPAND, COLLAPSE, DISMISS, OPEN_TOOLS, OPEN_INBOX }
 
 object IslandGestures {
 
@@ -49,13 +51,10 @@ object IslandGestures {
             }
         }
         return when (mode) {
-            IslandOverlayMode.COMPACT -> {
-                // Media pill: sideways swipes change track. Anything else
-                // keeps upstream's swipe-to-dismiss.
-                if (kind == Kind.MEDIA) {
-                    if (velocityX < 0) IslandGesture.NEXT else IslandGesture.PREVIOUS
-                } else IslandGesture.DISMISS
-            }
+            // Upstream's rule for every compact pill, media included: a
+            // sideways swipe dismisses the peek. Track skipping is not a
+            // compact-pill gesture (v1.11.3: the pill stays unchanged).
+            IslandOverlayMode.COMPACT -> IslandGesture.DISMISS
             IslandOverlayMode.EXPANDED -> IslandGesture.COLLAPSE
             IslandOverlayMode.IDLE, IslandOverlayMode.HIDDEN -> IslandGesture.NONE
         }

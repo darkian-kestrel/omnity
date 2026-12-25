@@ -59,7 +59,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         fun stackPick(id: String) {}
     }
 
-    enum class MediaCmd { PREV, TOGGLE, NEXT }
+    enum class MediaCmd { PREV, TOGGLE, NEXT, CYCLE_MODE }
 
     /** [replyTo] = (sender, message) when this is a reply, used for AI suggestions. */
     class InputState(val hint: String, val onSend: (String) -> Unit, val replyTo: Pair<String, String>? = null) {
@@ -106,27 +106,19 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 label(word.ifBlank { a.title }, a.accent, 13f, bold = true).also { right.addView(it, trailingParams()) }
             }
             a.kind == Kind.MEDIA -> {
-                // v1.11.2 media pill rights: soundwave toggles playback (state
-                // from the session itself), then Next, then the queue.
-                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+                // The compact pill, unchanged (v1.11.3 correction): upstream's
+                // layout — artwork left, soundwave right, nothing else. The
+                // soundwave is a tap target (toggle playback, state from the
+                // session itself); Next/Previous/Queue live only in the
+                // expanded island. No new controls were added to the pill.
                 val eq = EqualizerView(ctx).apply {
                     color = a.accent; playing = a.isPlaying
                     isClickable = true
                     contentDescription = if (a.isPlaying) "Pause" else "Play"
                     setOnClickListener { host.media(a, MediaCmd.TOGGLE) }
                 }
-                row.addView(eq, LinearLayout.LayoutParams((size * 0.85f).toInt(), (size * 0.7f).toInt()).apply { marginEnd = dp(4) })
-                fun mini(res: Int, desc: String, click: () -> Unit) = ImageView(ctx).apply {
-                    setImageResource(res); setColorFilter(pal.fg)
-                    setPadding(dp(5), dp(5), dp(5), dp(5))
-                    background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
-                    contentDescription = desc
-                    isClickable = true
-                    setOnClickListener { click() }
-                }.also { row.addView(it, LinearLayout.LayoutParams(size, size).apply { marginStart = dp(2) }) }
-                mini(R.drawable.di_ic_next, "Next track") { host.media(a, MediaCmd.NEXT) }
-                mini(R.drawable.di_ic_queue, "Up next queue") { host.openQueue(a) }
-                row.also { right.addView(it, trailingParams()) }
+                right.addView(eq, FrameLayout.LayoutParams((size * 0.85f).toInt(), (size * 0.7f).toInt(), Gravity.END or Gravity.CENTER_VERTICAL))
+                eq
             }
             a.kind == Kind.PROGRESS -> {
                 val ring = ProgressRing(ctx).apply { color = a.accent; progress = a.progress; indeterminate = a.indeterminate || a.progress < 0 }
@@ -289,27 +281,63 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         }
         tick(); host.addTicker(tick)
 
-        val controls = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        fun btn(res: Int, cmd: MediaCmd, sz: Int) = ImageView(ctx).apply {
+        // The expanded island's media-control row (v1.11.3): exactly five
+        // controls, left to right — repeat/shuffle mode, Previous, Play/Pause,
+        // Next, Queue — in equal-weight slots so the row stays balanced and
+        // symmetrical (mode mirrors queue, previous mirrors next, play/pause
+        // centred and larger) instead of crowding the existing controls.
+        // These controls exist in the expanded island only; the compact pill
+        // is unchanged. Icons are Omnity's own symbol_* set (AppIcons parity:
+        // repeat/repeat-one/shuffle/autorenew as the player screen draws them).
+        val controls = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun slot(view: ImageView, sz: Int) = controls.addView(
+            view,
+            LinearLayout.LayoutParams(0, sz, 1f).apply { gravity = Gravity.CENTER_VERTICAL },
+        )
+        fun btn(res: Int, desc: String, sz: Int, pad: Int = 9, click: () -> Unit) = ImageView(ctx).apply {
             setImageResource(res); setColorFilter(pal.fg)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
             background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
-            contentDescription = cmd.name
-            setOnClickListener { host.media(a, cmd) }
-        }.also { controls.addView(it, LinearLayout.LayoutParams(sz, sz).apply { marginStart = dp(14); marginEnd = dp(14) }) }
-        btn(R.drawable.di_ic_prev, MediaCmd.PREV, dp(44))
-        btn(if (a.isPlaying) R.drawable.di_ic_pause else R.drawable.di_ic_play, MediaCmd.TOGGLE, dp(52))
-        btn(R.drawable.di_ic_next, MediaCmd.NEXT, dp(44))
-        // Up Next queue, immediately right of Next (v1.11.2).
-        ImageView(ctx).apply {
-            setImageResource(R.drawable.di_ic_queue); setColorFilter(pal.fg)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
-            contentDescription = "Up next queue"
-            setOnClickListener { host.openQueue(a) }
-        }.also {
-            controls.addView(it, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(14) })
+            contentDescription = desc
+            isClickable = true; isFocusable = true
+            setOnClickListener { click() }
+        }.also { slot(it, sz) }
+        // (1) Playback mode at the far left: cycles the session's own modes
+        // (off → repeat all → repeat one → shuffle → off). When the session
+        // reports no mode state the button is honestly unavailable — dimmed
+        // and inert — never a guessed mode the player may not control.
+        val mode = com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.combined(a.repeatMode, a.shuffleMode)
+        val modeIcon = when (mode) {
+            com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.SHUFFLE -> R.drawable.symbol_shuffle_rounded
+            com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.REPEAT_ONE -> R.drawable.symbol_repeat_one_rounded
+            com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.REPEAT_ALL -> R.drawable.symbol_autorenew_rounded
+            else -> R.drawable.symbol_repeat_rounded
         }
+        val modeActive = mode == com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.SHUFFLE ||
+            mode == com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.REPEAT_ONE ||
+            mode == com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.Combined.REPEAT_ALL
+        ImageView(ctx).apply {
+            setImageResource(modeIcon)
+            setColorFilter(if (modeActive) pal.fg else pal.fg3)
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            background = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
+            contentDescription = com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.label(mode)
+            val available = com.darkian.omnity.dynamicisland.core.PlaybackModeCycle.available(a.repeatMode)
+            isEnabled = available
+            isClickable = available; isFocusable = available
+            alpha = if (available) 1f else 0.45f
+            setOnClickListener { host.media(a, MediaCmd.CYCLE_MODE) }
+        }.also { slot(it, dp(44)) }
+        // (2) Previous, (3) Play/Pause, (4) Next.
+        btn(R.drawable.symbol_skip_previous_rounded, "Previous track", dp(44)) { host.media(a, MediaCmd.PREV) }
+        btn(
+            if (a.isPlaying) R.drawable.symbol_pause_rounded else R.drawable.symbol_play_arrow_rounded,
+            if (a.isPlaying) "Pause" else "Play", dp(52), pad = 11,
+        ) { host.media(a, MediaCmd.TOGGLE) }
+        btn(R.drawable.symbol_skip_next_rounded, "Next track", dp(44)) { host.media(a, MediaCmd.NEXT) }
+        // (5) Queue at the far right, immediately right of Next: toggles the
+        // queue panel attached below this card (see IslandOverlay).
+        btn(R.drawable.symbol_queue_music_rounded, "Up next queue", dp(44)) { host.openQueue(a) }
         box.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
 
         // Device volume (v1.11.2): the island's own volume UI, bound to the
@@ -339,7 +367,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             }
             val volRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             volRow.addView(ImageView(ctx).apply {
-                setImageResource(R.drawable.di_ic_volume); setColorFilter(pal.fg2)
+                setImageResource(R.drawable.symbol_volume_up_rounded); setColorFilter(pal.fg2)
                 contentDescription = null
             }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
             volRow.addView(slider, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -470,14 +498,14 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         input.editText = et
         row.addView(et, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         val send = ImageView(ctx).apply {
-            setImageResource(R.drawable.di_ic_send); setColorFilter(Color.WHITE)
+            setImageResource(R.drawable.symbol_send_rounded); setColorFilter(Color.WHITE)
             background = circle(accent); setPadding(dp(10), dp(10), dp(10), dp(10))
             contentDescription = "Send"
             setOnClickListener { host.submitInput(et.text.toString()) }
         }
         row.addView(send, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
         val close = ImageView(ctx).apply {
-            setImageResource(R.drawable.di_ic_close); setColorFilter(pal.fg3)
+            setImageResource(R.drawable.symbol_close_rounded); setColorFilter(pal.fg3)
             setPadding(dp(10), dp(10), dp(10), dp(10)); contentDescription = "Cancel"
             setOnClickListener { host.cancelInput() }
         }
@@ -647,13 +675,15 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         val color = when { c.warn -> Colors.RED; c.good -> Colors.GREEN; else -> pal.fg }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         c.icon?.let { ic ->
+            // Omnity's own symbol_* icons where the set has the glyph;
+            // alarm and wifi-off have no Omnity equivalent and keep upstream's.
             val res = when (ic) {
-                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BATTERY -> R.drawable.di_ic_battery
-                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BOLT -> R.drawable.di_ic_bolt
+                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BATTERY -> R.drawable.symbol_battery_full_rounded
+                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BOLT -> R.drawable.symbol_battery_charging_full_rounded
                 com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.ALARM -> R.drawable.di_ic_alarm
-                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BELL -> R.drawable.di_ic_bell
-                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.WIFI -> R.drawable.di_ic_wifi
-                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.MOBILE -> R.drawable.di_ic_signal
+                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.BELL -> R.drawable.symbol_notifications_rounded
+                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.WIFI -> R.drawable.symbol_wifi_rounded
+                com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.MOBILE -> R.drawable.symbol_network_cell_rounded
                 com.darkian.omnity.dynamicisland.core.IdleInfo.Icon.OFFLINE -> R.drawable.di_ic_wifi_off
             }
             val s = (size * 0.62f).toInt()

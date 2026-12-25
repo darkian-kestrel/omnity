@@ -92,9 +92,15 @@ class V1112LogicTest {
         assertEquals("com.spotify", t.flush(now + ForegroundTracker.STABLE_MS + 100))
     }
 
-    @Test fun omnityItselfIsNeverAMirroredSource() {
+    @Test fun omnityAsTheMirroredSourceSuppressesOverOmnity() {
+        // v1.11.3 correction: there is no package-name exemption. When Omnity
+        // itself is the mirrored source (its own session is the activity) and
+        // Omnity is foregrounded, the island hides over it — and returns on
+        // leaving. (The unrelated-source case is covered in V1113LogicTest.)
         val t = ForegroundTracker("com.darkian.omnity")
         confirm(t, "com.darkian.omnity", 0)
+        assertTrue(t.suppresses(activity("com.darkian.omnity"), hideForegroundApp = true))
+        confirm(t, "com.android.chrome", 1000)
         assertFalse(t.suppresses(activity("com.darkian.omnity"), hideForegroundApp = true))
     }
 
@@ -144,16 +150,18 @@ class V1112LogicTest {
         )
     }
 
-    @Test fun sidewaysSwipeOnMediaSkipsTracksNotTheIsland() {
+    @Test fun sidewaysSwipeDismissesEveryCompactPillIncludingMedia() {
+        // v1.11.3 correction: the compact pill is unchanged — no track
+        // navigation on it. Upstream's sideways dismiss applies to media too;
+        // Previous/Next live only in the expanded island's control row.
         assertEquals(
-            IslandGesture.NEXT,
+            IslandGesture.DISMISS,
             IslandGestures.fling(IslandOverlayMode.COMPACT, Kind.MEDIA, -900f, 0f, IslandGesture.OPEN_TOOLS),
         )
         assertEquals(
-            IslandGesture.PREVIOUS,
+            IslandGesture.DISMISS,
             IslandGestures.fling(IslandOverlayMode.COMPACT, Kind.MEDIA, 900f, 0f, IslandGesture.OPEN_TOOLS),
         )
-        // Non-media compact pills keep the upstream dismiss.
         assertEquals(
             IslandGesture.DISMISS,
             IslandGestures.fling(IslandOverlayMode.COMPACT, Kind.MESSAGE, -900f, 0f, IslandGesture.OPEN_TOOLS),

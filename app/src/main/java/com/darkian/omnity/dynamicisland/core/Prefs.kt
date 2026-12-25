@@ -257,6 +257,10 @@ class Prefs(context: Context) {
     val standbyCity get() = island.standbyCity
     fun setStandbyCity(v: String) = update { it.copy(standbyCity = v.trim()) }
 
+    /** Screen-recording sound choice name (NONE/MIC/PHONE/BOTH); silent unless chosen. */
+    val recordingAudio get() = island.recordingAudio
+    fun setRecordingAudio(v: String) = update { it.copy(recordingAudio = v) }
+
     fun kindEnabled(k: Kind) = when (k) {
         Kind.CALL -> fCalls
         Kind.MEDIA -> fMedia
