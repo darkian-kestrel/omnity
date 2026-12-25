@@ -137,6 +137,10 @@ dependencies {
     // Services, library, settings and the player service, shared with the watch app.
     implementation(project(":core"))
 
+    // The dock, side rail and player transport buttons, shared with the desktop (see
+    // shared-ui/build.gradle.kts); this app supplies their glass, haptics and the rest.
+    implementation(project(":shared-ui"))
+
     // ---- QR codes: the Listen together invite and the TV's sign-in code, drawn and read. No Android parts. ----
     implementation("com.google.zxing:core:3.5.4")
     // ---- The camera for scanning a code in the app (no Google services). ----

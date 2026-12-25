@@ -194,6 +194,9 @@ val bytedecoPlatform = when (nativePlatform) {
 dependencies {
     // Models, lyrics parsing, album matching and room crypto, shared with the phone.
     implementation(project(":shared"))
+    // The dock, side rail and player transport buttons, shared with the phone (see
+    // shared-ui/build.gradle.kts); this app's shim supplies their glass, haptics and the rest.
+    implementation(project(":shared-ui"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
