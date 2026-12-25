@@ -165,7 +165,7 @@ jobs:
           - Resolve this using reliable foreground-package/activity tracking and the upstream visibility state machine. Do not infer foreground status from playback state, process importance alone, or a transient accessibility event.
           - Do not confuse "source app is foreground" with "source app is playing in the background": background playback must continue to drive the island over other apps.
           - Prevent visibility oscillation during activity transitions, Recents, Quick Settings, notification shade, lock screen and System UI windows. Add regression tests for entering/leaving the source app, switching between source apps, and background playback.
-          - Respect user-configured hide/exclusion apps, and ensure Omnity itself is not accidentally treated as the mirrored source app.
+          - Respect user-configured hide/exclusion apps. IMPORTANT: Omnity is not globally exempt from source-app suppression. If Omnity itself is the selected/identified source app whose activity is being mirrored, hide the island while Omnity is foregrounded and restore it when the user leaves Omnity. Do not hide the island merely because Omnity is installed or because its own unrelated activity is foregrounded; suppression must be based on the actual active source-app identity. Add explicit regression coverage for both cases: (a) Omnity is the active mirrored source and must be suppressed, and (b) Omnity is not the active source and must not be suppressed solely due to its package name.
 
           B. GLASS SURFACE — 120% TARGET
           - The current glass surface at its existing 100 setting is still too transparent/light. Increase the effective glass opacity/intensity to the requested 120% relative to the current baseline.
@@ -184,12 +184,14 @@ jobs:
           - Do NOT add, move, expose or reposition Next, Previous, Queue, or any other new controls onto the compact pill.
           - Do NOT redesign or otherwise modify the compact pill's existing layout, dimensions, control placement or visual composition as part of the queue feature. Preserve the existing pill layout. The separately requested mirror visibility fix and glass appearance adjustment still apply.
           - Next/Previous controls belong in the EXPANDED ISLAND ONLY. If they already exist in the expanded island, keep them there; do not duplicate them in the pill.
-          - The queue icon/button also belongs in the EXPANDED ISLAND ONLY, positioned to the right of the Next button in that expanded island's media-control row.
+          - The queue icon/button also belongs in the EXPANDED ISLAND ONLY, positioned immediately to the right of the Next button in that expanded island's media-control row.
+          - Add a playback repeat-mode control at the FAR LEFT of this same expanded-island media-control row. It must cycle through the actual supported modes: repeat, repeat-all and shuffle (or accurately expose the player's supported repeat/shuffle states; never show a mode the active player cannot control).
           - The compact pill's existing tap/gesture behaviour must not be changed to accommodate these controls. Do not add queue or track-navigation hit targets to the pill.
           - The pill-to-expanded gesture remains the downward swipe specified earlier. Its existing visual contents and hit-target layout otherwise remain intact.
 
-          D. MUSIC QUEUE ACCESS
-          - Add a queue/list icon immediately to the right of the Next-track button in the EXPANDED island's media-control row ONLY. Do not add it to the compact pill.
+          D. EXPANDED MUSIC CONTROL ROW AND QUEUE ACCESS
+          - The expanded island's media-control row must contain exactly these five controls in this left-to-right order: (1) Repeat/Repeat All/Shuffle mode control at the far left, (2) Previous, (3) Play/Pause, (4) Next, (5) Queue at the far right. Queue is immediately to the right of Next. These controls exist in the EXPANDED island ONLY; do not add them to the compact pill.
+          - Lay out the five controls as a deliberate, balanced and visually symmetrical row with consistent optical spacing, aligned baselines and appropriately sized touch targets. Do not insert the queue button by pushing the existing controls aside, compressing them unevenly, or making the row look crowded. Rework the expanded row's layout intentionally so all five controls fit naturally. Preserve the expanded island's hierarchy and surrounding content.
           - Tapping it opens a queue panel that extends DOWNWARD BELOW the expanded island, while preserving the expanded island's existing contents and controls above it. The queue must not replace, collapse, swap out, or otherwise take the place of the island's existing content.
           - Queue entries must be genuinely interactive: tapping an entry seeks/selects/plays that queue item using the active player/session. Clearly distinguish current, upcoming, unavailable and empty states. The queue panel is an additional vertically attached region below the expanded island, not a replacement screen.
           - Do not fabricate a queue from unrelated media notifications. If the source player does not expose an addressable queue, show a truthful unavailable state and retain working controls.
@@ -248,6 +250,15 @@ jobs:
           - Do not introduce undisclosed network transmission, continuous microphone capture, hidden screen capture, or unnecessary sensitive-data retention. Keep notification/message/call/clipboard processing local unless a user explicitly initiates a feature that requires a documented external service.
           - Do not add a proprietary service dependency, API key placeholder presented as working functionality, or external provider integration that cannot be tested. For blocked features, document the exact missing API/credential/platform restriction and isolate the integration point cleanly.
           - Prioritise a coherent, tested implementation over a superficial checklist. A feature is not complete until its real data source, interactions, lifecycle, permissions, failure states and tests are addressed.
+
+          ICONOGRAPHY — REUSE OMNITY'S EXISTING ICON SYSTEM
+          The user explicitly asked why the island is using random icons instead of Omnity's existing icons. Correct this as part of the port:
+          - Before changing iconography, audit Omnity's existing drawable/vector assets, Compose or View icon components, icon wrappers, typography/design tokens, and any established icon library already used by the app.
+          - Reuse the existing Omnity icons and conventions for all island controls, status indicators, settings entries and feature cards wherever a semantically matching asset/component exists. Prefer the exact existing app asset/component over a newly introduced substitute.
+          - Do not use arbitrary Unicode glyphs, emoji, random symbols, unrelated Material/system icons, or a second inconsistent icon family as convenient placeholders.
+          - For a genuinely missing semantic icon, first check whether the existing icon set has a close, consistent equivalent. Only if none exists, add a carefully matched icon in the same visual language, stroke/fill weight, optical size and alignment as Omnity's current iconography. Do not replace or redraw existing icons unnecessarily.
+          - Preserve stateful variants (e.g. play/pause, repeat/repeat-all/shuffle, queue, previous/next) and ensure each icon accurately represents the action/state. Add a short icon mapping to the implementation report identifying reused existing assets/components and any genuinely new icons with reasons.
+          - Verify the island visually alongside existing Omnity screens; it must look like a native part of Omnity, not a foreign overlay assembled from unrelated icon packs.
 
           SMBRAILLE — IMPLEMENT THE REAL FONT, NOT RANDOM DOTS
           Current Omnity SMBraille output looks like arbitrary dots and is not acceptable. The user expects the recognizable SMBraille FIGlet font style produced by `toilet -f smbraille -F metal`.
