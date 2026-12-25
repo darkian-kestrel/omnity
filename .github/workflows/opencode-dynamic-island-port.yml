@@ -179,12 +179,21 @@ jobs:
           - The primary gesture to expand/open the island is a downward swipe starting on the island. It must be reliable, discoverable where appropriate, and not conflict with system shade gestures or upstream drag/position gestures. Add touch-target and gesture arbitration tests.
           - Keep other controls independently actionable; tapping next/previous must perform track navigation rather than expanding the container.
 
+          IMPORTANT UX CORRECTION — PILL MUST REMAIN UNCHANGED
+          The user's latest clarification overrides any ambiguous interpretation in the earlier requirements:
+          - Do NOT add, move, expose or reposition Next, Previous, Queue, or any other new controls onto the compact pill.
+          - Do NOT redesign or otherwise modify the compact pill's existing layout, dimensions, control placement or visual composition as part of the queue feature. Preserve the existing pill layout. The separately requested mirror visibility fix and glass appearance adjustment still apply.
+          - Next/Previous controls belong in the EXPANDED ISLAND ONLY. If they already exist in the expanded island, keep them there; do not duplicate them in the pill.
+          - The queue icon/button also belongs in the EXPANDED ISLAND ONLY, positioned to the right of the Next button in that expanded island's media-control row.
+          - The compact pill's existing tap/gesture behaviour must not be changed to accommodate these controls. Do not add queue or track-navigation hit targets to the pill.
+          - The pill-to-expanded gesture remains the downward swipe specified earlier. Its existing visual contents and hit-target layout otherwise remain intact.
+
           D. MUSIC QUEUE ACCESS
-          - Add a queue/list icon immediately to the right of the Next-track button in the compact music island.
-          - Tapping it expands the island into a queue view showing upcoming tracks from the actual active playback queue / MediaSession where available.
-          - Queue entries must be genuinely interactive: tapping an entry seeks/selects/plays that queue item using the active player/session. Clearly distinguish current, upcoming, unavailable and empty states.
+          - Add a queue/list icon immediately to the right of the Next-track button in the EXPANDED island's media-control row ONLY. Do not add it to the compact pill.
+          - Tapping it opens a queue panel that extends DOWNWARD BELOW the expanded island, while preserving the expanded island's existing contents and controls above it. The queue must not replace, collapse, swap out, or otherwise take the place of the island's existing content.
+          - Queue entries must be genuinely interactive: tapping an entry seeks/selects/plays that queue item using the active player/session. Clearly distinguish current, upcoming, unavailable and empty states. The queue panel is an additional vertically attached region below the expanded island, not a replacement screen.
           - Do not fabricate a queue from unrelated media notifications. If the source player does not expose an addressable queue, show a truthful unavailable state and retain working controls.
-          - Preserve queue state across compact/expanded transitions and track changes; avoid stale entries.
+          - Preserve the expanded island's content while the queue panel is open. Closing/collapsing the queue must reveal the unchanged expanded island, not reconstruct or lose its state. Preserve queue state across compact/expanded transitions and track changes; avoid stale entries.
 
           E. SETTINGS / NAVIGATION INFORMATION ARCHITECTURE
           - Reduce the current need for effectively endless vertical scrolling. Group related settings into clear categories and move substantial groups into dedicated screens/subscreens with a clear back path.
