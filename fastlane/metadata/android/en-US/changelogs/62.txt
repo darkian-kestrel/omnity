@@ -1,0 +1,1 @@
+Dynamic Island fixes: the pill now steps aside while the app it mirrors is on screen, the glass surface is stronger, taps land on artwork/soundwave targets (swipe down expands), and music gains an Up Next queue. Plus Standby, an edge panel, island volume and search, grouped island settings, and the real SMBraille font polish.

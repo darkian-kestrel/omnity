@@ -32,6 +32,27 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     private var lastRinger = -1
     private var lowWarned = false
     private val camerasInUse = mutableSetOf<String>()
+    private var lastVolumeAt = 0L
+    private var lastVolumeLevel = -1
+
+    // v1.11.2 volume glimpse: hardware volume changes have no public
+    // broadcast, but the music stream level lives in Settings.System, which
+    // a ContentObserver can watch. Throttled so a held volume key shows one
+    // settling card, not a stream of them.
+    private val volumeObserver = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+            val am = audioManager ?: return
+            val level = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max <= 0 || level == lastVolumeLevel) return
+            val now = System.currentTimeMillis()
+            lastVolumeLevel = level
+            if (now - lastVolumeAt < 700) return
+            lastVolumeAt = now
+            val pct = VolumeScale.percent(level, max)
+            show("Volume", if (level == 0) "Muted" else "$pct%", "$pct%", R.drawable.di_ic_volume, Colors.BLUE, 1600, if (max > 0) level.toFloat() / max else -1f)
+        }
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -195,6 +216,13 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
             addAction(ACTION_NFC)
         }
         lastRinger = audioManager.ringerMode
+        try {
+            val uri = Settings.System.getUriFor("volume_music")
+            if (uri != null) {
+                lastVolumeLevel = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1
+                ctx.contentResolver.registerContentObserver(uri, false, volumeObserver)
+            }
+        } catch (_: Exception) {}
         ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         try { cm?.registerDefaultNetworkCallback(netCallback) } catch (_: Exception) {}
         try { cameraManager.registerAvailabilityCallback(cameraCallback, handler) } catch (_: Exception) {}
@@ -206,6 +234,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     }
 
     fun stop() {
+        try { ctx.contentResolver.unregisterContentObserver(volumeObserver) } catch (_: Exception) {}
         try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {}
         try { cm?.unregisterNetworkCallback(netCallback) } catch (_: Exception) {}
         try { cameraManager.unregisterAvailabilityCallback(cameraCallback) } catch (_: Exception) {}

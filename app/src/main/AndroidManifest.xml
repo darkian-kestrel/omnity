@@ -380,6 +380,15 @@
             android:taskAffinity=""
             android:excludeFromRecents="false" />
 
+        <!-- v1.11.2 Standby: the bedside clock/calendar/weather/music screen,
+             opened from the island tools, the edge panel and Settings. -->
+        <activity
+            android:name=".dynamicisland.StandbyActivity"
+            android:exported="false"
+            android:label="Standby"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
         <!-- Cover art for Android Auto, which only loads content:// artwork.
              Not exported: the browser that lists items is granted read access. -->
         <provider

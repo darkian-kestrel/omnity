@@ -1283,6 +1283,10 @@ data class DynamicIslandSettings(
     val seenModuleTools: Set<String> = emptySet(),
     /** The pinned island note. */
     val note: String = "",
+    // v1.11.2 extras: edge handle panel and Standby weather city (no location
+    // is read for weather unless the user types a city here).
+    val edgePanelEnabled: Boolean = false,
+    val standbyCity: String = "",
 )
 
 /** Everything persisted, as one document: what's stored, exported and imported. */

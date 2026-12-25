@@ -40,6 +40,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private lateinit var prefs: Prefs
     private var overlay: IslandOverlay? = null
+    private var edgePanel: com.darkian.omnity.dynamicisland.ui.EdgePanel? = null
     private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
@@ -48,13 +49,28 @@ class IslandAccessibilityService : AccessibilityService() {
     private fun applyOnOff() {
         if (prefs.islandOn && DynamicIslandAccess.isSupported()) {
             if (overlay == null) {
-                overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+                overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also {
+                    it.addTransientPackages(ignoredPackages)
+                    it.attach()
+                }
             }
         } else {
+            edgePanel?.detach(); edgePanel = null
             overlay?.detach(); overlay = null
             IslandRepository.clear()
         }
+        syncEdgePanel()
         IslandToggleTile.refresh(this)
+    }
+
+    /** v1.11.2: the edge handle exists only while the island and the edge setting are both on. */
+    private fun syncEdgePanel() {
+        val want = prefs.islandOn && prefs.edgePanelEnabled && DynamicIslandAccess.isSupported() && overlay != null
+        if (want && edgePanel == null) {
+            edgePanel = com.darkian.omnity.dynamicisland.ui.EdgePanel(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+        } else if (!want) {
+            edgePanel?.detach(); edgePanel = null
+        }
     }
 
     override fun onServiceConnected() {
@@ -83,7 +99,10 @@ class IslandAccessibilityService : AccessibilityService() {
                 AppSettings.dynamicIsland.collect { settings ->
                     val wasOn = overlay != null
                     if (settings.enabled != wasOn) applyOnOff()
-                    else if (settings.enabled) overlay?.onSettingsChanged()
+                    else if (settings.enabled) {
+                        overlay?.onSettingsChanged()
+                        syncEdgePanel()
+                    }
                 }
             }
             s.launch { IslandRepository.activities.collect { overlay?.refresh() } }
@@ -119,6 +138,7 @@ class IslandAccessibilityService : AccessibilityService() {
         running = false
         scope?.cancel(); scope = null
         monitor?.stop(); monitor = null
+        edgePanel?.detach(); edgePanel = null
         overlay?.detach(); overlay = null
     }
 
