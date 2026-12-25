@@ -107,13 +107,13 @@ jobs:
 
           REPOSITORIES
           - Target: this Omnity checkout.
-          - Upstream source: $RUNNER_TEMP/dynamic-island-upstream (exact cloned upstream revision is recorded in $RUNNER_TEMP/upstream-commit.txt).
+          - Upstream source: the runner's temporary directory contains dynamic-island-upstream (the exact cloned upstream revision is recorded in upstream-commit.txt). Resolve the RUNNER_TEMP environment variable to locate these files.
           - UI quality reference: Dotch / Dynamic Notch Island by DotGrid. Dotch is proprietary and no public source repository or open-source licence was found. Do not copy its code or assets. Reproduce the level of polish and the visual qualities described below using Omnity's own implementation.
           - SMBraille reference: the actual command is `toilet -f smbraille -F metal`. The installed `toilet` command and font definition are available in this runner. The exact reference output and font file are captured in $RUNNER_TEMP/smbraille-reference.txt.
 
           MANDATORY STEP 0 — BASELINE AUDIT BEFORE EDITING
           1. Inspect git status, current HEAD, recent relevant commits, project instructions (AGENTS.md and equivalent), module layout, Gradle configuration, and the current Dynamic Island implementation.
-          2. Read the baseline build/test log at $RUNNER_TEMP/baseline-gradle.log and record the exact pre-existing failures, if any. Do not attribute pre-existing failures to your changes.
+          2. Read the baseline build/test log baseline-gradle.log under RUNNER_TEMP and record the exact pre-existing failures, if any. Do not attribute pre-existing failures to your changes.
           3. Inspect the entire upstream repository: source files, resources, manifest, Gradle configuration, dependencies, assets, documentation, and licence. Build a complete inventory of its runtime components and their dependency relationships.
           4. Inspect every existing Omnity Dynamic Island file and every integration point before changing anything.
           5. Inspect the SMBraille reference output and the actual FIGlet font definition. Determine precisely how the font's glyphs, layout, smushing/spacing and metal colour filter work. Do not infer the font from a screenshot or approximate it with randomly placed dots.
