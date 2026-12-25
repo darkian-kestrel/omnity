@@ -56,12 +56,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install OpenCode and the Toilet reference renderer
+      - name: Install OpenCode
         run: |
           set -euo pipefail
           npm install --global @opencode/cli@latest
-          sudo apt-get update
-          sudo apt-get install --yes toilet figlet
 
       - name: Clone the exact upstream implementation
         run: |
@@ -69,6 +67,14 @@ jobs:
           git clone --depth=1 https://github.com/ajitpal/dynamic-island-android.git "$RUNNER_TEMP/dynamic-island-upstream"
           git -C "$RUNNER_TEMP/dynamic-island-upstream" rev-parse HEAD | tee "$RUNNER_TEMP/upstream-commit.txt"
           test -f "$RUNNER_TEMP/dynamic-island-upstream/LICENSE"
+
+      - name: Clone Nothing Modes UI reference
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/Dvorinka/Nothing_Modes.git "$RUNNER_TEMP/nothing-modes-reference"
+          git -C "$RUNNER_TEMP/nothing-modes-reference" rev-parse HEAD | tee "$RUNNER_TEMP/nothing-modes-commit.txt"
+          test -d "$RUNNER_TEMP/nothing-modes-reference"
+          find "$RUNNER_TEMP/nothing-modes-reference" -maxdepth 2 -type f | sort | head -n 200 > "$RUNNER_TEMP/nothing-modes-file-inventory.txt"
 
       - name: Step 0 — record the unmodified baseline
         id: baseline
@@ -83,21 +89,6 @@ jobs:
           echo "Baseline Gradle exit code: $status"
           exit 0
 
-      - name: Inspect the exact SMBraille reference output
-        run: |
-          set -euo pipefail
-          {
-            echo "=== toilet -f smbraille -F metal ==="
-            toilet -f smbraille -F metal "Omnity"
-            echo
-            echo "=== installed SMBraille FIGlet font ==="
-            find /usr/share -type f -iname '*smbraille*' -print
-            font="$(find /usr/share -type f -iname 'smbraille.flf' -print -quit)"
-            if [ -n "$font" ]; then
-              sed -n '1,100p' "$font"
-            fi
-          } | tee "$RUNNER_TEMP/smbraille-reference.txt"
-
       - name: Investigate and execute the complete upstream port
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,14 +101,14 @@ jobs:
           - Target: this Omnity checkout.
           - Upstream source: the runner's temporary directory contains dynamic-island-upstream (the exact cloned upstream revision is recorded in upstream-commit.txt). Resolve the RUNNER_TEMP environment variable to locate these files.
           - UI quality reference: Dotch / Dynamic Notch Island by DotGrid. Dotch is proprietary and no public source repository or open-source licence was found. Do not copy its code or assets. Reproduce the level of polish and the visual qualities described below using Omnity's own implementation.
-          - SMBraille reference: the actual command is `toilet -f smbraille -F metal`. The installed `toilet` command and font definition are available in this runner. The exact reference output and font file are captured in smbraille-reference.txt under RUNNER_TEMP.
+          - Nothing Modes reference: GitHub Actions has already cloned https://github.com/Dvorinka/Nothing_Modes into "$RUNNER_TEMP/nothing-modes-reference". The exact commit is recorded in nothing-modes-commit.txt and a file inventory is in nothing-modes-file-inventory.txt. Inspect this LOCAL checkout directly. Do not use webfetch, browser tools, remote browsing, or attempt to retrieve repository files over the network from OpenCode. All Nothing Modes source inspection must use the pre-cloned directory.
 
           MANDATORY STEP 0 — BASELINE AUDIT BEFORE EDITING
           1. Inspect git status, current HEAD, recent relevant commits, project instructions (AGENTS.md and equivalent), module layout, Gradle configuration, and the current Dynamic Island implementation.
           2. Read the baseline build/test log baseline-gradle.log under RUNNER_TEMP and record the exact pre-existing failures, if any. Do not attribute pre-existing failures to your changes.
           3. Inspect the entire upstream repository: source files, resources, manifest, Gradle configuration, dependencies, assets, documentation, and licence. Build a complete inventory of its runtime components and their dependency relationships.
           4. Inspect every existing Omnity Dynamic Island file and every integration point before changing anything.
-          5. Inspect the SMBraille reference output and the actual FIGlet font definition. Determine precisely how the font's glyphs, layout, smushing/spacing and metal colour filter work. Do not infer the font from a screenshot or approximate it with randomly placed dots.
+          5. Inspect the complete local Nothing_Modes checkout, including source, resources, theme definitions, typography, icons, components, build configuration, licence and notices. Identify reusable UI/theme implementation and dependencies. Do not access the remote repository; use the pre-cloned local checkout.
           6. Write a concrete port map and compatibility plan, then execute it. Do not stop after producing a plan.
 
           PRIMARY OBJECTIVE — COMPLETE UPSTREAM PORT
@@ -300,8 +291,8 @@ jobs:
 
           H. NOTHING PHONE GLOBAL THEME SYSTEM — REPLACE SMBRAILLE
           Remove the SMBraille theme/renderer and all SMBraille-specific UI, settings, assets, tests and references that are no longer relevant. Do not leave a dead theme option, orphan renderer, random-dot fallback or SMBraille-labelled control behind.
-          - Use https://github.com/Dvorinka/Nothing_Modes as the reference implementation for the Nothing-inspired visual language and, subject to the licence compatibility audit below, as the source for reusable UI/theme implementation. Inspect its actual theme/design-system code, typography, iconography, components, colour tokens, surfaces, outlines, spacing, shapes and interaction states; do not merely imitate its README description.
-          - The reference repository declares GPL-3.0. Before copying or adapting source code/assets, inspect Omnity's own licence and distribution model and the exact upstream file licences/notices. If direct incorporation is legally compatible, port the relevant reusable UI/theme code and preserve required notices and source-offer obligations. If compatibility is uncertain or incompatible, do not copy code/assets: recreate the visual system independently from observable design behaviour and original Omnity assets. Document the decision. Do not silently pull GPL code into a differently licensed project.
+          - Use the pre-cloned local checkout at "$RUNNER_TEMP/nothing-modes-reference" as the actual source implementation, not merely a visual inspiration. The user confirms Omnity and Nothing_Modes use the same compatible licence. Reuse/port relevant UI and theme code, assets and components directly where technically applicable, retaining copyright/licence notices and required attribution. Do not waste time re-litigating licence compatibility or fall back to clean-room recreation solely because of GPL-3.0; still preserve applicable per-file notices.
+          - Inspect its actual theme/design-system code, typography, iconography, components, colour tokens, surfaces, outlines, spacing, shapes and interaction states; do not merely imitate its README description.
           - Build a GLOBAL APPLICATION THEME SYSTEM. Themes must be first-class shared design tokens/components consumed by both the main Omnity application and the Dynamic Island. Avoid separate hardcoded theme implementations that drift apart.
           - Add a real Nothing Phone theme based on the reference design language. Selecting it must change the complete visual language, not just the background: typography/fonts, icon style, icon weights, text hierarchy, colour palette/accent, backgrounds/surfaces, outlines/borders, corner radii, spacing, component treatments, controls, feedback and relevant animations. Use appropriate available fonts and include their licences if bundled.
           - Theme application must be consistent across all major app screens, settings, dialogs, menus, sheets, navigation surfaces, widgets where supported, and every island state (compact, expanded, queue, notification/activity cards). Avoid mixed themes where the app uses Nothing styling but the island retains unrelated icons/fonts/colours.
@@ -324,17 +315,6 @@ jobs:
           - Preserve the existing inline lyrics source and synchronisation state; no duplicate lyric pipeline, repeated lines or LSS-style repeated output. Keep line updates and track/seek lifecycle behaviour intact.
           - Animate expansion/collapse with a stable top anchor and downward growth. Test short/long lyrics, portrait constraints, font scaling, playback controls during expansion, and touch interaction on every control while lyrics are expanded. Add regression tests asserting controls remain visible and hit-testable.
 
-          SMBRAILLE — IMPLEMENT THE REAL FONT, NOT RANDOM DOTS
-          Current Omnity SMBraille output looks like arbitrary dots and is not acceptable. The user expects the recognizable SMBraille FIGlet font style produced by `toilet -f smbraille -F metal`.
-          - Use the installed Toilet command and the captured font file/output as the source of truth.
-          - Inspect the FIGlet .flf font header, glyph definitions, hardblank, layout rules, glyph width/height, spacing/smushing behaviour and the metal filter's colour treatment.
-          - Trace how arbitrary input strings are transformed into composed multi-row glyph output. Reproduce the actual glyph shapes and layout in the Android renderer. This is a font/rendering problem, not a request to scatter braille dots or draw a generic 3x5 dot matrix.
-          - Implement a proper reusable SMBraille font renderer or equivalent Android-native glyph mapping/layout engine. It must support the characters Omnity actually displays, handle unsupported characters deliberately, and render whole strings consistently.
-          - Reproduce the metal appearance as a visual treatment where feasible, while keeping text legible at island sizes.
-          - Do not invoke the Toilet binary at runtime in the Android app. Use it as a development/reference tool and implement the rendering natively.
-          - Add tests for glyph mapping, spacing/layout, unsupported characters and representative strings. Compare rendered output against the reference for several inputs, not only one word.
-          - If the existing font file's licence does not permit bundling, preserve its algorithmic behaviour with a clean-room implementation and document the source/licensing decision. Do not silently copy an unlicensed font asset.
-
           REGRESSION AND ACCEPTANCE REQUIREMENTS
           1. The complete upstream runtime component inventory is accounted for; no arbitrary scope reduction.
           2. Existing partial Omnity Dynamic Island implementation is replaced or fully reconciled; no competing implementations remain.
@@ -343,8 +323,7 @@ jobs:
           5. Overlay lifecycle does not repeatedly detach/recreate windows or oscillate visibility because of transient accessibility events.
           6. Compact/expanded interactions, tap targets, gestures, multiple activities and media controls work.
           7. Animations are smooth and coherent; visual design is not a bare upstream clone.
-          8. SMBraille is recognizably the actual `toilet -f smbraille -F metal` font treatment, not random dots.
-          9. Add or update automated tests for the critical state transitions and SMBraille renderer.
+          9. Add or update automated tests for critical state transitions, theme propagation and interaction regressions.
           10. Run relevant tests, compile/build checks, and git diff --check. Review the entire diff for accidental unrelated changes.
 
           VALIDATION
@@ -353,7 +332,7 @@ jobs:
           - If the final checks fail, investigate and fix failures introduced by your changes. Compare against the Step 0 baseline log; do not hide or relabel pre-existing failures.
           - Do not disable tests, lint, minification, or compiler checks to manufacture a pass.
           - Run `git diff --check`, inspect `git diff --stat`, and inspect the complete diff.
-          - Produce a final report with upstream revision, full component inventory accounting, integration deviations and reasons, Dotch-inspired UI work, SMBraille renderer method/licensing, tests and exact results, and any unresolved blocker.
+          - Produce a final report with upstream revision, full component inventory accounting, integration deviations and reasons, Dotch-inspired UI work, Nothing_Modes source reuse and theme integration, tests and exact results, and any unresolved blocker.
 
           EXECUTION RULES
           - Implement the complete port. Do not stop after research, a plan, or a partial subset.
@@ -361,7 +340,7 @@ jobs:
           - The release target is exactly v1.11.5. This is an extension of the existing Dynamic Island feature, not a new product line. Do not move or overwrite any existing tag or published release.
           - Do not edit .github/workflows/*.
           - Set the Omnity app versionName to exactly 1.11.5 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.5.md with accurate release notes for the completed Dynamic Island port, v1.11.5 island interaction/queue/glass/foreground fixes, settings navigation improvements, SMBraille renderer, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
+          - Create docs/releases/1.11.5.md with accurate release notes for the completed Dynamic Island port, v1.11.5 island interaction/queue/glass/foreground fixes, settings navigation improvements, Nothing Phone global theme integration, and every additional Dotch-inspired feature actually implemented. Do not claim features that were not implemented.
           - Do not modify unrelated Omnity features.
           - Do not add TDLib build jobs or rebuild TDLib as part of this task.
           - If a genuine blocker prevents a safe complete port, do not fake completion or leave a knowingly broken partial implementation. Report the blocker and leave changes uncommitted.
