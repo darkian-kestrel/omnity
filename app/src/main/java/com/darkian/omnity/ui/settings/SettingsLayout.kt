@@ -37,6 +37,7 @@ internal val MAIN_PAGE_ONLY = setOf("Audio sources")
 internal val GROUP_NOTES = mapOf(
     "YouTube Music" to "A Google account can have Personal and Brand profiles. Each has its own library, likes and history.",
     "Connected services" to "Each one is optional. Spotify brings over your playlists; songs still play through Omnity's own sources.",
+    "Access" to "Both are used only for the Dynamic Island, on this phone: notifications and media sessions to mirror in the pill, and a service to draw it over the status bar and notice when Omnity itself is in front. Nothing leaves the phone.",
 )
 
 /**
@@ -100,6 +101,13 @@ internal val SETTINGS_CATEGORIES = listOf(
             ),
             "Glass" to listOf("Glass style", "Lighter Liquid Glass", "Frosted top edge", "Solid system bars", "Reduce dynamic blur", "Sheet style"),
             "Language and icon" to listOf("App language", "App icon"),
+        ),
+    ),
+    SettingsCategory(
+        "island", "Dynamic Island", "A pill around the camera hole for music, messages, calls and timers", AppIcons.DynamicIsland,
+        listOf(
+            "Dynamic Island" to listOf("Dynamic Island", "Dynamic Island style"),
+            "Access" to listOf("Notification access", "Accessibility access"),
         ),
     ),
     SettingsCategory(
@@ -173,7 +181,7 @@ internal val SETTINGS_CATEGORIES = listOf(
 internal val SETTINGS_HOME = listOf(
     "You" to listOf("account", "history"),
     "Listening" to listOf("audio", "playback", "lyrics"),
-    "Look and feel" to listOf("look", "player", "motion"),
+    "Look and feel" to listOf("look", "island", "player", "motion"),
     "Your music" to listOf("library", "data"),
     "App" to listOf("updates", "about"),
 )
@@ -198,6 +206,7 @@ internal val SECTION_HOME = mapOf(
     "ListenBrainz (optional)" to "account",
     "Import" to "library",
     "Import data" to "account",
+    "Dynamic Island" to "island",
     "Miscellaneous" to "player",
     "Advanced" to "about",
 )

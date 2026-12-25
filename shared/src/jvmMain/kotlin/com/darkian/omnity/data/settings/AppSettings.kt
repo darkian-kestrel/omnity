@@ -1185,6 +1185,28 @@ data class LyricsSettings(
 
 val DEFAULT_LYRICS_SOURCES = LyricsSource.entries.map(::LyricsSourceEntry)
 
+/**
+ * How the Dynamic Island pill is drawn, in the order Settings offers them. [DEFAULT] is the
+ * pill the upstream Dynamic Island for Android draws; [SMBRAILLE] is a native treatment of
+ * the braille-dot text `toilet -f smbraille -F metal` makes. The style changes presentation
+ * only: which activities run, and what their buttons do, is the same either way.
+ */
+@Serializable
+enum class DynamicIslandStyle(val label: String, val summary: String) {
+    DEFAULT("Default", "The original pill: artwork, animated bars and transport controls"),
+    SMBRAILLE("Smbraille", "Braille-dot text with metal colours, like toilet -f smbraille -F metal"),
+}
+
+/**
+ * The optional Dynamic Island (Settings › Dynamic Island): off until turned on, and doing
+ * nothing while off. It needs Android 12 or later; the setting is kept either way.
+ */
+@Serializable
+data class DynamicIslandSettings(
+    val enabled: Boolean = false,
+    val style: DynamicIslandStyle = DynamicIslandStyle.DEFAULT,
+)
+
 /** Everything persisted, as one document: what's stored, exported and imported. */
 @Serializable
 data class SettingsState(
@@ -1195,6 +1217,7 @@ data class SettingsState(
     val ui: InterfaceSettings = InterfaceSettings(),
     val library: LibrarySettings = LibrarySettings(),
     val lyrics: LyricsSettings = LyricsSettings(),
+    val dynamicIsland: DynamicIslandSettings = DynamicIslandSettings(),
     val recentSearches: List<String> = emptyList(),
     /** Searches made in Search's Add-ons tab, kept apart from the YouTube ones. */
     val recentAddonSearches: List<String> = emptyList(),
@@ -1248,6 +1271,8 @@ object AppSettings {
     val library: StateFlow<LibrarySettings> = _library.asStateFlow()
     private val _lyrics = MutableStateFlow(LyricsSettings())
     val lyrics: StateFlow<LyricsSettings> = _lyrics.asStateFlow()
+    private val _dynamicIsland = MutableStateFlow(DynamicIslandSettings())
+    val dynamicIsland: StateFlow<DynamicIslandSettings> = _dynamicIsland.asStateFlow()
     private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
     private val _recentAddonSearches = MutableStateFlow<List<String>>(emptyList())
@@ -1338,6 +1363,7 @@ object AppSettings {
         _ui.value = s.ui
         _library.value = s.library
         _lyrics.value = s.lyrics
+        _dynamicIsland.value = s.dynamicIsland
         _recentSearches.value = s.recentSearches
         _recentAddonSearches.value = s.recentAddonSearches
     }
@@ -1385,6 +1411,7 @@ object AppSettings {
     fun updateAll(t: (SettingsState) -> SettingsState) = update(t)
     fun updateLibrary(t: (LibrarySettings) -> LibrarySettings) = update { it.copy(library = t(it.library)) }
     fun updateLyrics(t: (LyricsSettings) -> LyricsSettings) = update { it.copy(lyrics = t(it.lyrics)) }
+    fun updateDynamicIsland(t: (DynamicIslandSettings) -> DynamicIslandSettings) = update { it.copy(dynamicIsland = t(it.dynamicIsland)) }
 
     /** Sets [videoId]'s lyrics offset; 0 clears it, unless [keepZero] (a 0 that overrides the automatic shift). */
     fun setLyricsOffset(videoId: String, ms: Long, keepZero: Boolean = false) = updateLyrics { l ->

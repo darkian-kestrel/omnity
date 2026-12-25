@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name" translatable="false">Omnity</string>
+    <!-- System-settings strings can't use the in-app tr() translations; kept English
+         (like app_name) until the locale pass picks them up. -->
+    <string name="dynamic_island_label" translatable="false">Dynamic Island</string>
+    <string name="dynamic_island_accessibility_description" translatable="false">Shows Omnity\'s Dynamic Island pill over the status bar and lock screen, and notices which app is in front so the pill can step aside for it. Omnity cannot read screen content with this service.</string>
     <string name="widget_description">What\'s playing, with play, skip and like</string>
     <string name="widget_nothing_playing">Nothing playing</string>
     <string name="widget_open">Tap to open Omnity</string>

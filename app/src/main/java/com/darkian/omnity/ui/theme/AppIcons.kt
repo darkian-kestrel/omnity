@@ -59,6 +59,8 @@ internal object AppIcons {
     val DeleteOutline = R.drawable.symbol_delete_outline_rounded
     val DeleteSweep = R.drawable.symbol_delete_sweep_rounded
     val Description = R.drawable.symbol_description_rounded
+    /** The Dynamic Island pill with its camera dot (Settings › Dynamic Island); drawn for Omnity, not a Material Symbol. */
+    val DynamicIsland = R.drawable.symbol_dynamic_island
     val Devices = R.drawable.symbol_devices_rounded
     val Dns = R.drawable.symbol_dns
     val Dock = R.drawable.symbol_dock_to_bottom

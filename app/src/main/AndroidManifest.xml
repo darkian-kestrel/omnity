@@ -46,6 +46,12 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
+        <!-- The Dynamic Island shows other apps' icons and names beside their
+             notifications and media, which needs to see launchable apps. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <!-- Nothing here is required hardware. Television has its own app (:tv). -->
@@ -318,6 +324,31 @@
                      browse Home, Recent and Library and search. -->
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Dynamic Island (Settings › Dynamic Island, off by default and inert while off):
+             an accessibility overlay pill around the camera hole, fed by a notification
+             listener. Both are asked for only from that page; see DynamicIslandAccess. -->
+        <service
+            android:name=".dynamicisland.service.IslandAccessibilityService"
+            android:exported="true"
+            android:label="@string/dynamic_island_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/dynamic_island_accessibility" />
+        </service>
+        <service
+            android:name=".dynamicisland.service.IslandNotificationListener"
+            android:exported="true"
+            android:label="@string/dynamic_island_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

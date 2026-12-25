@@ -41,6 +41,36 @@ conditional 320 kbps rendition selection follow
 [BitChord's JioSaavnService](https://github.com/kushagrasinghx/BitChord/blob/main/app/src/main/java/com/music/bitchord/data/jiosaavn/JioSaavnService.kt)
 (GPLv3). Omnity adds conservative catalog matching and byte/size verification.
 
+The optional Dynamic Island (`app/src/main/java/com/darkian/omnity/dynamicisland/`, Settings →
+Dynamic Island) is adapted from [Dynamic Island for Android](https://github.com/ajitpal/dynamic-island-android)
+by Ajit Kumar Pal, under the MIT License below. Omnity uses its foundation — the activity
+model and repository, the media tracker, the notification parsing, the accessibility-overlay
+pill and its geometry — trimmed to music, messages, calls, timers, navigation and progress,
+with Omnity's own settings in place of upstream's preferences and none of upstream's inbox,
+tools or modules. The Default style draws upstream's pill; the Smbraille style is Omnity's
+own native braille-dot/metal treatment and contains no upstream code. Adapted files carry the
+notice at their head.
+
+> MIT License
+>
+> Copyright (c) 2026 Ajit Kumar Pal
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this
+> software and associated documentation files (the "Software"), to deal in the Software
+> without restriction, including without limitation the rights to use, copy, modify, merge,
+> publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons
+> to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or
+> substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+> INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+> PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+> BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+> TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+> OTHER DEALINGS IN THE SOFTWARE.
+
 Local audio tag editing uses the Android-compatible Jaudiotagger fork
 ([Adonai/jaudiotagger-android](https://github.com/Adonai/jaudiotagger-android),
 version 2.3.15), distributed under the GNU Lesser General Public License 2.1.

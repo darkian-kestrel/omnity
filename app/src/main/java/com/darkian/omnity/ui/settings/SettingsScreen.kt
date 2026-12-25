@@ -90,6 +90,9 @@ import com.darkian.omnity.data.local.LocalMusic
 import com.darkian.omnity.data.releases.NewReleases
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.AudioQuality
+import com.darkian.omnity.data.settings.DynamicIslandStyle
+import com.darkian.omnity.dynamicisland.DynamicIslandAccess
+import com.darkian.omnity.dynamicisland.DynamicIslandController
 import com.darkian.omnity.data.settings.ChoiceMenuStyle
 import com.darkian.omnity.data.settings.ControlStyle
 import com.darkian.omnity.data.settings.CoverChange
@@ -178,6 +181,7 @@ fun SettingsScreen(
     var cacheManagement by rememberSaveable { mutableStateOf(false) }
     val signedIn by AccountStore.signedIn.collectAsState()
     val account by AccountStore.account.collectAsState()
+    val islandSettings by AppSettings.dynamicIsland.collectAsState()
     val updatePending = com.darkian.omnity.ui.components.updatePending()
     val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices, onOpenDiscord, onOpenConnect, onOpenTelegram, onOpenAmazonImport = { amazonImportHelp = true }, onOpenCacheManagement = { cacheManagement = true })
     val placed = remember(sections) { place(sections) }
@@ -338,6 +342,12 @@ fun SettingsScreen(
                                     }
                                     val summary = if (c.key == "account") {
                                         if (signedIn) account?.name ?: "Signed in to YouTube Music" else "Not signed in"
+                                    } else if (c.key == "island") {
+                                        when {
+                                            !DynamicIslandController.isSupported() -> "Needs Android 12 or later"
+                                            islandSettings.enabled -> "On · ${islandSettings.style.label} style"
+                                            else -> "Off · a pill around the camera hole"
+                                        }
                                     } else {
                                         c.summary
                                     }
@@ -554,6 +564,7 @@ private fun settingsSections(
     val pendingUpdate by UpdateCheck.pending.collectAsState()
     var updateBytes by remember { mutableStateOf(0L) }
     var playerStyleDialog by remember { mutableStateOf(false) }
+    var islandStyleDialog by remember { mutableStateOf(false) }
     var automixPerformanceDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf(false) }
     var appIconDialog by remember { mutableStateOf(false) }
@@ -599,6 +610,7 @@ private fun settingsSections(
     val theme by AppSettings.theme.collectAsState()
     val pb by AppSettings.playback.collectAsState()
     val ui by AppSettings.ui.collectAsState()
+    val island by AppSettings.dynamicIsland.collectAsState()
     val lib by AppSettings.library.collectAsState()
     // What other settings decide, for the rows they make do nothing: those are shown greyed out,
     // with what turns them on, and keep what they're set to for when it does.
@@ -760,6 +772,17 @@ private fun settingsSections(
             // The Apple-inspired style is edge-to-edge artwork, so choosing it turns that on; it can be turned off after.
             onSelect = { v -> AppSettings.updateUi { it.copy(playerStyle = v, fullScreenCover = it.fullScreenCover || v == PlayerStyle.APPLE_MUSIC) } },
             onDismiss = { playerStyleDialog = false },
+        )
+    }
+    if (islandStyleDialog) {
+        ChoiceSheet(
+            title = "Dynamic Island style",
+            options = DynamicIslandStyle.entries,
+            selected = island.style,
+            label = { "${it.label} · ${it.summary}" },
+            // Presentation only: the activities and their buttons stay exactly as they are.
+            onSelect = { s -> AppSettings.updateDynamicIsland { it.copy(style = s) } },
+            onDismiss = { islandStyleDialog = false },
         )
     }
     if (languageDialog) {
@@ -1927,6 +1950,96 @@ private fun settingsSections(
                                 steps = 9,
                             )
                         },
+                    )
+                },
+            ),
+        ),
+        Section(
+            "Dynamic Island",
+            listOf(
+                Entry("Dynamic Island", "island pill camera notch punch hole floating now playing music messages calls timers timer whatsapp telegram") {
+                    val supported = DynamicIslandController.isSupported()
+                    var notifOn by remember { mutableStateOf(DynamicIslandAccess.notificationAccessGranted(context)) }
+                    var a11yOn by remember { mutableStateOf(DynamicIslandAccess.accessibilityGranted(context)) }
+                    LifecycleResumeEffect(Unit) {
+                        notifOn = DynamicIslandAccess.notificationAccessGranted(context)
+                        a11yOn = DynamicIslandAccess.accessibilityGranted(context)
+                        onPauseOrDispose { }
+                    }
+                    val missing = mutableListOf<String>()
+                    if (!notifOn) missing += "notification access"
+                    if (!a11yOn) missing += "accessibility access"
+                    ToggleRow(
+                        "Dynamic Island",
+                        island.enabled,
+                        { v ->
+                            AppSettings.updateDynamicIsland { it.copy(enabled = v) }
+                            DynamicIslandController.onEnabledChanged(v)
+                        },
+                        summary = when {
+                            !supported -> "A pill around the camera hole for what's playing and arriving; needs Android 12 or later"
+                            island.enabled && missing.isNotEmpty() ->
+                                "On, but the pill needs ${missing.joinToString(" and ")} below to show anything"
+                            island.enabled -> "On · a pill around the camera hole for what's playing and arriving"
+                            else -> "Off · a pill around the camera hole for what's playing and arriving"
+                        },
+                        icon = ImageVector.vectorResource(AppIcons.DynamicIsland),
+                        enabled = supported,
+                        disabledReason = "Needs Android 12 or later",
+                    )
+                },
+                Entry("Dynamic Island style", "style smbraille braille toilet metal default pill look") {
+                    val supported = DynamicIslandController.isSupported()
+                    NavRow(
+                        "Dynamic Island style",
+                        { islandStyleDialog = true },
+                        summary = "How the pill is drawn; what it shows stays the same",
+                        icon = ImageVector.vectorResource(AppIcons.Palette),
+                        value = island.style.label,
+                        enabled = supported && island.enabled,
+                        disabledReason = if (!supported) "Needs Android 12 or later" else "Turn on Dynamic Island above",
+                    )
+                },
+                Entry("Notification access", "permission notifications listener access allow mirror other apps") {
+                    // Only the system listener page can grant this; the row says where it stands
+                    // and reads it again on the way back from that page.
+                    val supported = DynamicIslandController.isSupported()
+                    var granted by remember { mutableStateOf(DynamicIslandAccess.notificationAccessGranted(context)) }
+                    LifecycleResumeEffect(Unit) {
+                        granted = DynamicIslandAccess.notificationAccessGranted(context)
+                        onPauseOrDispose { }
+                    }
+                    NavRow(
+                        "Notification access",
+                        { DynamicIslandAccess.openNotificationAccess(context) },
+                        summary = if (granted)
+                            "On: the pill can mirror notifications and media from other apps, on this phone only"
+                        else
+                            "Off: turn on Omnity in Android's list, so the pill can mirror notifications and media from other apps",
+                        icon = ImageVector.vectorResource(AppIcons.Notifications),
+                        value = if (granted) "On" else "Off",
+                        enabled = supported,
+                        disabledReason = "Needs Android 12 or later",
+                    )
+                },
+                Entry("Accessibility access", "permission accessibility allow service overlay status bar lock screen draw") {
+                    val supported = DynamicIslandController.isSupported()
+                    var granted by remember { mutableStateOf(DynamicIslandAccess.accessibilityGranted(context)) }
+                    LifecycleResumeEffect(Unit) {
+                        granted = DynamicIslandAccess.accessibilityGranted(context)
+                        onPauseOrDispose { }
+                    }
+                    NavRow(
+                        "Accessibility access",
+                        { DynamicIslandAccess.openAccessibility(context) },
+                        summary = if (granted)
+                            "On: the pill draws over the status bar and lock screen, and steps aside while its app is in front"
+                        else
+                            "Off: choose Omnity (Dynamic Island) in Android's accessibility list. It draws the pill; it can't read screen content",
+                        icon = ImageVector.vectorResource(AppIcons.HowToReg),
+                        value = if (granted) "On" else "Off",
+                        enabled = supported,
+                        disabledReason = "Needs Android 12 or later",
                     )
                 },
             ),
