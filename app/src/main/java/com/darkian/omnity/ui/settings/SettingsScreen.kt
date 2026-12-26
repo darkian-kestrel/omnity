@@ -91,7 +91,6 @@ import com.darkian.omnity.data.releases.NewReleases
 import com.darkian.omnity.data.settings.AppSettings
 import com.darkian.omnity.data.settings.AudioQuality
 import com.darkian.omnity.data.settings.GlobalTheme
-import com.darkian.omnity.data.settings.NavbarStyle
 import com.darkian.omnity.dynamicisland.DynamicIslandAccess
 import com.darkian.omnity.dynamicisland.DynamicIslandController
 import com.darkian.omnity.dynamicisland.InboxActivity
@@ -619,7 +618,6 @@ private fun settingsSections(
     var updateBytes by remember { mutableStateOf(0L) }
     var playerStyleDialog by remember { mutableStateOf(false) }
     var globalThemeDialog by remember { mutableStateOf(false) }
-    var navbarStyleDialog by remember { mutableStateOf(false) }
     var islandThemeDialog by remember { mutableStateOf(false) }
     var islandRecordingAudioDialog by remember { mutableStateOf(false) }
     var islandToolsDialog by remember { mutableStateOf(false) }
@@ -843,16 +841,6 @@ private fun settingsSections(
             label = { "${it.label} · ${it.summary}" },
             onSelect = { g -> AppSettings.updateTheme { it.copy(globalTheme = g) } },
             onDismiss = { globalThemeDialog = false },
-        )
-    }
-    if (navbarStyleDialog) {
-        ChoiceSheet(
-            title = "Navigation bar style",
-            options = NavbarStyle.entries,
-            selected = theme.navbarStyle,
-            label = { "${it.label} · ${it.summary}" },
-            onSelect = { s -> AppSettings.updateTheme { it.copy(navbarStyle = s) } },
-            onDismiss = { navbarStyleDialog = false },
         )
     }
     if (islandThemeDialog) {
@@ -1681,15 +1669,6 @@ private fun settingsSections(
                     SettingRow("Global theme preview", icon = ImageVector.vectorResource(AppIcons.Palette), below = {
                         com.darkian.omnity.ui.theme.GlobalThemePreview(dark = theme.isDark())
                     })
-                },
-                Entry("Navigation bar style", "navigation bar navbar nav bar style layer bottom bar system bars") {
-                    NavRow(
-                        "Navigation bar style",
-                        { navbarStyleDialog = true },
-                        summary = "Navigation bar ONLY — an independent layer on top of the global theme; it never restyles screens or the island",
-                        icon = ImageVector.vectorResource(AppIcons.Palette),
-                        value = theme.navbarStyle.label,
-                    )
                 },
                 Entry("Color from artwork", "tint album cover") {
                     ToggleRow("Color from artwork", theme.colorFromArtwork, { v -> AppSettings.updateTheme { it.copy(colorFromArtwork = v) } }, summary = "Tint the app with the playing song's cover", icon = ImageVector.vectorResource(AppIcons.AutoAwesome))
