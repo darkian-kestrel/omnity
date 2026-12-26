@@ -1,4 +1,4 @@
-name: OpenCode — Dynamic Island v1.11.5 focused fixes
+name: OpenCode — Omnity v1.11.6 player and theme fixes
 
 on:
   workflow_dispatch:
@@ -82,86 +82,92 @@ jobs:
           echo "Baseline Gradle exit code: $status"
           exit 0
 
-      - name: Implement focused v1.11.5 fixes
+      - name: Implement focused v1.11.6 fixes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/task-prompt.md" <<'PROMPT'
-          You are working on an EXISTING, already-ported Dynamic Island implementation in Omnity. The original upstream port is complete. This task is ONLY the remaining v1.11.5 work listed below. Do not redo the upstream port, redesign completed features, or reopen previous release requirements.
+          You are modifying an EXISTING Omnity application. Dynamic Island has already been ported and released. v1.11.5 has already been cut and published. This task is exclusively the remaining work for v1.11.6. Do not redo the upstream port, recreate already released functionality, or modify previous release tags.
 
-          CURRENT TASK — v1.11.5 ONLY
+          RELEASE TARGET: v1.11.6
+          The only implementation priorities are the four items below. Treat each as an independent acceptance requirement. Do not silently skip any item because another is easier. If blocked, explain the exact blocker and do not claim completion.
 
-          1. FIX THE UNRESOLVED SWIPE-TO-EXPAND BUG (RELEASE BLOCKER)
-          The downward swipe to expand the visible island works on the launcher/Home screen but fails while another app is foregrounded. The user must not have to return Home first.
-          - Reproduce the failure and trace the actual cause in the current Omnity implementation. Inspect overlay window types/flags, touchable regions, window attachment/lifecycle, z-order, insets, gesture dispatch, foreground-app visibility policy, and accessibility/window-focus interactions.
-          - Fix the root cause. Inspect whether the island's visual overlay and touch-capture/gesture window become detached, lose touchability, are clipped, or are blocked/reordered when a third-party app is foregrounded.
-          - The gesture must work over the visible island while ANY ordinary foreground app is open, including chat/messaging apps. Do not add app-specific workarounds and do not rely on the launcher owning the gesture.
-          - The downward gesture must start anywhere on the visible island touch surface, not only in an empty strip near the camera. Preserve normal taps: once downward movement exceeds touch slop, cancel the pending click/ripple and treat it as a swipe; a stationary tap must still invoke its intended action.
-          - Preserve existing source-app suppression: if the island is intentionally hidden because its mirrored source app is foregrounded, there is no visible island to swipe. In all other eligible apps, it must remain interactive.
-          - Add regression tests for gesture arbitration and relevant state transitions. Automated tests alone may not prove Android overlay dispatch works; provide an explicit on-device checklist and report actual results. Do not claim the bug is fixed based only on compilation or unit tests.
-          - Do not modify unrelated overlay behaviour or reimplement the upstream visibility/state machine.
+          TASK 1 — FINISH THE GLOBAL NOTHING PHONE THEME (APP AND ISLAND)
+          v1.11.5 introduced an incomplete theme selector and theme scaffolding. The selected Nothing Phone theme mostly changes typography and does not correctly theme the Dynamic Island. This is not acceptable as a finished global theme.
+          - First audit the actual v1.11.5 implementation and trace how theme selection, persistence and theme values currently reach Compose UI, custom app components, Android Views and Dynamic Island overlay windows.
+          - Inspect the locally cloned Nothing Modes source at "$RUNNER_TEMP/nothing-modes-reference". Its exact commit is in "$RUNNER_TEMP/nothing-modes-commit.txt". Do not use webfetch, browser tools, remote GitHub browsing or network lookups from OpenCode. Use the local checkout only.
+          - The user confirms Omnity and Nothing_Modes use the same compatible licence. Reuse applicable source code, components, assets and design implementation directly. Preserve required copyright/licence notices and attribution. Do not default to a font-only approximation or spend time re-litigating licence compatibility.
+          - Implement one shared, authoritative global design-token/theme model. The app UI AND Dynamic Island must consume the same selected theme and token definitions. Do not maintain a separately hardcoded island palette or a Compose-only theme that native overlay views never receive.
+          - Selecting Nothing Phone must visibly transform the complete visual identity wherever the global theme applies: iconography, typography and font families, text hierarchy, colour palette, backgrounds and surfaces, outlines/borders, shapes, spacing, controls, states, cards, menus, dialogs, sheets and relevant motion. A font-only or colour-only change fails acceptance.
+          - Audit custom Canvas/drawable/native Android View/Remote or overlay rendering paths. Explicitly wire the shared theme into them; MaterialTheme inheritance alone is insufficient for non-Compose UI.
+          - Apply the theme to all major app destinations and the complete island surface: compact, expanded, queue, lyrics, action menus and notification/activity presentations. The same token values and component styling should be recognisable across both.
+          - Preserve the existing isolated navbar styles, clearly named as navbar/navigation-bar styles. They remain independently selectable and layer over the global theme while changing ONLY the navbar.
+          - Keep global theme and navbar style preferences independently persisted. Preserve/migrate existing v1.11.5 user selections without resetting preferences.
+          - Provide a meaningful theme preview that previews the actual global visual system, not just a font sample.
+          - Add tests that prove selected theme propagation to app Compose UI AND the Dynamic Island's non-Compose/native rendering path, persistence, navbar-only override isolation, and migration. Include assertions over representative theme properties, not just that a theme name is stored.
+          - Report the exact source files/components changed and list any UI surface that cannot yet consume the shared theme.
 
-          2. NOTHING PHONE GLOBAL THEME — REMOVE SMBRAILLE
-          The user wants the Nothing Modes implementation used as the source for a shared global theme system. The workflow has already cloned the reference repository locally.
-          - Inspect "$RUNNER_TEMP/nothing-modes-reference" directly. Its exact commit is recorded in "$RUNNER_TEMP/nothing-modes-commit.txt". Do not use webfetch, browser tools, remote GitHub browsing, or any other network lookup from OpenCode. Do not attempt to fetch source files remotely.
-          - The user confirms Omnity and Nothing_Modes use the same compatible licence. Reuse/port relevant source code, UI components, assets and theme implementation directly where technically applicable. Preserve applicable copyright/licence notices and attribution. Do not waste time re-litigating licence compatibility or default to clean-room recreation.
-          - Remove the SMBraille renderer/theme and its obsolete UI, settings, assets, tests and references. Do not leave dead code or a selectable SMBraille option.
-          - Implement a shared GLOBAL APPLICATION THEME system consumed by both the main Omnity app and the Dynamic Island. Do not create separate theme implementations for app and island.
-          - Implement the Nothing Phone theme using the actual local reference implementation. Selecting it must change the full visual identity: icons, typography/fonts, text hierarchy, colours, backgrounds/surfaces, outlines, borders, shapes, spacing, controls and relevant interaction states—not merely the background colour.
-          - Apply the global theme consistently across major app screens, settings, dialogs, menus, sheets, navigation surfaces and all island states (compact, expanded, queue and notification/activity cards).
-          - Preserve existing navbar-only themes, but rename their section/settings to accurately identify them as navbar/navigation-bar styles. They remain an independent layer that can be applied on top of any global theme and must affect ONLY the navigation bar.
-          - Define precedence: Global Theme controls app + island; Navbar Theme overrides only navbar-specific tokens. Persist both independently and migrate existing navbar selections without losing user settings.
-          - Add theme preview and clear settings labels distinguishing global themes from navbar-only styles. Include suitable system/light/dark variants where supported and sensible font/resource fallbacks.
-          - Add tests for theme propagation to app and island, persistence, navbar overlay precedence, migration, and complete removal of SMBraille references.
-          - In the final report, identify the Nothing_Modes commit SHA and list actual source files/components reused, theme surfaces covered, licence notices preserved, and remaining exceptions.
+          TASK 2 — FIX THE MUSIC PLAYER ACTION POPOVER (NOT THE ISLAND MENU)
+          The previous attempt changed the Dynamic Island actionButton renderer. That was the wrong UI. The requested popover belongs to Omnity's actual music player screen.
+          - Before editing, locate the actual full-screen music player route/screen and trace the popup/menu shown from its player actions (the menu containing actions such as Playlist, Share, Download, Repeat, etc.). Identify the exact composable/view and state owner from the current source. Do not assume ContentBinder.kt or any Dynamic Island class is the target.
+          - Change that music-player popover's layout so every action displays its icon ABOVE its title, with the title directly BELOW the icon and centered. Match the reference arrangement: vertical icon-over-label action items, not horizontal icon-and-text rows.
+          - Apply to the actual player popover and any shared player action-popover implementation used by it. Do not change unrelated Dynamic Island menus unless they genuinely share the same player component.
+          - Preserve all existing action callbacks, ordering, semantics and behaviour. Keep touch targets generous, spacing balanced, labels readable, and layout correct at narrow widths, with long/localised labels and accessibility font scaling.
+          - Use Omnity's existing icon assets/icon system. Do not substitute arbitrary icons or introduce a second icon set.
+          - Add focused UI/layout tests or the strongest available automated verification. In the final report name the exact full-screen player component changed and explain why it is the player popover rather than an island menu.
 
-          3. ISLAND ACTION POPOVER — ICON ABOVE LABEL
-          - In the vertical action popover/menu (e.g. More, Repeat, Share, Download, Playlist), each action's icon must appear ABOVE its title, with the title directly BELOW the icon and centered.
-          - Apply consistently to equivalent island action menus, not just the examples.
-          - Keep spacing, touch targets, alignment and screen-edge handling correct. Support long/localised labels and accessibility font scaling.
-          - Use Omnity's existing shared icon system; do not introduce arbitrary/random icons. Preserve each action's current behaviour.
+          TASK 3 — FIX THE FULL-SCREEN MUSIC PLAYER'S EXPANDED LYRICS LAYOUT (NOT ISLAND LYRICS)
+          The previous attempt changed lyrics in the Dynamic Island. That was the wrong UI. The requested lyrics layout is the lyrics expansion in Omnity's actual full-screen music player.
+          - Locate the full-screen music player screen and trace its existing inline lyrics component, expansion state, layout constraints and playback controls. Identify the exact player composable/view and state owner before editing. Do not assume ContentBinder.kt or any Dynamic Island class is the target.
+          - Fix the player lyrics expansion so lyrics unfold DOWNWARD from the song/artist/header region, rather than expanding upward over the player controls.
+          - The song/artist identity and playback/action controls must remain visible, unobscured and tappable throughout the expansion animation. Reserve layout space and reflow content; do not fake this with z-order changes or by drawing lyrics over controls.
+          - When vertical space is constrained, cap the lyrics viewport and make the lyrics internally scrollable. Do not let the lyrics panel cover or intercept taps intended for playback controls.
+          - Reuse the music player's existing inline lyrics data, current-line state and synchronisation. Do not create a second lyrics pipeline, duplicate lyric lines, polling loop or LSS-style repeated output.
+          - Preserve collapse behaviour and animation quality. Test short/long lyrics, portrait constraints, font scaling, playback control interaction while expanded, and touch hit-testing.
+          - Add focused tests or the strongest available automated verification. In the final report name the exact full-screen player component changed and explicitly distinguish it from the Dynamic Island lyrics component.
 
-          4. EXPANDED LYRICS MUST GROW DOWNWARD
-          - Fix the expanded lyrics presentation so it expands DOWNWARD from the song/artist header area, not upward over the header or controls.
-          - Keep the song/artist header and all media/action controls visible, unobscured and tappable throughout the expansion animation.
-          - Reserve vertical space for lyrics and reflow content below the header. Do not solve this with z-order tricks that draw lyrics over controls.
-          - If available overlay height is constrained, cap the lyrics region and make its contents internally scrollable rather than allowing it to cover controls.
-          - Reuse Omnity's existing inline lyrics source and synchronisation state. Do not add a second lyrics pipeline, duplicate lines, polling loop or LSS-style repeated output.
-          - Test short/long lyrics, portrait constraints, font scaling, playback controls during expansion, and hit-testing while lyrics are expanded.
+          TASK 4 — VERIFY AND, IF NECESSARY, CORRECT THE FOREGROUND-APP ISLAND SWIPE FIX
+          v1.11.5 attempted to fix downward swipe expansion while another app is foregrounded, but the change was not physically verified. Do not assume it works.
+          - Inspect the v1.11.5 overlay/window changes and understand the current implementation before changing it.
+          - Verify whether a downward swipe can expand the visible island while arbitrary third-party apps are foregrounded (including this chat), without returning to Home. Also verify the gesture starts anywhere on the visible island touch surface, including over cover/icon and waveform regions.
+          - Preserve tap behaviour: a stationary tap still triggers its intended action; a downward movement beyond touch slop cancels the pending click/ripple and becomes a swipe.
+          - If the v1.11.5 fix is demonstrably correct in code/tests, avoid unnecessary rewrites. If it remains broken, trace and fix the root cause in overlay window attachment, flags/touchability, z-order, touch dispatch, insets, gesture arbitration or lifecycle as evidence indicates.
+          - Preserve intentional source-app suppression: if the island is hidden over its mirrored source app, there is no visible island to swipe. In other eligible foreground apps it must remain interactive.
+          - Add/retain regression tests for gesture arbitration and relevant window/visibility state transitions.
+          - This runner may not have a physical Android device. Never claim on-device verification unless it actually occurred. If device verification is unavailable, explicitly mark it unverified and provide a precise manual test checklist for the user. Do not claim the bug is fixed based solely on compilation.
 
-          REQUIRED WORKING METHOD
-          1. Inspect current repository state, git status/HEAD, project instructions (AGENTS.md and equivalents), current Dynamic Island implementation, app theme architecture, navbar theme implementation, popover layout and existing inline lyrics component/state.
-          2. Read the baseline build/test log at "$RUNNER_TEMP/baseline-gradle.log". Record pre-existing failures separately; do not attribute them to this task.
-          3. Trace each requirement to the exact current implementation before editing. Do not assume old release requirements are still outstanding.
-          4. Make the smallest coherent changes that solve these four requirements. Do not re-port upstream, repeat old feature work, or refactor unrelated systems.
-          5. Add/update focused tests and document any behaviour requiring physical-device verification.
+          REQUIRED WORKING METHOD — FOLLOW IN ORDER
+          1. Inspect git status/HEAD, repository instructions (AGENTS.md and equivalents), app architecture and the actual v1.11.5 source. Read "$RUNNER_TEMP/baseline-gradle.log" and distinguish pre-existing failures.
+          2. Create a requirement-to-source map BEFORE editing. For each of the four tasks, record the exact current screen/component/state owner/files. For Tasks 2 and 3, prove the target is the full-screen music player, not the Dynamic Island. If you cannot identify it, search the repository and follow navigation/routes/state references until you can.
+          3. Inspect the Nothing_Modes local checkout and map its real design tokens/components/assets to Omnity's theme architecture.
+          4. Implement all four tasks. Do not stop after completing the theme. Do not treat the first successful build as task completion.
+          5. After implementation, produce a requirement-by-requirement evidence table containing: target component/files, code changes, tests run, result, and any remaining limitation. A requirement without concrete evidence must be marked incomplete.
+          6. Review the full diff to ensure Tasks 2 and 3 did not merely modify Dynamic Island components again.
 
-          VALIDATION AND ACCEPTANCE
-          - The foreground-app swipe regression is release-blocking. Explicitly report whether it was verified on a physical device while unrelated apps were foregrounded. If no device verification is possible, say so; do not claim verified.
-          - Verify full island touch surface, swipe-versus-tap arbitration, and normal tap actions.
-          - Verify Nothing Phone theme consistency across app and island, independent navbar theme layering, and migration of existing settings.
-          - Verify popover icons are above labels.
-          - Verify lyrics expand downward and all playback/action controls remain visible and tappable.
-          - Run focused tests, then `./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest`.
-          - Compare failures with baseline. Fix failures introduced by this task; do not disable tests or weaken checks.
-          - Run `git diff --check`, inspect `git diff --stat`, and review the complete diff for unrelated changes.
-          - If a requirement cannot be completed safely, report the exact blocker. Do not silently omit it or claim completion.
+          VALIDATION / RELEASE GATES
+          - Build and run focused tests, then:
+            ./gradlew --no-daemon --stacktrace -Dfile.encoding=UTF-8 --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest
+          - Compare failures against "$RUNNER_TEMP/baseline-gradle.log". Fix regressions introduced by this task; do not disable tests or weaken assertions.
+          - Verify global Nothing theme propagation in both Compose app screens and actual Dynamic Island overlay/native views. Verify navbar styles remain isolated.
+          - Verify the full-screen music player popover has icon-above-label layout.
+          - Verify the full-screen music player lyrics expand downward while controls remain visible and tappable.
+          - Verify swipe behaviour in tests and report physical-device verification honestly.
+          - Run git diff --check; inspect git diff --stat; review the complete diff for unrelated changes.
+          - Do not proceed to commit/release if any of Tasks 1–3 is silently missing. If a task is blocked, fail the run with a clear explanation rather than publishing an incomplete release.
 
           SCOPE BOUNDARIES
-          - This is a focused v1.11.5 update to the existing Dynamic Island implementation, NOT another upstream port.
-          - Do not clone, inspect, or port ajitpal/dynamic-island-android. That work belongs to an already completed release.
-          - Do not reimplement completed queue, repeat controls, mirror suppression, notification replacement, glass intensity, or other prior-release features unless a regression is directly caused by one of the four tasks above.
-          - Do not audit or implement the full Dotch feature catalogue in this run.
-          - Do not commit, push, create tags, dispatch workflows or publish. The workflow owns those operations.
-          - Do not edit .github/workflows/*.
-          - Set app versionName to exactly 1.11.5 and versionCode to the next valid monotonically increasing integer. Inspect the current value; never guess or decrease it.
-          - Create docs/releases/1.11.5.md describing ONLY changes actually completed in this focused update. Do not list previously released features as new work.
-          - Do not modify unrelated Omnity features.
-          - Do not add TDLib build jobs or rebuild TDLib.
-          - The workflow will commit and push validated source changes, create the v1.11.5 tag, and dispatch the official release workflow. Never overwrite an existing tag or published release.
-          PROMPT
-          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
+          - This is a focused v1.11.6 update to the existing Omnity implementation.
+          - v1.11.5 is already released. Never attempt to create, move, overwrite, or dispatch v1.11.5.
+          - Do not clone, inspect or port ajitpal/dynamic-island-android; the upstream port is complete.
+          - Do not redo completed queue, repeat, mirror suppression, notification suppression, glass intensity or other prior-release features unless a regression is directly caused by one of these four tasks.
+          - Do not audit or implement the full Dotch feature catalogue.
+          - Do not modify unrelated features or add TDLib build jobs/rebuild TDLib.
+          - Do not edit .github/workflows/* from inside OpenCode.
+          - Set app versionName to exactly 1.11.6 and versionCode to the next valid monotonically increasing integer after inspecting the current value.
+          - Create docs/releases/1.11.6.md describing ONLY work actually completed in this update. Do not describe v1.11.5 work as new.
+          - Do not commit, push, tag, dispatch workflows or publish from OpenCode; the outer workflow performs those operations.
+          PROMPT          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
 
       - name: Validate patch and compile/test
         run: |
@@ -177,14 +183,14 @@ jobs:
           git status --short
           git diff --stat
 
-      - name: Verify v1.11.5 release metadata
+      - name: Verify v1.11.6 release metadata
         run: |
           set -euo pipefail
           version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          test "$version" = "1.11.5" || { echo "::error::Expected versionName 1.11.5, found '$version'."; exit 1; }
-          test -s docs/releases/1.11.5.md || { echo "::error::Missing release notes docs/releases/1.11.5.md."; exit 1; }
+          test "$version" = "1.11.6" || { echo "::error::Expected versionName 1.11.6, found '$version'."; exit 1; }
+          test -s docs/releases/1.11.6.md || { echo "::error::Missing release notes docs/releases/1.11.6.md."; exit 1; }
 
-      - name: Commit and push validated v1.11.5 fixes
+      - name: Commit and push validated v1.11.6 fixes
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,37 +199,37 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "fix: complete focused Dynamic Island v1.11.5 work"
+          git commit -m "fix: complete focused Omnity v1.11.6 work"
           commit_sha="$(git rev-parse HEAD)"
           git push origin "HEAD:$TARGET_BRANCH"
           echo "sha=$commit_sha" >> "$GITHUB_OUTPUT"
-          echo "Committed and pushed focused Dynamic Island v1.11.5 fixes to $TARGET_BRANCH."
+          echo "Committed and pushed focused Omnity v1.11.6 fixes to $TARGET_BRANCH."
 
-      - name: Create v1.11.5 tag
+      - name: Create v1.11.6 tag
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin refs/tags/v1.11.5 >/dev/null 2>&1; then
-            echo "::error::Tag v1.11.5 already exists. Refusing to overwrite it."
+          if git ls-remote --exit-code --tags origin refs/tags/v1.11.6 >/dev/null 2>&1; then
+            echo "::error::Tag v1.11.6 already exists. Refusing to overwrite it."
             exit 1
           fi
-          if gh release view v1.11.5 >/dev/null 2>&1; then
-            echo "::error::Release v1.11.5 already exists. Refusing to overwrite it."
+          if gh release view v1.11.6 >/dev/null 2>&1; then
+            echo "::error::Release v1.11.6 already exists. Refusing to overwrite it."
             exit 1
           fi
-          git tag -a v1.11.5 "$COMMIT_SHA" -m "Omnity v1.11.5"
+          git tag -a v1.11.6 "$COMMIT_SHA" -m "Omnity v1.11.6"
           gh auth setup-git
           git push origin refs/tags/v1.11.5
 
-      - name: Dispatch and monitor official signed release
+      - name: Dispatch and monitor official signed v1.11.6 release
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -euo pipefail
-          gh workflow run release.yml --ref v1.11.5
+          gh workflow run release.yml --ref v1.11.6
           run_id=""
           for attempt in $(seq 1 30); do
             run_id="$(gh run list --workflow release.yml --limit 30 --json databaseId,event,headSha --jq '.[] | select(.event == "workflow_dispatch" and .headSha == "'$COMMIT_SHA'") | .databaseId' | head -n 1)"
