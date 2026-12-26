@@ -1670,7 +1670,6 @@ private fun settingsSections(
                     NavRow(
                         "Global theme",
                         { globalThemeDialog = true },
-                        summary = "One identity for the whole app AND the Dynamic Island: ${theme.globalTheme.summary}. Light/dark above still applies",
                         icon = ImageVector.vectorResource(AppIcons.Palette),
                         value = theme.globalTheme.label,
                     )
