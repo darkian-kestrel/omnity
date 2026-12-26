@@ -103,8 +103,13 @@ class AcquisitionEngine(
     /** Registers (single-flight) and kicks the worker. False when refused/queued-already. */
     fun enqueue(request: AcquisitionRequest): Boolean {
         val now = clock.nowMs()
-        if (!config().enabled) {
+        val cfg = config()
+        if (!cfg.enabled) {
             store.counters.aborted("disabled")
+            return false
+        }
+        if (!cfg.allowMetered) {
+            store.counters.aborted("metered")
             return false
         }
         if (now < pausedUntilMs) {
@@ -258,6 +263,10 @@ class AcquisitionEngine(
         val cfg = config()
         if (!cfg.enabled) {
             store.counters.aborted("disabled")
+            return AttemptOutcome.Aborted(FetchFailKind.OTHER, request.songId)
+        }
+        if (!cfg.allowMetered) {
+            store.counters.aborted("metered")
             return AttemptOutcome.Aborted(FetchFailKind.OTHER, request.songId)
         }
         // Step 1: admit and reserve (dry run included). No fetch when refused.

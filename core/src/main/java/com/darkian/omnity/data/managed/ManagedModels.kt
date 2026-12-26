@@ -44,6 +44,8 @@ data class ManagedConfig(
     val enabled: Boolean = true,
     /** Free space that must remain after a fetch: `max(512 MB, 5% of volume)`. */
     val reserveBytes: Long = 512L * 1024 * 1024,
+    /** Whether a fetch may run on a metered (mobile-data) network. */
+    val allowMetered: Boolean = true,
 ) {
     /** D10: the largest single entry, `min(10% of capacity, 100 MB)`. */
     fun maxEntryBytes(): Long = minOf(capacityBytes / 10, 100L * 1024 * 1024)

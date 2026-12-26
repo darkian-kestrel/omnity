@@ -170,6 +170,7 @@ object ManagedMusic {
             retentionMs = lib.musicCacheRetentionDays.coerceAtLeast(0).toLong() * 24 * 60 * 60 * 1000,
             enabled = lib.autoCacheMusic,
             reserveBytes = reserveBytes,
+            allowMetered = lib.cacheOnMobileData || !AppSettings.onMeteredNetwork(),
         )
     }
 

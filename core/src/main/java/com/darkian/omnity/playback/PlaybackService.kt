@@ -22,7 +22,6 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ResolvingDataSource
@@ -61,10 +60,8 @@ import com.darkian.omnity.data.NerdStats
 import com.darkian.omnity.data.history.History
 import com.darkian.omnity.data.local.LocalMusic
 import com.darkian.omnity.data.managed.AcquisitionRequest
-import com.darkian.omnity.data.managed.ManagedClock
 import com.darkian.omnity.data.managed.ManagedGate
 import com.darkian.omnity.data.managed.ManagedMusic
-import com.darkian.omnity.data.managed.QualifyingTracker
 import com.darkian.omnity.data.innertube.StreamResolver
 import com.darkian.omnity.data.model.QueueTier
 import com.darkian.omnity.data.model.Song
@@ -655,9 +652,6 @@ class PlaybackService : MediaLibraryService() {
                 // its quiet intro as a gap the main player wouldn't have, and at the hand-over the
                 // two copies, one skipping and one not, drifted apart and a moment was heard twice.
                 tail.skipSilenceEnabled = AppSettings.playback.value.skipSilence
-                // The qualifying tracker observes the player that owns the item (§7):
-                // during a blend that is this tail, not the main player.
-                managedTailPlayer = tail
                 tail.addListener(managedTailListener)
                 tailDsp.bassGain = 1f
                 tailDsp.restGain = 1f
@@ -1346,8 +1340,6 @@ class PlaybackService : MediaLibraryService() {
         // cancels them and leaves no entry; player leases hand back for deferred deletes.
         ManagedMusic.cancelAllAcquisitions()
         ManagedMusic.onPlaybackStopped()
-        mainManagedCheckJob?.cancel()
-        tailManagedCheckJob?.cancel()
         scope.cancel()
         startupSelections.clear()
         soundEffects?.release()
@@ -1722,13 +1714,9 @@ class PlaybackService : MediaLibraryService() {
                 if (mediaItem.mediaId == healingVideoTo) healingVideoTo = null
                 return
             }
-            // Managed cache (§7): a new item resets the qualifying tracker and the
-            // player leases hand over to the incoming current/next songs. A stream
-            // swap (above) is the same listen, so neither runs there.
-            mainManagedTracker?.onItem(
-                mediaItem?.mediaId,
-                mediaSession?.player?.duration?.takeIf { it > 0 } ?: 0L,
-            )
+            // Managed cache (§7): the player leases hand over to the incoming
+            // current/next songs. A stream swap (above) is the same listen, so
+            // this does not run there.
             ManagedMusic.onPlaybackTransition(
                 mediaItem?.mediaId,
                 mediaSession?.player?.upcomingPlayOrder()?.getOrNull(1)?.let { idx ->
@@ -1762,38 +1750,12 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 pauseListen()
             }
-            // Managed qualifying tracker: segments open/close on isPlaying (§7).
-            mainManagedTracker?.onPlayingChanged(
-                isPlaying,
-                mediaSession?.player?.currentPosition ?: 0L,
-            )
-        }
-
-        override fun onPositionDiscontinuity(
-            oldPosition: Player.PositionInfo,
-            newPosition: Player.PositionInfo,
-            reason: Int,
-        ) {
-            // Authoritative seek handling for the tracker: a forward seek is never
-            // listening, a backward seek counts only re-listened time (§7).
-            mainManagedTracker?.onDiscontinuity(oldPosition.positionMs, newPosition.positionMs)
-        }
-
-        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            // Re-arm the delayed check at the new speed (§19F).
-            mainManagedTracker?.onParametersChanged(
-                playbackParameters.speed,
-                mediaSession?.player?.currentPosition ?: 0L,
-            )
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             watchStall(playbackState)
             watchVideoStall(playbackState)
             if (playbackState == Player.STATE_READY) {
-                (mediaSession?.player as? ExoPlayer)?.let {
-                    mainManagedTracker?.onDurationKnown(it.duration, it.currentPosition)
-                }
                 updateExternalStats()
                 healVideoMode()
                 // The figure arrives with the stream; on a first play it's
@@ -2055,19 +2017,20 @@ class PlaybackService : MediaLibraryService() {
             if (heard >= threshold) {
                 listenRecord = History.record(song, heard)
                 com.darkian.omnity.data.Usage.played()
+                // Managed cache: this same threshold crossing qualifies the listen
+                // for keeping offline. (Replaces the event-driven QualifyingTracker,
+                // whose segment never opened on seamless transitions: ExoPlayer
+                // emits no onIsPlayingChanged(true) when the item changes while
+                // already playing.) onManagedQualify re-checks Downloads/touch, so
+                // an already-kept or already-downloaded song is never re-fetched.
+                onManagedQualify(song.videoId, System.currentTimeMillis()) { mediaSession?.player as? ExoPlayer }
             }
         }
     }
 
-    // ---- Managed music cache: qualifying-listen tracker (ticket §§6–7) -----------
-
-    private var mainManagedTracker: QualifyingTracker? = null
-    private var tailManagedTracker: QualifyingTracker? = null
-    private var mainManagedCheckJob: kotlinx.coroutines.Job? = null
-    private var tailManagedCheckJob: kotlinx.coroutines.Job? = null
-
-    /** The Crossfade tail currently built; the tail tracker reads its positions. */
-    @Volatile private var managedTailPlayer: ExoPlayer? = null
+    // ---- Managed music cache (ticket §§6–7) --------------------------------------
+    // Qualifying listens come from trackListening above (the History threshold),
+    // not from a separate event-driven tracker.
 
     /** Gate snapshots for managed acquisitions, refreshed on the main thread (§6 start gate). */
     @Volatile private var managedGateOpen = true
@@ -2077,35 +2040,10 @@ class PlaybackService : MediaLibraryService() {
     private val managedCorruptHandled = mutableSetOf<String>()
 
     /**
-     * Builds the two trackers (main player and Crossfade tail — the tracker observes
-     * the player that owns the item, §7) and binds the acquisition gate snapshot.
+     * Binds the acquisition gate snapshot for managed acquisitions.
      * Called at the top of [onCreate], before any player exists.
      */
     private fun startManagedTracking() {
-        mainManagedTracker = QualifyingTracker(
-            clock = ManagedClock { System.currentTimeMillis() },
-            schedule = { delayMs ->
-                mainManagedCheckJob?.cancel()
-                mainManagedCheckJob = scope.launch {
-                    delay(delayMs)
-                    (mediaSession?.player as? ExoPlayer)?.let { mainManagedTracker?.onTimerFired(it.currentPosition) }
-                }
-            },
-            cancel = { mainManagedCheckJob?.cancel() },
-            onQualify = { id, at -> onManagedQualify(id, at) { mediaSession?.player as? ExoPlayer } },
-        )
-        tailManagedTracker = QualifyingTracker(
-            clock = ManagedClock { System.currentTimeMillis() },
-            schedule = { delayMs ->
-                tailManagedCheckJob?.cancel()
-                tailManagedCheckJob = scope.launch {
-                    delay(delayMs)
-                    managedTailPlayer?.let { tailManagedTracker?.onTimerFired(it.currentPosition) }
-                }
-            },
-            cancel = { tailManagedCheckJob?.cancel() },
-            onQualify = { id, at -> onManagedQualify(id, at) { managedTailPlayer } },
-        )
         ManagedMusic.bindGate(object : ManagedGate {
             override fun open(): Boolean = managedGateOpen
             override fun buffering(): Boolean = managedGateBuffering
@@ -2161,40 +2099,11 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** The tail's tracker events: same rules as the main player's, on the tail (§7). */
+    /** The tail becoming a song leases it as "next" (§7); qualifying happens on the main player via trackListening. */
     private val managedTailListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            tailManagedTracker?.onItem(
-                mediaItem?.mediaId,
-                managedTailPlayer?.duration?.takeIf { it > 0 } ?: 0L,
-            )
             mediaItem?.mediaId?.let { id ->
                 scope.launch(Dispatchers.IO) { ManagedMusic.acquireNext(id) }
-            }
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            tailManagedTracker?.onPlayingChanged(isPlaying, managedTailPlayer?.currentPosition ?: 0L)
-        }
-
-        override fun onPositionDiscontinuity(
-            oldPosition: Player.PositionInfo,
-            newPosition: Player.PositionInfo,
-            reason: Int,
-        ) {
-            tailManagedTracker?.onDiscontinuity(oldPosition.positionMs, newPosition.positionMs)
-        }
-
-        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            tailManagedTracker?.onParametersChanged(
-                playbackParameters.speed,
-                managedTailPlayer?.currentPosition ?: 0L,
-            )
-        }
-
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) {
-                managedTailPlayer?.let { tailManagedTracker?.onDurationKnown(it.duration, it.currentPosition) }
             }
         }
     }
