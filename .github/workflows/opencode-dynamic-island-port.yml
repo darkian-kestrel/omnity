@@ -222,7 +222,7 @@ jobs:
           fi
           git tag -a v1.11.6 "$COMMIT_SHA" -m "Omnity v1.11.6"
           gh auth setup-git
-          git push origin refs/tags/v1.11.5
+          git push origin refs/tags/v1.11.6
 
       - name: Dispatch and monitor official signed v1.11.6 release
         env:
