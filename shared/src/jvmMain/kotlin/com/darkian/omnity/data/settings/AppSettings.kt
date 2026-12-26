@@ -220,15 +220,15 @@ enum class TextWeight(val label: String, val minimum: Int) {
 
 /**
  * The shared GLOBAL application theme (v1.11.5): one identity for the whole
- * app and the Dynamic Island. [OMNITY] is Omnity's own generated scheme;
- * [NOTHING] is the Nothing Phone theme ported from Nothing Modes (GPL-3.0,
+ * app and the Dynamic Island. [OMNITY] is the Material generated scheme;
+ * [NOTHING] is the Dot-Matrix theme ported from Nothing Modes (GPL-3.0,
  * commit 5bc79e99113893ccfbbdb95b6f33ab166158820e — see THIRD_PARTY_NOTICES.md).
  * The light/dark/system choice stays [ThemeSettings.mode] on top of either.
  */
 @Serializable
 enum class GlobalTheme(val label: String, val summary: String) {
-    OMNITY("Omnity", "Omnity's own colours, fonts and shapes"),
-    NOTHING("Nothing Phone", "Nothing's black-and-white hardware identity: Space Grotesk, dot-matrix numerals, crimson signal colour"),
+    OMNITY("Material", "Material colours, fonts and shapes"),
+    NOTHING("Dot-Matrix", "Black-and-white hardware identity: Space Grotesk, dot-matrix numerals, crimson signal colour"),
 }
 
 /**
@@ -253,8 +253,8 @@ fun effectiveNavbarStyle(global: GlobalTheme, navbar: NavbarStyle): NavbarStyle 
 
 @Serializable
 data class ThemeSettings(
-    /** The shared global theme for app + island (v1.11.5; absent in old saves, reads as Omnity). */
-    val globalTheme: GlobalTheme = GlobalTheme.OMNITY,
+    /** The shared global theme for app + island (v1.11.5; absent in old saves, reads as Dot-Matrix). */
+    val globalTheme: GlobalTheme = GlobalTheme.NOTHING,
     /** Navigation-bar-only override layer (v1.11.5; absent in old saves, follows the global theme). */
     val navbarStyle: NavbarStyle = NavbarStyle.FOLLOW_GLOBAL,
     val mode: ThemeMode = ThemeMode.SYSTEM,

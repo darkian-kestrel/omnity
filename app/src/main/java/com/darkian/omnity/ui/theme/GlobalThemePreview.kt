@@ -91,7 +91,7 @@ fun GlobalThemePreview(dark: Boolean, modifier: Modifier = Modifier) {
                         NothingSecondaryButton("Queue", onClick = {}, icon = ImageVector.vectorResource(AppIcons.QueueMusic))
                         Spacer(Modifier.weight(1f))
                         NothingMicroTag(
-                            if (nothing) "Live" else "Omnity",
+                            if (nothing) "Live" else "Material",
                             tone = if (nothing) NothingBadgeTone.RED else NothingBadgeTone.NEUTRAL,
                         )
                     }

@@ -44,7 +44,7 @@ object Themes {
             com.darkian.omnity.data.settings.GlobalTheme.NOTHING, dark,
         )
         return Palette(
-            "nothing", "Nothing Phone",
+            "nothing", "Dot-Matrix",
             t.islandBg(), t.islandFg(), t.islandFg2(), t.islandFg3(), t.islandSurface(),
             stroke = t.islandStroke(),
         )
