@@ -97,8 +97,17 @@ class EdgePanel(
     private fun openPanel() {
         panel.removeAllViews()
         panel.background = GradientDrawable().apply {
-            cornerRadius = dp(24f)
-            setColor(0xF20A0A0C.toInt())
+            // v1.11.6: under the Nothing global theme the panel takes the
+            // shared token surface/radius/outline (light mode included).
+            if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+                val t = prefs.designTokens
+                cornerRadius = dp(t.radiusCard)
+                setColor(t.popoverBg)
+                setStroke(dp(1), t.outline)
+            } else {
+                cornerRadius = dp(24f)
+                setColor(0xF20A0A0C.toInt())
+            }
         }
         panel.clipToOutline = true
         val col = LinearLayout(ctx).apply {
@@ -118,7 +127,7 @@ class EdgePanel(
                 setOnClickListener { click() }
             }
             r.addView(label(title, 15f, false))
-            if (!sub.isNullOrBlank()) r.addView(label(sub, 12f, false).apply { setTextColor(0xFFAEAEB2.toInt()) })
+            if (!sub.isNullOrBlank()) r.addView(label(sub, 12f, false).apply { setTextColor(if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) prefs.designTokens.onSurfaceVariant else 0xFFAEAEB2.toInt()) })
             col.addView(r)
         }
         fun act(action: Int) { closePanel(); handler.postDelayed({ globalAction(action) }, 250) }
@@ -183,7 +192,7 @@ class EdgePanel(
                     ?.setPrimaryClip(ClipData.newPlainText("Omnity clipboard", text))
             }
         }.also {
-            it.addView(label("Clipboard now", 12f, false).apply { setTextColor(0xFFAEAEB2.toInt()) })
+            it.addView(label("Clipboard now", 12f, false).apply { setTextColor(if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) prefs.designTokens.onSurfaceVariant else 0xFFAEAEB2.toInt()) })
             it.addView(label(shown, 14f, false))
         }
     }
@@ -197,9 +206,20 @@ class EdgePanel(
 
     private fun label(text: String, sp: Float, bold: Boolean) = TextView(ctx).apply {
         this.text = text
-        setTextColor(0xFFFFFFFF.toInt())
+        if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+            setTextColor(prefs.designTokens.onSurface)
+            typeface = runCatching {
+                androidx.core.content.res.ResourcesCompat.getFont(
+                    ctx,
+                    if (sp <= 12.5f) com.darkian.omnity.R.font.space_mono_regular else com.darkian.omnity.R.font.space_grotesk,
+                )
+            }.getOrNull()?.let { if (bold) android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD) else it }
+                ?: if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        } else {
+            setTextColor(0xFFFFFFFF.toInt())
+            if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
         textSize = sp
-        if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
         includeFontPadding = false
     }
 

@@ -149,6 +149,7 @@ import kotlinx.serialization.json.put
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.darkian.omnity.ui.theme.AppIcons
+import com.darkian.omnity.ui.theme.isDark
 
 /** One searchable row: what it's called and the words it can be found by. */
 private class Entry(val title: String, val summary: String = "", val content: @Composable () -> Unit)
@@ -1673,6 +1674,14 @@ private fun settingsSections(
                         icon = ImageVector.vectorResource(AppIcons.Palette),
                         value = theme.globalTheme.label,
                     )
+                },
+                Entry("Global theme preview", "preview global theme look nothing phone island pill sample") {
+                    // v1.11.6: a live preview of the actual global system — app
+                    // card (colours, type, shapes, controls) and the island pill
+                    // the selection resolves to — updating with the choice above.
+                    SettingRow("Global theme preview", icon = ImageVector.vectorResource(AppIcons.Palette), below = {
+                        com.darkian.omnity.ui.theme.GlobalThemePreview(dark = theme.isDark())
+                    })
                 },
                 Entry("Navigation bar style", "navigation bar navbar nav bar style layer bottom bar system bars") {
                     NavRow(

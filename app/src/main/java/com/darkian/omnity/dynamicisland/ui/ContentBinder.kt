@@ -36,6 +36,16 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
     interface Host {
         val palette: Palette
+
+        /** v1.11.6: the shared design tokens for the selected global theme. */
+        val designTokens: com.darkian.omnity.data.settings.DesignTokens
+            get() = com.darkian.omnity.data.settings.designTokensFor(
+                AppSettings.theme.value.globalTheme,
+                com.darkian.omnity.data.settings.isDarkForMode(
+                    AppSettings.theme.value.mode,
+                    false,
+                ),
+            )
         fun hideContent(a: IslandActivity): Boolean
         fun open(a: IslandActivity)
         fun perform(a: IslandActivity, act: IslandAction)
@@ -74,6 +84,45 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
     private fun dp(v: Int) = ctx.dp(v)
     private val pal get() = host.palette
+
+    // v1.11.6: the island's native views consume the SAME shared design tokens
+    // as the Compose app (see shared/.../DesignTokens.kt). Under the Nothing
+    // global theme these give the pill Space Grotesk text, Space Mono labels,
+    // Doto avatars, token corner radii and token outline strokes; under the
+    // Omnity theme the previous defaults are kept.
+    private val tokens get() = host.designTokens
+    private val nothingTheme get() =
+        tokens.theme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING
+
+    private var fontCache: android.graphics.Typeface? = null
+    private var fontCacheMono: android.graphics.Typeface? = null
+    private var fontCacheDisplay: android.graphics.Typeface? = null
+    private var fontsTried = false
+
+    private fun tokenTypeface(mono: Boolean, bold: Boolean): android.graphics.Typeface {
+        if (!fontsTried) {
+            fontsTried = true
+            fontCache = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.space_grotesk) }.getOrNull()
+            fontCacheMono = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.space_mono_regular) }.getOrNull()
+            fontCacheDisplay = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.doto) }.getOrNull()
+        }
+        val base = when {
+            !nothingTheme -> null
+            mono -> fontCacheMono
+            else -> fontCache
+        } ?: return if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        return if (bold) android.graphics.Typeface.create(base, android.graphics.Typeface.BOLD) else base
+    }
+
+    /** Token corner radius in px for a native background. */
+    private fun tokenRadius(dpValue: Float): Float = ctx.dp(dpValue).toFloat()
+
+    /** A token-outlined chip background (Nothing's hardware module outline). */
+    private fun tokenChipBackground(fill: Int): android.graphics.drawable.Drawable {
+        val d = rounded(fill, tokenRadius(tokens.radiusChip))
+        if (nothingTheme) d.setStroke(dp(1), tokens.outline)
+        return d
+    }
 
     /**
      * v1.11.5 expanded-lyrics state: the activity id whose lyrics region is
@@ -151,7 +200,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             a.image != null && !host.hideContent(a) -> {
                 iv.setImageBitmap(a.image)
                 iv.scaleType = ImageView.ScaleType.CENTER_CROP
-                iv.clipRound(if (a.kind == Kind.MEDIA) dp(12).toFloat() else -1f)
+                iv.clipRound(if (a.kind == Kind.MEDIA) tokenRadius(if (nothingTheme) tokens.radiusCompact else 12f) else -1f)
             }
             a.icon != null && a.tintIcon -> {
                 iv.setImageDrawable(a.icon.copy())
@@ -163,7 +212,12 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 iv.clipRound(-1f)
             }
             else -> {
-                iv.setImageBitmap(letterAvatar(a.title, a.accent, size))
+                iv.setImageBitmap(
+                    letterAvatar(
+                        a.title, a.accent, size,
+                        typeface = if (nothingTheme) tokenTypeface(mono = false, bold = true).let { fontCacheDisplay ?: it } else null,
+                    ),
+                )
             }
         }
         return iv
@@ -372,7 +426,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                                 if (v is TextView) {
                                     val cur = i == idx
                                     v.setTextColor(if (cur) pal.fg else pal.fg2)
-                                    v.typeface = if (cur) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+                                    v.typeface = if (nothingTheme) tokenTypeface(mono = false, bold = cur) else if (cur) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
                                 }
                             }
                             val sv = lyricScroll
@@ -577,7 +631,8 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             gravity = Gravity.CENTER_HORIZONTAL
             minimumHeight = dp(56)
             setPadding(dp(6), dp(8), dp(6), dp(8))
-            background = rounded(bg, dp(20).toFloat())
+            background = rounded(bg, tokenRadius(if (nothingTheme) tokens.radiusCardCompact else 20f))
+                .apply { if (nothingTheme) setStroke(dp(1), tokens.outline) }
             foreground = ContextCompat.getDrawable(ctx, R.drawable.di_ripple_round)
             isClickable = true
             contentDescription = act.title
@@ -591,7 +646,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 text = act.title
                 setTextColor(fg)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = if (nothingTheme) tokenTypeface(mono = false, bold = true) else android.graphics.Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 maxLines = 2; ellipsize = TextUtils.TruncateAt.END
                 includeFontPadding = false
@@ -610,7 +665,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             text = t; setTextColor(if (highlight) Color.WHITE else pal.fg); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(220)
             gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(if (highlight) accent else pal.surface, dp(18).toFloat())
+            background = rounded(if (highlight) accent else pal.surface, tokenRadius(if (nothingTheme) tokens.radiusPopover else 18f))
             onClick?.let { c -> setOnClickListener { c() } }
         }.also { row.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply { marginEnd = dp(6) }) }
         val list = input.suggestions
@@ -629,7 +684,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
             setHintTextColor(pal.fg3)
             setTextColor(pal.fg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            background = rounded(pal.surface, dp(22).toFloat())
+            background = rounded(pal.surface, tokenRadius(if (nothingTheme) tokens.radiusCard else 22f))
             setPadding(dp(16), 0, dp(16), 0)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
@@ -784,8 +839,19 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         }
         val iv = ImageView(ctx).apply {
             setImageDrawable(c.icon)
-            if (c.tint) setColorFilter(if (c.active) Color.BLACK else pal.fg)
-            background = circle(if (c.active) Colors.YELLOW else pal.surface)
+            // Nothing iconography (v1.11.6): monochrome glyph in a token-filled
+            // rounded-square chip with a token outline; active = token primary.
+            if (c.tint) setColorFilter(
+                when {
+                    nothingTheme && c.active -> tokens.onPrimary
+                    nothingTheme -> pal.fg
+                    c.active -> Color.BLACK
+                    else -> pal.fg
+                },
+            )
+            background = if (nothingTheme) tokenChipBackground(
+                if (c.active) tokens.primary else pal.surface,
+            ) else circle(if (c.active) Colors.YELLOW else pal.surface)
             val pad = if (c.tint) dp(14) else dp(10)
             setPadding(pad, pad, pad, pad)
         }
@@ -841,7 +907,11 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
     private fun label(text: CharSequence, color: Int, sp: Float, bold: Boolean = false, maxLines: Int = 1) =
         TextView(ctx).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale)
-            if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+            // v1.11.6: small labels are Space Mono under the Nothing theme,
+            // everything else Space Grotesk (the shared token font roles);
+            // Omnity keeps its default faces exactly as before.
+            typeface = if (nothingTheme) tokenTypeface(mono = sp <= 12.5f, bold = bold)
+                else if (bold) android.graphics.Typeface.DEFAULT_BOLD else typeface
             this.maxLines = maxLines
             ellipsize = TextUtils.TruncateAt.END
             includeFontPadding = false

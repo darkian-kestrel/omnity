@@ -50,7 +50,7 @@ class SpringInterpolator(private val damping: Float = 6.5f, private val frequenc
         (1 - exp(-damping * t) * cos(frequency * t)).toFloat()
 }
 
-fun letterAvatar(name: CharSequence?, color: Int, size: Int): Bitmap {
+fun letterAvatar(name: CharSequence?, color: Int, size: Int, typeface: Typeface? = null): Bitmap {
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -58,7 +58,9 @@ fun letterAvatar(name: CharSequence?, color: Int, size: Int): Bitmap {
     val letter = name?.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•"
     p.color = Color.WHITE
     p.textSize = size * 0.45f
-    p.typeface = Typeface.DEFAULT_BOLD
+    // v1.11.6: the binder passes the shared token display typeface (Doto under
+    // the Nothing theme) for this Canvas-drawn path; null keeps the default.
+    p.typeface = typeface ?: Typeface.DEFAULT_BOLD
     p.textAlign = Paint.Align.CENTER
     val y = size / 2f - (p.descent() + p.ascent()) / 2
     c.drawText(letter, size / 2f, y, p)

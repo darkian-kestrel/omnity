@@ -71,17 +71,24 @@ ScreenCapture, Plan, Recordings — package-adjusted under
 `dynamicisland/recording/`, cards posted to the island repository instead of
 the module SDK) as the island's native Record tool.
 
-The Nothing Phone global theme (v1.11.5) is ported from Nothing Modes
+The Nothing Phone global theme (v1.11.5, completed in v1.11.6) is ported
+from Nothing Modes
 (https://github.com/tdvorak/nothing-modes — `ui/theme/NothingModesTheme.kt`,
-`NothingTypography.kt`, `NothingShapes.kt`, `NothingSpacing.kt` and the bundled
+`NothingTypography.kt`, `NothingShapes.kt`, `NothingSpacing.kt`,
+`NothingComponents.kt` (adapted subset, v1.11.6) and the bundled
 fonts `doto.ttf`, `space_grotesk.ttf`, `space_mono_regular.ttf`,
 `space_mono_bold.ttf`) at commit 5bc79e99113893ccfbbdb95b6f33ab166158820e,
 under the GNU General Public License v3 — the same licence as Omnity. Ported
-files keep their attribution headers: `ui/theme/NothingTheme.kt` (app +
-island) and the "nothing" palette in `dynamicisland/ui/Theme.kt`. Fonts:
+files keep their attribution headers: the shared token values in
+`shared/.../data/settings/DesignTokens.kt` (v1.11.6), `ui/theme/NothingTheme.kt`,
+`ui/theme/NothingComponents.kt`, `ui/theme/GlobalThemePreview.kt`, and the
+"nothing" palette in `dynamicisland/ui/Theme.kt`, which v1.11.6 derives from
+the shared tokens instead of carrying its own values. Fonts:
 Space Grotesk and Space Mono under the SIL Open Font License; Doto (Google)
 under the SIL Open Font License 1.1 (see the reference's
 `ui/src/main/assets/doto_ofl.txt`). No proprietary Nothing assets are copied.
+(The reference's Geist font files are not used: its theme typography is Doto,
+Space Grotesk and Space Mono only.)
 
 (History: the former braille-dot pill style and its renderer were removed in
 v1.11.5, replaced by this global theme system.)

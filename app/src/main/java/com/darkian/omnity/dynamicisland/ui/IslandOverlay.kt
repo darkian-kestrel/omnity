@@ -434,6 +434,11 @@ class IslandOverlay(
 
     fun refresh(force: Boolean = false) {
         if (!attached) return
+        // v1.11.6 swipe hardening: if the system dropped the touch window
+        // while another app was foregrounded, re-assert both windows before
+        // deciding visibility — a visible island must stay swipeable over
+        // any foreground app, not only over the launcher.
+        if (touchAttached && !touchView.isAttachedToWindow) reassertWindows()
         if (input != null && !force) return // don't rebuild while the user is typing
         val visible = IslandRepository.activities.value.values
             .filter { isVisible(it) }
@@ -472,7 +477,11 @@ class IslandOverlay(
 
     private fun render(target: Mode, a: IslandActivity?) {
         val privacyNow = prefs.fPrivacyDots && (IslandRepository.cameraInUse.value || IslandRepository.micInUse.value)
-        val sig = listOf(target, expandedId, queueOpen, inputFor, binder.lyricsExpandedFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value,
+        // v1.11.6: palette/theme identity is part of the signature, so changing
+        // the global theme (or light/dark) rebuilds the island even when the
+        // activity itself is unchanged — previously the island could keep the
+        // old palette indefinitely after a theme switch.
+        val sig = listOf(target, expandedId, queueOpen, inputFor, binder.lyricsExpandedFor, sigOf(a), sigOf(secondary), stack.hidden, privacyNow, IslandRepository.cameraInUse.value, palette.id, palette.bg, prefs.globalTheme, prefs.isDark,
             if (target == Mode.EXPANDED && isPanel(expandedId)) System.nanoTime() else 0).joinToString("|")
         if (sig == lastSig && target != Mode.HIDDEN) return
         lastSig = sig
@@ -484,7 +493,11 @@ class IslandOverlay(
         tickers.clear()
         val g = geo
         val privacy = prefs.fPrivacyDots && (IslandRepository.cameraInUse.value || IslandRepository.micInUse.value)
-        privacyDot.background = circle(if (IslandRepository.cameraInUse.value) 0xFF30D158.toInt() else 0xFFFF9F0A.toInt())
+        privacyDot.background = circle(
+            if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+                if (IslandRepository.cameraInUse.value) prefs.designTokens.success else prefs.designTokens.warning
+            } else if (IslandRepository.cameraInUse.value) 0xFF30D158.toInt() else 0xFFFF9F0A.toInt(),
+        )
 
         if (target == Mode.HIDDEN) {
             root.visibility = View.INVISIBLE
@@ -697,10 +710,15 @@ class IslandOverlay(
      * applies. The navigation-bar style never reaches the island.
      */
     override val palette get() = if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
-        Themes.byId("nothing")
+        // v1.11.6: derived from the shared design tokens (dark or light by the
+        // theme mode), never a separately hardcoded island palette.
+        Themes.nothingPalette(prefs.isDark)
     } else {
         Themes.byId(prefs.theme)
     }
+
+    /** The shared design tokens for the selected global theme (host contract). */
+    override val designTokens get() = prefs.designTokens
 
     private fun applyLook(a: IslandActivity?, idle: Boolean = false) {
         if (idle) {
@@ -719,6 +737,18 @@ class IslandOverlay(
         // edge falling to a deeper base — so the glass/black surface has the depth and
         // highlight of a physical pill rather than a flat rectangle. Same colour and
         // opacity the user picked; only the falloff is added.
+        if (prefs.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
+            // v1.11.6: Nothing's matte hardware module — a flat token surface
+            // (no sheen gradient), outlined in the token outline colour.
+            try { pillBg.colors = null } catch (_: Exception) {}
+            pillBg.setColor(col)
+            if (prefs.outline) pillBg.setStroke(dp(1.5f), ((a?.accent ?: p.fg) and 0x00FFFFFF) or (0x99 shl 24))
+            else pillBg.setStroke(dp(1f), p.stroke)
+            (bubbleCircle.background as? GradientDrawable)?.setColor(col)
+            (bubbleBadge.background as? GradientDrawable)?.setColor(prefs.designTokens.primary)
+            bubbleBadge.setTextColor(prefs.designTokens.onPrimary)
+            return
+        }
         try {
             pillBg.gradientType = GradientDrawable.LINEAR_GRADIENT
             pillBg.orientation = GradientDrawable.Orientation.TOP_BOTTOM
@@ -821,7 +851,7 @@ class IslandOverlay(
      */
     private fun setTouchable(on: Boolean) {
         val lp = if (touchAttached) touchParams else params
-        val newFlags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val newFlags = com.darkian.omnity.dynamicisland.core.IslandTouchWindowPolicy.flagsFor(lp.flags, on)
         if (newFlags == lp.flags) return
         lp.flags = newFlags
         if (touchAttached) {

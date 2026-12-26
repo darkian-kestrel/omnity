@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -193,7 +196,7 @@ internal fun QuickActionOverlay(
                     .offset(x = anchorCenterDp - screenWidth / 2f)
                     .padding(bottom = menuBottomDp)
                     .then(
-                        if (58.dp * menuItems.size > screenHeight - menuBottomDp) {
+                        if (88.dp * menuItems.size > screenHeight - menuBottomDp) {
                             Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)
                         } else {
                             Modifier
@@ -207,9 +210,21 @@ internal fun QuickActionOverlay(
                     // Each row in its own scope: its spring ticking recomposes only the row.
                     val itemShown by remember(itemAnim) { derivedStateOf { itemAnim.value > 0.005f } }
                     if (itemShown) {
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
+                        val tint = if (item.active) Color.White else Color.White.copy(alpha = 0.85f)
+                        val containerColor = if (item.active) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.16f)
+                        // v1.11.6 (full-screen player popover, NOT the island menu):
+                        // every action is a vertical icon-over-label item — the icon
+                        // sits directly ABOVE its title, the title directly BELOW the
+                        // icon, both centred. The whole item (icon + label) is one
+                        // generous touch target (>= 48dp), so a tap on the words works
+                        // exactly like a tap on the circle. Callbacks and ordering are
+                        // unchanged: Repeat stays up (it cycles); the rest dismiss
+                        // first, then act (Mochy's rule).
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .graphicsLayer {
                                     val progress = itemAnim.value.coerceIn(0f, 1.25f)
@@ -221,43 +236,57 @@ internal fun QuickActionOverlay(
                                     val blurPx = (1f - progress.coerceIn(0f, 1f)) * 20f
                                     renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blurCache.effect(blurPx) else null
                                 }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .widthIn(min = 64.dp, max = 112.dp)
+                                .defaultMinSize(minWidth = 64.dp, minHeight = 64.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClickLabel = item.label,
+                                    onClick = {
+                                        if (item.action == QuickAction.REPEAT) onAction(item.action)
+                                        else {
+                                            onDismiss()
+                                            onAction(item.action)
+                                        }
+                                    },
+                                )
+                                // The item itself carries its name: an icon's description
+                                // alone doesn't merge into this clickable's node, so
+                                // screen readers (and tests) would find a label with no
+                                // action behind it.
+                                .semantics { contentDescription = item.label }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("quickAction_${item.action.name}"),
                         ) {
-                            val label: @Composable () -> Unit = {
-                                Text(
-                                    text = item.label,
+                            QuickActionIcon(
+                                icon = item.icon,
+                                tint = tint,
+                                containerColor = containerColor,
+                                badgeText = item.badge,
+                                pressed = isPressed,
+                                modifier = Modifier.testTag("quickActionIcon_${item.action.name}"),
+                            )
+                            Text(
+                                text = item.label,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                letterSpacing = (-0.035).em,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = androidx.compose.ui.text.TextStyle(
                                     color = Color.White,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                     letterSpacing = (-0.035).em,
-                                    style = androidx.compose.ui.text.TextStyle(
-                                        color = Color.White,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
-                                        letterSpacing = (-0.035).em,
-                                        shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, with(density) { 1.dp.toPx() }), with(density) { 8.dp.toPx() }),
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                )
-                            }
-                            val tint = if (item.active) Color.White else Color.White.copy(alpha = 0.85f)
-                            val containerColor = if (item.active) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.16f)
-                            label()
-                            QuickActionButton(
-                                icon = item.icon,
-                                label = item.label,
-                                tint = tint,
-                                containerColor = containerColor,
-                                badgeText = item.badge,
-                                onClick = {
-                                    // Repeat stays up, so it can be cycled off, all, one; the
-                                    // rest close the pop-up first, then act (Mochy's rule).
-                                    if (item.action == QuickAction.REPEAT) onAction(item.action)
-                                    else {
-                                        onDismiss()
-                                        onAction(item.action)
-                                    }
-                                },
+                                    shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, with(density) { 1.dp.toPx() }), with(density) { 8.dp.toPx() }),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quickActionLabel_${item.action.name}"),
                             )
                         }
                     }
@@ -267,46 +296,31 @@ internal fun QuickActionOverlay(
     }
 }
 
-/** Mochy's PressScaleActionButton: a round glass button that shrinks under the finger. */
+/** The round glass icon over the popover item's label (v1.11.6 icon-above-label
+ *  layout). Purely visual now: the surrounding item column owns the click, the
+ *  pressed state and the scale-under-finger (Mochy's PressScaleActionButton,
+ *  split so the label below the icon is inside the same touch target). */
 @Composable
-private fun QuickActionButton(
+private fun QuickActionIcon(
     icon: Int,
-    label: String,
     tint: Color,
     containerColor: Color,
     badgeText: String?,
-    onClick: () -> Unit,
+    pressed: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isPressed) 0.86f else 1f,
+        targetValue = if (pressed) 0.86f else 1f,
         animationSpec = spring(dampingRatio = 0.54f, stiffness = 720f),
         label = "quickActionPressScale",
     )
-    // The tap is taken on a box that holds still; only what's drawn inside shrinks, so the
-    // button's bounds don't move out from under a resting finger (Mochy's note).
-    Box(
-        Modifier
-            .size(34.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClickLabel = label,
-                onClick = onClick,
-            )
-            // The button itself carries its name: an icon's description alone doesn't
-            // merge into this clickable's node, so screen readers (and tests) would
-            // find a label with no action behind it.
-            .semantics { contentDescription = label },
-    ) {
+    Box(modifier.size(48.dp)) {
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize().clip(CircleShape).background(containerColor),
             ) {
-                Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
             }
             // Outside the round clip, sitting on the rim: inside it the mark would be cut.
             if (badgeText != null) {
@@ -315,15 +329,15 @@ private fun QuickActionButton(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .offset(x = 2.dp, y = 2.dp)
-                        .size(12.dp)
+                        .size(16.dp)
                         .clip(RoundedCornerShape(50))
                         .background(tint),
                 ) {
                     Text(
                         text = badgeText,
                         color = Color.Black,
-                        fontSize = 7.sp,
-                        lineHeight = 7.sp,
+                        fontSize = 9.sp,
+                        lineHeight = 9.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }

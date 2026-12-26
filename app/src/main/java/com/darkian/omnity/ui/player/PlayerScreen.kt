@@ -6,6 +6,8 @@ import com.darkian.omnity.ui.components.tipAnchor
 import com.darkian.omnity.data.connect.meant
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
 import android.content.ClipData
 import android.content.res.Configuration
@@ -2139,7 +2141,6 @@ fun PlayerLayout(
                                     },
                                 )
                                 .onGloballyPositioned { paneCoords = it }) {
-                            val switchDp = with(LocalDensity.current) { 26.dp.toPx() }
                             // The cover page: only while it's in sight, so its cover reports its own place.
                             val coverHidden = outerPane != Pane.COVER && listsFull
                             if (outerPane == Pane.COVER || !listsFull || fullStyle) {
@@ -2191,16 +2192,32 @@ fun PlayerLayout(
                                             alpha = ((v - 0.4f) / 0.6f).coerceIn(0f, 1f)
                                             // Unseen under the cover page (laid out there for a few frames
                                             // after they're built), nothing of them reaches out of the
-                                            // cover page's box, which takes the touches over them: shifted
-                                            // down for their way in, and the lyrics drawn wider than their
-                                            // box, they stuck out past it and took swipes meant for the
-                                            // player. Invisible until well into their way in, so it shows
-                                            // no difference.
+                                            // cover page's box, which takes the touches over them.
                                             val hidden = outerPane == Pane.COVER && v <= 0f
-                                            translationY = if (hidden) 0f else (1f - v) * switchDp
                                             clip = hidden
                                             compositingStrategy =
                                                 androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                                        }
+                                        // v1.11.6 — FULL-SCREEN PLAYER lyrics expansion (not the
+                                        // island's): the lists unfold DOWNWARD from the
+                                        // song/artist header at the top of this box. The reveal
+                                        // clip grows from the top (header) down, instead of the
+                                        // old slide-up from below, so the lyrics never rise over
+                                        // the playback controls: those controls are siblings
+                                        // BELOW this weight(1f) box in the outer Column and keep
+                                        // their reserved space (and their touches) throughout —
+                                        // nothing here is laid out over them, and the clip also
+                                        // stops blurred lines spilling past this box onto them.
+                                        // Collapsing is the same clip retracting up into the
+                                        // header. The lyrics viewport itself stays capped by
+                                        // this box (weight below the header) and scrolls
+                                        // internally (LyricsView's own list).
+                                        .drawWithContent {
+                                            val v = paneProgress().coerceIn(0f, 1f)
+                                            val revealPx = PlayerLyricsExpansion.revealHeightPx(v, size.height)
+                                            clipRect(0f, 0f, size.width, revealPx) {
+                                                this@drawWithContent.drawContent()
+                                            }
                                         },
                                 ) { paneBody(Pane.LYRICS, parked) }
                             }
@@ -3681,9 +3698,36 @@ private fun Modifier.focusIn(animate: Boolean): Modifier {
 
 
 /**
+ * v1.11.6 — the FULL-SCREEN player's lyrics-expansion geometry (this is
+ * `PlayerLayout`'s Pane.LYRICS in this file, reusing `LyricsView`'s own data,
+ * current-line state and list; it is NOT the Dynamic Island's lyrics, which
+ * live in the island's ContentBinder/IslandLyrics).
+ *
+ * The lists unfold DOWNWARD from the song/artist header: at progress 0 nothing
+ * below the header is revealed, at 1 the whole pane box is. The pane box sits
+ * in the outer Column above the controls block, so the header and the
+ * playback/action controls keep their reserved space and stay visible and
+ * tappable for the whole expansion — the lyrics reflow inside their own box
+ * (capped by it, scrolling internally) instead of being drawn over them.
+ */
+internal object PlayerLyricsExpansion {
+    /** Reveal height in px at [progress] (0..1) of a [totalPx]-tall pane: grows
+     *  downward from the header at the top. */
+    fun revealHeightPx(progress: Float, totalPx: Float): Float =
+        totalPx.coerceAtLeast(0f) * progress.coerceIn(0f, 1f)
+
+    /** The lyrics viewport height available below a [headerDp]-tall header
+     *  inside a [paneHeightDp]-tall pane box, in dp. Never exceeds the pane:
+     *  constrained screens shrink the (internally scrollable) viewport rather
+     *  than letting it cover whatever sits below the pane. */
+    fun lyricsViewportHeightDp(paneHeightDp: Float, headerHeightDp: Float): Float =
+        (paneHeightDp - headerHeightDp).coerceAtLeast(0f)
+}
+
+/**
  * The cover flying between the small one in the lyrics or queue header and the
  * full cover. [from] is where it left; it lands on the small cover when
- * [toSmall], on the full one otherwise, wherever that has been laid out.
+ * [toSmall], on the full cover otherwise, wherever that has been laid out.
  */
 /** How far a swipe goes to carry the cover page all the way. */
 private val COVER_LIFT_TRAVEL = 300.dp

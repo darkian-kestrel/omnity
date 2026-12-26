@@ -15,6 +15,8 @@ import com.darkian.omnity.dynamicisland.core.tools.ToolLayout
 
 class Prefs(context: Context) {
 
+    private val appContext: Context = context.applicationContext
+
     private val island: DynamicIslandSettings get() = AppSettings.dynamicIsland.value
 
     private fun update(t: (DynamicIslandSettings) -> DynamicIslandSettings) =
@@ -188,6 +190,23 @@ class Prefs(context: Context) {
     /** v1.11.5 shared global theme (app + island); the island palette ([theme]) layers under it. */
     val globalTheme: com.darkian.omnity.data.settings.GlobalTheme
         get() = AppSettings.theme.value.globalTheme
+
+    /** Whether the selected theme mode is dark right now (system mode follows the OS night setting). */
+    val isDark: Boolean
+        get() = com.darkian.omnity.data.settings.isDarkForMode(
+            AppSettings.theme.value.mode,
+            (appContext.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES,
+        )
+
+    /**
+     * v1.11.6: the shared design tokens for the selected global theme. The
+     * island's native views derive palette, typefaces, radii and strokes
+     * from these — the same values the Compose app builds its schemes from.
+     */
+    val designTokens: com.darkian.omnity.data.settings.DesignTokens
+        get() = com.darkian.omnity.data.settings.designTokensFor(globalTheme, isDark)
 
     // Per-app control
     fun seenApps(): Set<String> = island.seenApps

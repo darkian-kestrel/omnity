@@ -1,0 +1,1 @@
+Nothing Phone global theme finished for app and Dynamic Island, player popover icons above labels, player lyrics unfold downward, island swipe hardening.

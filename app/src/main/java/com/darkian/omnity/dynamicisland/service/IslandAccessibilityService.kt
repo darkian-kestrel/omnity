@@ -105,6 +105,16 @@ class IslandAccessibilityService : AccessibilityService() {
                     }
                 }
             }
+            // v1.11.6: the GLOBAL theme (and its light/dark mode) lives in
+            // AppSettings.theme, not in dynamicIsland — collect it too, or a
+            // theme switch in Settings never reaches the running island until
+            // some activity happens to change. onSettingsChanged rebuilds the
+            // pill from the shared design tokens and re-asserts its windows.
+            s.launch {
+                AppSettings.theme.collect {
+                    if (overlay != null) overlay?.onSettingsChanged()
+                }
+            }
             s.launch { IslandRepository.activities.collect { overlay?.refresh() } }
             s.launch { IslandRepository.peeks.collect { overlay?.onPeek(it) } }
             s.launch { com.darkian.omnity.dynamicisland.core.inbox.InboxStore.version.collect { overlay?.onInboxChanged() } }

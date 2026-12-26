@@ -47,13 +47,20 @@ internal fun navbarOverrideColor(
     navbar: com.darkian.omnity.data.settings.NavbarStyle,
     dark: Boolean,
 ): Int? {
+    // Colours come from the shared tokens (v1.11.6); the layering rule is
+    // unchanged: this recolours ONLY the navigation bar, over any global theme.
+    val nothing = com.darkian.omnity.data.settings.designTokensFor(
+        com.darkian.omnity.data.settings.GlobalTheme.NOTHING, dark,
+    )
+    val nothingDark = com.darkian.omnity.data.settings.NothingTokens.dark
+    val nothingLight = com.darkian.omnity.data.settings.NothingTokens.light
     if (navbar == com.darkian.omnity.data.settings.NavbarStyle.FOLLOW_GLOBAL) if (global == com.darkian.omnity.data.settings.GlobalTheme.NOTHING) {
-        return if (dark) NothingNavbarColors.NOTHING_DARK else NothingNavbarColors.NOTHING_LIGHT
+        return if (dark) nothing.surface else nothing.background
     } else return null
     return when (com.darkian.omnity.data.settings.effectiveNavbarStyle(global, navbar)) {
-        com.darkian.omnity.data.settings.NavbarStyle.NOTHING -> if (dark) NothingNavbarColors.NOTHING_DARK else NothingNavbarColors.NOTHING_LIGHT
-        com.darkian.omnity.data.settings.NavbarStyle.MONO_DARK -> NothingNavbarColors.MONO_DARK
-        com.darkian.omnity.data.settings.NavbarStyle.MONO_LIGHT -> NothingNavbarColors.MONO_LIGHT
+        com.darkian.omnity.data.settings.NavbarStyle.NOTHING -> if (dark) nothing.surface else nothing.background
+        com.darkian.omnity.data.settings.NavbarStyle.MONO_DARK -> nothingDark.background
+        com.darkian.omnity.data.settings.NavbarStyle.MONO_LIGHT -> nothingLight.background
         com.darkian.omnity.data.settings.NavbarStyle.FOLLOW_GLOBAL -> null
     }
 }

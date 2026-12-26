@@ -28,14 +28,30 @@ object GlassSurface {
 }
 
 object Themes {
+    /**
+     * The Nothing Phone island palette DERIVED from the shared design tokens
+     * (v1.11.6; shared/.../data/settings/DesignTokens.kt, ported from Nothing
+     * Modes 3.0, GPL-3.0, commit 5bc79e99113893ccfbbdb95b6f33ab166158820e):
+     * bg = token surface, fg = token onSurface, fg2 = onSurfaceVariant,
+     * fg3 = muted, surface = surfaceVariant, stroke = outline. There is no
+     * separately hardcoded Nothing palette any more — token changes move the
+     * app and the island together. The global Nothing theme selects this
+     * (dark or light by the theme mode; see IslandOverlay.palette); the
+     * entry in [all] (dark) can also be picked directly as an island palette.
+     */
+    fun nothingPalette(dark: Boolean): Palette {
+        val t = com.darkian.omnity.data.settings.designTokensFor(
+            com.darkian.omnity.data.settings.GlobalTheme.NOTHING, dark,
+        )
+        return Palette(
+            "nothing", "Nothing Phone",
+            t.islandBg(), t.islandFg(), t.islandFg2(), t.islandFg3(), t.islandSurface(),
+            stroke = t.islandStroke(),
+        )
+    }
+
     val all = listOf(
-        // v1.11.5: the Nothing Phone island palette, from the Nothing Modes
-        // 3.0 tokens (ui/theme/NothingModesTheme.kt, GPL-3.0, commit
-        // 5bc79e99113893ccfbbdb95b6f33ab166158820e): OLED black module
-        // #111114, white foreground, #94949C secondary, #2C2C34 outline.
-        // The global Nothing theme selects it for the island (see
-        // IslandOverlay.palette); it can also be picked directly.
-        Palette("nothing", "Nothing Phone", 0xFF111114.toInt(), 0xFFFFFFFF.toInt(), 0xFF94949C.toInt(), 0xFF57575F.toInt(), 0xFF1A1A1F.toInt(), stroke = 0xFF2C2C34.toInt()),
+        nothingPalette(dark = true),
         Palette("black", "iPhone Black", 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFAEAEB2.toInt(), 0xFF8E8E93.toInt(), 0xFF2C2C2E.toInt()),
         Palette("glass", "iPhone Glass", 0xFF1C1C1E.toInt(), 0xFFFFFFFF.toInt(), 0xFFD1D1D6.toInt(), 0xFFAEAEB2.toInt(), 0x33FFFFFF, stroke = 0x40FFFFFF, bgAlpha = 0.62f),
         Palette("light", "Light", 0xFFF2F2F7.toInt(), 0xFF000000.toInt(), 0xFF3C3C43.toInt(), 0xFF6C6C70.toInt(), 0xFFE0E0E6.toInt(), stroke = 0x22000000),

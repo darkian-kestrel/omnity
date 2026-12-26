@@ -92,6 +92,9 @@ fun OmnityTheme(
             CompositionLocalProvider(
                 LocalArtworkSeed provides artworkSeed,
                 LocalAppShapes provides nothingShapes,
+                LocalDesignTokens provides com.darkian.omnity.data.settings.designTokensFor(
+                    com.darkian.omnity.data.settings.GlobalTheme.NOTHING, dark,
+                ),
                 com.darkian.omnity.ui.components.LocalFocusRingColor provides MaterialTheme.colorScheme.primary,
                 content = content,
             )
@@ -133,6 +136,9 @@ fun OmnityTheme(
         CompositionLocalProvider(
             LocalArtworkSeed provides artworkSeed,
             LocalAppShapes provides shapes,
+            LocalDesignTokens provides com.darkian.omnity.data.settings.designTokensFor(
+                com.darkian.omnity.data.settings.GlobalTheme.OMNITY, dark,
+            ),
             com.darkian.omnity.ui.components.LocalFocusRingColor provides MaterialTheme.colorScheme.primary,
             content = content,
         )
@@ -146,6 +152,26 @@ fun OmnityTheme(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayerTheme(seed: Color?, settings: ThemeSettings, neutral: Boolean = false, active: Boolean = true, content: @Composable () -> Unit) {
+    // v1.11.6: the Nothing global theme reaches the full-screen player too
+    // (it was Compose-app-only scaffolding before). The player is a dark
+    // immersive surface, so it takes the Nothing dark tokens wholesale;
+    // the cover-derived backdrop behind it is artwork, not theme surface.
+    if (settings.globalTheme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING && active) {
+        MaterialTheme(
+            colorScheme = NothingDarkScheme,
+            typography = NothingTypography,
+            shapes = NothingShapes,
+        ) {
+            CompositionLocalProvider(
+                LocalAppShapes provides NothingShapes,
+                LocalDesignTokens provides com.darkian.omnity.data.settings.designTokensFor(
+                    com.darkian.omnity.data.settings.GlobalTheme.NOTHING, true,
+                ),
+                content = content,
+            )
+        }
+        return
+    }
     val expressive = expressiveLook()
     val scheme = rememberDynamicColorScheme(
         seedColor = seed ?: Color(settings.seedColor),
@@ -169,7 +195,13 @@ fun PlayerTheme(seed: Color?, settings: ThemeSettings, neutral: Boolean = false,
         typography = rememberAppTypography(settings),
         shapes = shapesFor(expressive),
     ) {
-        CompositionLocalProvider(LocalAppShapes provides shapesFor(expressive), content = content)
+        CompositionLocalProvider(
+            LocalAppShapes provides shapesFor(expressive),
+            LocalDesignTokens provides com.darkian.omnity.data.settings.designTokensFor(
+                com.darkian.omnity.data.settings.GlobalTheme.OMNITY, true,
+            ),
+            content = content,
+        )
     }
 }
 

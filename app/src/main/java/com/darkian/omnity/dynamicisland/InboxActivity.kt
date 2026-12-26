@@ -63,12 +63,33 @@ class InboxActivity : Activity() {
     private lateinit var count: TextView
     private val chipViews = mutableListOf<Pair<InboxFilter, TextView>>()
 
+    // v1.11.6: under the Nothing global theme this page takes the shared
+    // design tokens (background/surface/foreground/muted, token typefaces);
+    // under Omnity it keeps its existing dark surfaces exactly.
+    private val tokens by lazy { Prefs(this).designTokens }
+    private val nothingTheme get() = tokens.theme == com.darkian.omnity.data.settings.GlobalTheme.NOTHING
+    private val colBg get() = if (nothingTheme) tokens.background else 0xFF000000.toInt()
+    private val colFg get() = if (nothingTheme) tokens.onSurface else 0xFFFFFFFF.toInt()
+    private val colFg2 get() = if (nothingTheme) tokens.onSurfaceVariant else 0xFFAEAEB2.toInt()
+    private val colHint get() = if (nothingTheme) tokens.muted else 0xFF8E8E93.toInt()
+    private val colSurface get() = if (nothingTheme) tokens.surfaceVariant else 0xFF1C1C1E.toInt()
+    private val colSurface2 get() = if (nothingTheme) tokens.surfaceContainerHigh else 0xFF2C2C2E.toInt()
+    private val colAccent get() = if (nothingTheme) tokens.primary else 0xFF0A84FF.toInt()
+
+    private fun tokenTypeface(bold: Boolean): android.graphics.Typeface {
+        if (!nothingTheme) return if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        val base = runCatching {
+            androidx.core.content.res.ResourcesCompat.getFont(this, com.darkian.omnity.R.font.space_grotesk)
+        }.getOrNull() ?: return if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        return if (bold) android.graphics.Typeface.create(base, android.graphics.Typeface.BOLD) else base
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), 0)
-            setBackgroundColor(0xFF000000.toInt())
+            setBackgroundColor(colBg)
         }
         root.setOnApplyWindowInsetsListener { v, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -76,21 +97,21 @@ class InboxActivity : Activity() {
             insets
         }
         root.addView(TextView(this).apply {
-            text = "Inbox"; setTextColor(0xFFFFFFFF.toInt())
+            text = "Inbox"; setTextColor(colFg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-            typeface = android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD)
+            typeface = if (nothingTheme) tokenTypeface(bold = true) else android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD)
         })
         count = TextView(this).apply {
-            setTextColor(0xFFAEAEB2.toInt()); alpha = 0.8f; setPadding(0, dp(2), 0, dp(10))
+            setTextColor(colFg2); alpha = 0.8f; setPadding(0, dp(2), 0, dp(10))
         }
         root.addView(count)
 
         val searchBox = EditText(this).apply {
             hint = "Search notifications"
-            setHintTextColor(0xFF8E8E93.toInt())
-            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(colHint)
+            setTextColor(colFg)
             setSingleLine(true)
-            setBackgroundColor(0xFF1C1C1E.toInt())
+            setBackgroundColor(colSurface)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         searchBox.addTextChangedListener(object : TextWatcher {
@@ -148,7 +169,7 @@ class InboxActivity : Activity() {
 
         empty = TextView(this).apply {
             text = "Nothing here yet.\nNotifications you receive will be kept here until you clear them."
-            setTextColor(0xFFAEAEB2.toInt())
+            setTextColor(colFg2)
             gravity = Gravity.CENTER; alpha = 0.7f; setPadding(0, dp(60), 0, 0); visibility = View.GONE
         }
         root.addView(empty)
@@ -168,11 +189,11 @@ class InboxActivity : Activity() {
 
     private fun actionButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
-        setTextColor(0xFFFFFFFF.toInt())
+        setTextColor(colFg)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         gravity = Gravity.CENTER
         setPadding(dp(12), dp(12), dp(12), dp(12))
-        setBackgroundColor(0xFF2C2C2E.toInt())
+        setBackgroundColor(colSurface2)
         setOnClickListener { onClick() }
         isClickable = true
     }
@@ -180,8 +201,8 @@ class InboxActivity : Activity() {
     private fun refreshChips() {
         chipViews.forEach { (f, chip) ->
             val on = f == filter
-            chip.setTextColor(if (on) 0xFFFFFFFF.toInt() else 0xFFAEAEB2.toInt())
-            chip.setBackgroundColor(if (on) 0xFF0A84FF.toInt() else 0xFF2C2C2E.toInt())
+            chip.setTextColor(if (on) (if (nothingTheme) tokens.onPrimary else colFg) else colFg2)
+            chip.setBackgroundColor(if (on) colAccent else colSurface2)
         }
     }
 
@@ -209,7 +230,7 @@ class InboxActivity : Activity() {
                 lastDay = day
                 listCol.addView(TextView(this).apply {
                     text = day.uppercase()
-                    setTextColor(0xFFAEAEB2.toInt()); alpha = 0.7f
+                    setTextColor(colFg2); alpha = 0.7f
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                     setPadding(dp(4), dp(18), 0, dp(6))
                 })
@@ -234,26 +255,26 @@ class InboxActivity : Activity() {
         col.addView(TextView(this).apply {
             text = "${e.app} · ${DateUtils.getRelativeTimeSpanString(e.posted, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}" +
                 (e.otp?.let { " · OTP $it" } ?: "")
-            setTextColor(0xFFAEAEB2.toInt()); alpha = 0.7f
+            setTextColor(colFg2); alpha = 0.7f
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         })
         col.addView(TextView(this).apply {
             text = e.title.ifBlank { e.app }
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(colFg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD)
+            typeface = if (nothingTheme) tokenTypeface(bold = true) else android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         })
         col.addView(TextView(this).apply {
             text = e.text
-            setTextColor(0xFFFFFFFF.toInt()); alpha = 0.8f
+            setTextColor(colFg); alpha = 0.8f
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
             visibility = if (e.text.isBlank()) View.GONE else View.VISIBLE
         })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(View(this).apply {
-            background = circle(0xFF0A84FF.toInt())
+            background = circle(colAccent)
             visibility = if (e.read) View.INVISIBLE else View.VISIBLE
         }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8); topMargin = dp(8) })
         row.setOnClickListener { open(e) }
@@ -307,7 +328,7 @@ class InboxActivity : Activity() {
     private fun catchUp() {
         if (catchDialog?.isShowing == true) return
         val body = TextView(this).apply {
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(colFg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }

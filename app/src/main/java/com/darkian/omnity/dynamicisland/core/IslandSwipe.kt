@@ -16,6 +16,27 @@
 // sliders, text fields and scroll areas keep upstream's own handling.
 package com.darkian.omnity.dynamicisland.core
 
+/**
+ * Window-flag policy for the island's touch window (v1.11.6, extracted so the
+ * v1.11.5 foreground-swipe fix is pinned by tests): a VISIBLE island's touch
+ * window must be touchable over ANY foreground app (the drawing window stays
+ * NOT_TOUCHABLE; the invisible touch window on top takes the touches), and a
+ * HIDDEN island (including intentional source-app suppression, where there is
+ * no visible island to swipe) must be NOT_TOUCHABLE. All other flags
+ * (NOT_FOCUSABLE, NOT_TOUCH_MODAL, WATCH_OUTSIDE_TOUCH, LAYOUT_IN_SCREEN…)
+ * are preserved untouched.
+ */
+object IslandTouchWindowPolicy {
+    /** WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE (0x10). */
+    const val NOT_TOUCHABLE_FLAG = 0x00000010
+
+    fun flagsFor(currentFlags: Int, visible: Boolean): Int =
+        if (visible) currentFlags and NOT_TOUCHABLE_FLAG.inv()
+        else currentFlags or NOT_TOUCHABLE_FLAG
+
+    fun isTouchable(flags: Int): Boolean = flags and NOT_TOUCHABLE_FLAG == 0
+}
+
 /** What the coordinator tells the touch window to do with one event. */
 enum class SwipeAction {
     /** Pass the event to the island's views as usual (tap in progress). */
