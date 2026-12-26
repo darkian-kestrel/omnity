@@ -167,7 +167,8 @@ jobs:
           - Set app versionName to exactly 1.11.6 and versionCode to the next valid monotonically increasing integer after inspecting the current value.
           - Create docs/releases/1.11.6.md describing ONLY work actually completed in this update. Do not describe v1.11.5 work as new.
           - Do not commit, push, tag, dispatch workflows or publish from OpenCode; the outer workflow performs those operations.
-          PROMPT          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
+          PROMPT
+          opencode run --standalone --model "$MODEL" --auto "$(cat "$RUNNER_TEMP/task-prompt.md")"
 
       - name: Validate patch and compile/test
         run: |
