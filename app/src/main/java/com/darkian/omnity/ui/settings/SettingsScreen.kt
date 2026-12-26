@@ -1744,19 +1744,6 @@ private fun settingsSections(
                 Entry("Fonts & readability", "font typeface text weight bold thin ttf otf import custom") {
                     NavRow("Fonts & readability", { fontDialog = true }, summary = "Built-in fonts, text weight and your own font file", icon = ImageVector.vectorResource(AppIcons.TextFields), value = theme.font.label)
                 },
-                Entry("Material look", "material you material design expressive m3 flat google pixel android 16 rounded colourful colorful no glass no blur performance slow phone low end battery simple") {
-                    ToggleRow(
-                        "Material look",
-                        ui.materialLook,
-                        { v -> AppSettings.updateAll { com.darkian.omnity.data.settings.materialLookApplied(it, v) } },
-                        summary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            "Material 3 Expressive: rounder shapes, springy motion and solid surfaces in your wallpaper's colours, with no glass or blur. Turning it off brings back your look"
-                        } else {
-                            "Material 3 Expressive: rounder shapes, springy motion and solid, colourful surfaces, with no glass or blur. Turning it off brings back your look"
-                        },
-                        icon = ImageVector.vectorResource(AppIcons.Palette),
-                    )
-                },
                 Entry("Pure black", "oled amoled") {
                     ToggleRow("Pure black", theme.pureBlack, { v -> AppSettings.updateTheme { it.copy(pureBlack = v) } }, summary = "Black backgrounds with neutral gray cards in dark theme", icon = ImageVector.vectorResource(AppIcons.Wallpaper))
                 },
